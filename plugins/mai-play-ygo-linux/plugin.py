@@ -359,7 +359,7 @@ class LlmConfig(PluginConfigBase):
     summary_model: str = Field(
         default="",
         description=(
-            "【对局总结】用哪只模型。留空＝跟宿主的 utils 任务走。"
+            "【对局总结】填写宿主模型任务名（如 utils），不是 models 条目的模型名称。留空＝utils。"
             "这活儿是「把字段列表写成一段人话」，对智力要求低——胜负那一行由插件自己写在"
             "播报最前面，模型只负责润色，所以哪只都行"
         ),
@@ -375,7 +375,8 @@ class LlmConfig(PluginConfigBase):
     decision_model: str = Field(
         default="",
         description=(
-            "【AI 决策】用哪只模型。**必须是不思考的那种**（模型条目里 thinking = disabled）。"
+            "【AI 决策】填写宿主模型任务名（如 utils、planner），不是 models 条目的模型名称。留空＝utils。"
+            "实际模型由该任务的 model_list 选择。**必须是不思考的那种**（模型条目里 thinking = disabled）。"
             "对手回合的等待预算一共只有 15 秒，一次会思考的答复能花掉 13 秒；"
             "关掉思考之后通常是 1~2 秒档、答复就是干净的序号——"
             "所以这一档的等待上限默认 4000ms（2500 只适合 0.6~0.9 秒的模型）。"
@@ -420,7 +421,7 @@ class LlmConfig(PluginConfigBase):
     review_model: str = Field(
         default="",
         description=(
-            "【赛后复盘】用哪只模型分析这一局哪里打错、写知识库。"
+            "【赛后复盘】填写宿主模型任务名（如 utils），不是 models 条目的模型名称。"
             "建议用一只比出牌模型聪明的（复盘允许慢，不占回合时间）；"
             "留空＝跟宿主 utils 任务走。复盘只写知识库并注入上下文，默认不往群里刷"
         ),
@@ -3278,7 +3279,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             result = await asyncio.wait_for(
                 self.ctx.llm.generate(
                     prompt=prompt,
-                    model=llm.summary_model.strip(),
+                    model=llm.summary_model.strip() or "utils",
                     max_tokens=SUMMARY_MAX_TOKENS,
                 ),
                 timeout=max(float(llm.summary_timeout_ms) / 1000.0, 1.0),
@@ -3621,7 +3622,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             result = await asyncio.wait_for(
                 self.ctx.llm.generate(
                     prompt=preview.review_prompt(),
-                    model=self.config.llm.decision_model.strip(),
+                    model=self.config.llm.decision_model.strip() or "utils",
                     temperature=0.0,
                     max_tokens=1000,
                 ),
@@ -3656,7 +3657,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         try:
             await self.ctx.llm.generate(
                 prompt="回复两个字：就绪",
-                model=self.config.llm.decision_model.strip(),
+                model=self.config.llm.decision_model.strip() or "utils",
                 temperature=0.0,
                 max_tokens=8,
             )
@@ -3691,7 +3692,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         回去比不答更坏（它会被当成决策层的主张）。
         """
 
-        model = self.config.llm.decision_model.strip()
+        # 宿主 capability 的 model 参数解析的是任务名；空串会取首个任务，未必是 utils。
+        model = self.config.llm.decision_model.strip() or "utils"
         try:
             result = await self.ctx.llm.generate(
                 prompt=prompt,
@@ -3830,7 +3832,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             ]
         )
         prompt = "\n".join(lines)
-        model = self.config.llm.review_model.strip()
+        model = self.config.llm.review_model.strip() or "utils"
         try:
             result = await asyncio.wait_for(
                 self.ctx.llm.generate(
