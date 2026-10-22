@@ -1,0 +1,86 @@
+{
+  "exit_code": 0,
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "sdk_version": "8.0.426",
+  "production_files_modified": false,
+  "files": {
+    "WindBot": {
+      "bytes": 72504,
+      "sha256": "5d165a18883fbe021e8fa947a8db4ec1e38e5193e16d3307bb1c33ff2c8b493a"
+    },
+    "WindBot.dll": {
+      "bytes": 2547200,
+      "sha256": "6689080fd4706ea4553da88fe95e98c35ce3a2efb42cf4da0cb6d2f696771acf"
+    },
+    "WindBot.runtimeconfig.json": {
+      "bytes": 463,
+      "sha256": "978e66342e35560fad7f1401067a42ca24a2538b0b2b8e0bc0c3254da174fcdd"
+    },
+    "WindBot.deps.json": {
+      "bytes": 30154,
+      "sha256": "f2b0ab66f39685e10aa7c4a92f8be9d6f5748df4a3f65f5ba7cb079aa5982957"
+    }
+  },
+  "packages": {
+    "System.Configuration.ConfigurationManager/8.0.0": {
+      "type": "package",
+      "sha512": "JlYi9XVvIREURRUlGMr1F6vOFLk7YSY4p1vHo4kX3tQ0AGrjqlRWHDi66ImHhy6qwXBG3BJ6Y1QlYQ+Qz6Xgww=="
+    },
+    "System.Diagnostics.EventLog/8.0.0": {
+      "type": "package",
+      "sha512": "fdYxcRjQqTTacKId/2IECojlDSFvp7LP5N78+0z/xH7v/Tuw5ZAxu23Y6PTCRinqyu2ePx+Gn1098NC6jM6d+A=="
+    },
+    "System.Security.Cryptography.ProtectedData/8.0.0": {
+      "type": "package",
+      "sha512": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+    },
+    "System.Security.Permissions/8.0.0": {
+      "type": "package",
+      "sha512": "v/BBylw7XevuAsHXoX9dDUUfmBIcUf7Lkz8K3ZXIKz3YRKpw8YftpSir4n4e/jDTKFoaK37AsC3xnk+GNFI1Ow=="
+    },
+    "System.Windows.Extensions/8.0.0": {
+      "type": "package",
+      "sha512": "Obg3a90MkOw9mYKxrardLpY2u0axDMrSmy4JCdq2cYbelM2cUwmUir5Bomvd1yxmPL9h5LVHU1tuKBZpUjfASg=="
+    }
+  },
+  "matches_recorded_production_dll": false,
+  "binary_comparison": {
+    "equal_size": true,
+    "different_bytes": 72,
+    "differing_metadata_fields": [
+      {
+        "field": "PE.COFF.TimeDateStamp",
+        "offset": 136,
+        "bytes": 4
+      },
+      {
+        "field": "CLR.#GUID.module_identifier",
+        "offset": 2429168,
+        "bytes": 16
+      },
+      {
+        "field": "PE.DebugDirectory[2].TimeDateStamp",
+        "offset": 2531660,
+        "bytes": 4
+      },
+      {
+        "field": "PE.CodeView.PDB_identifier",
+        "offset": 2531744,
+        "bytes": 16
+      },
+      {
+        "field": "PE.PdbChecksum.SHA256",
+        "offset": 2531817,
+        "bytes": 32
+      }
+    ],
+    "all_other_bytes_identical": true,
+    "masked_sha256": "a851ef98719db6614a3f4aa6d6af17df4971a0743b5a414f50ca9179aac7b24e",
+    "method": "Parse PE/CLR stream and debug directory offsets; mask only build identifiers, COFF/debug timestamps and PDB checksums; compare every remaining byte. Assemblies were not executed."
+  },
+  "package_baseline_matches_recovered_build": true,
+  "source_inputs_verified": 183,
+  "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",
+  "patch_sha256": "3a70cc5b07571251a7ae223fe0c9fd8aac1e26230515a563d082b5aa0560ab13",
+  "validation_scope": "Build and static PE/CLR byte comparison only; no live duel, model call or production deployment."
+}
