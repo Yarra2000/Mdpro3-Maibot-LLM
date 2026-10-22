@@ -1,0 +1,128 @@
+diff --git a/Game/AI/DefaultExecutor.cs b/Game/AI/DefaultExecutor.cs
+index ab31e2d..83261cb 100644
+--- a/Game/AI/DefaultExecutor.cs
++++ b/Game/AI/DefaultExecutor.cs
+@@ -1081,26 +1143,115 @@ namespace WindBot.Game.AI
+             return true;
+         }
+ 
++        /// <summary>
++        /// "把对面场上的卡弄掉一张"时该挑哪张：**判据在 <see cref="EnemyTargeting.PickEnemyRemovalTarget"/>**。
++        ///
++        /// 为什么单独放一个文件：这是**通用**判据（每副牌都会遇到"该炸/该弹哪张"），而基类是上游文件、
++        /// 我们的改动越薄越好维护——那边只剩这一个薄封装 + <see cref="DefaultGetDisableMonsterTarget"/>
++        /// 的顺序调整。各执行器（DoEverything / RaiseMoon …）都调这里，别在别处再抄一份。
++        /// </summary>
++        protected static IList<ClientCard> PickEnemyRemovalTarget(IList<ClientCard> cards, int hint, int max)
++        {
++            return EnemyTargeting.PickEnemyRemovalTarget(cards, hint, max);
++        }
++
++        /// <summary>
++        /// 把"这一张无效卡该指向对面哪只怪"交给决策层（开关/配额/熔断都在
++        /// <see cref="MaiBotBrain.PickDisableTarget"/> 里）；没问到就返回 null，**调用方沿用脚本口径**。
++        ///
++        /// 候选先用 <see cref="NegateDecision.CollectDisableCandidates"/> 过一遍：把"选它一定白费"
++        /// 的（效果已被无效过、不能被效果指定、通常怪兽、自己场上的）剔掉，再交给模型。
++        /// 候选不足两张时不问——纯选择题，一张就没得选，白等 0.6~2.5 秒不划算。
++        ///
++        /// 注意"能不能被陷阱指定"这条只在发动源是魔法/陷阱时生效：见
++        /// <see cref="DefaultGetDisableMonsterTarget"/> 的说明（「效果遮蒙者」是怪兽）。
++        /// </summary>
++        protected ClientCard PickDisableTargetByAI()
++        {
++            if (!MaiBotBrain.Enabled)
++                return null;
++            bool spellTrapSource = Card != null && (Card.IsSpell() || Card.IsTrap());
++            List<ClientCard> candidates =
++                NegateDecision.CollectDisableCandidates(Enemy.MonsterZone, spellTrapSource);
++            return MaiBotBrain.PickDisableTarget(candidates, Card, Duel);
++        }
++
+         /// <summary>
+         /// Return the enemy monster that should be disabled by the default logic.
++        ///
++        /// ⚠ 顺序在 2026-10-08 被调过（群友实测、通用问题）：**"刚发效果的那只"要排在"最该被废的那只"前面**。
++        /// 上游原来先问 <see cref="ClientField.MonsterZone"/> 的 `GetShouldBeDisabledBeforeItUseEffectMonster()`
++        /// （＝"还没发过效果、最值得预防性废掉的那只"，靠 WindBot 的卡表登记猜），只有它给不出答案时才看链上
++        /// 最后一张卡。于是"对面刚发效果"的场合会去废另一只：实测（`logs/app_20261008_005046.log.jsonl`
++        /// 00:30:20 那局）对手「白龙之落胤」在场上发 ②（从卡组特召 1 只「艾克莉西娅」），我们的
++        /// 「效果遮蒙者」却点在对面的「魔女术师傅·玻璃女巫」身上——刚发的那只照常结算，等于白扔一张手坑
++        /// （群友原话："我白阿发效果他无效我玻璃"）。
++        /// 卡文口径（`c97268402.lua` / `c10045474.lua`）："以对方场上 1 只效果怪兽为对象才能发动。
++        /// 那只对方怪兽的效果直到回合结束时无效"——要无效的是**正在发效果的那只**，链上那一刻的目标
++        /// 是确定的（不受"猜哪只更值钱"影响），所以先看它；它不合法（已经被无效过／不能被选为目标）时
++        /// 才退回启发式，最后再看战斗相关与场上的特定卡。
++        ///
++        /// ⚠ 2026-10-08 第二处调整：**"能不能被陷阱指定"只在发动源是魔法/陷阱时才判**。
++        /// 上游这段把 `IsShouldNotBeSpellTrapTarget()` 无条件套上，而「效果遮蒙者」是**怪兽**——
++        /// 拿"不能被陷阱卡指定"去卡一个怪效的合法目标，等于把刚发效果的怪放过去（误杀）。
+         /// </summary>
+         protected ClientCard DefaultGetDisableMonsterTarget()
+         {
+-            if (Duel.Player == 1)
+-            {
+-                ClientCard target = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
+-                if (target != null)
+-                    return target;
+-            }
+-
+             ClientCard LastChainCard = Util.GetLastChainCard();
++            bool spellTrapSource = Card != null && (Card.IsSpell() || Card.IsTrap());
+ 
+             if (LastChainCard != null && LastChainCard.Controller == 1 && LastChainCard.Location == CardLocation.MonsterZone &&
+-                !LastChainCard.IsDisabled() && !LastChainCard.IsShouldNotBeTarget() && !LastChainCard.IsShouldNotBeSpellTrapTarget())
++                !LastChainCard.IsDisabled() && !LastChainCard.IsShouldNotBeTarget()
++                && !(spellTrapSource && LastChainCard.IsShouldNotBeSpellTrapTarget()))
+             {
++                // 只在这条**推翻了**旧口径（"最该被废的那只"是另一张）时打一行：下一局实录里
++                // 出现 `[手坑]` 就说明新顺序生效了（群友实测那次就是把刚发效果的放了过去）。
++                ClientCard guessed = Duel.Player == 1
++                    ? Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster()
++                    : null;
++                if (guessed != null && guessed != LastChainCard)
++                {
++                    Logger.WriteLine("[手坑] 无效目标＝刚发效果的「" + EnemyTargeting.NameOf(LastChainCard)
++                        + "」（旧口径会点「" + EnemyTargeting.NameOf(guessed) + "」）");
++                }
++                // 决策层（2026-10-08 补齐）：**"该去针对谁"由模型定**，包括"要不要改点别的怪"。
++                // 默认口径（刚发效果的那只）仍是备胎：模型没答上来就按脚本走，跟开决策层之前一样。
++                // 候选里同时包含"正在发效果的那只"与场上其它可无效的怪（`CollectDisableCandidates`
++                // 已把"选了也白费"的剔掉），所以模型能权衡"拦这次发动"还是"废那只更大的威胁"。
++                ClientCard picked = PickDisableTargetByAI();
++                if (picked != null)
++                {
++                    if (picked != LastChainCard)
++                    {
++                        Logger.WriteLine("[决策] 无效目标：改点「" + EnemyTargeting.NameOf(picked)
++                            + "」，而不是刚发效果的「" + EnemyTargeting.NameOf(LastChainCard) + "」");
++                    }
++                    return picked;
++                }
+                 return LastChainCard;
+             }
+ 
++            if (Duel.Player == 1)
++            {
++                ClientCard guessed = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
++                // 决策层（2026-10-08）：这一支是"无效哪只怪"里**唯一有选择权**的地方——
++                // 上一支是链上确定的、下面两支是特定时点的战斗判据，都不是选择题。
++                // 没开决策层 / 没问到／候选不够 → 原样退回脚本口径，**绝不硬选**。
++                ClientCard chosen = PickDisableTargetByAI();
++                if (chosen != null)
++                {
++                    if (guessed != chosen)
++                    {
++                        Logger.WriteLine("[决策] 无效目标：跳过脚本口径「"
++                            + EnemyTargeting.NameOf(guessed) + "」，改无效「"
++                            + EnemyTargeting.NameOf(chosen) + "」");
++                    }
++                    return chosen;
++                }
++                if (guessed != null)
++                    return guessed;
++            }
++
+             if (Bot.BattlingMonster != null && Enemy.BattlingMonster != null)
+             {
+                 if (!Enemy.BattlingMonster.IsDisabled() && Enemy.BattlingMonster.IsCode(_CardId.EaterOfMillions))

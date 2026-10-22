@@ -1,0 +1,109 @@
+# 麦麦玩游戏王（Mai Play YGO · Linux / MDPro3）· 配置模板
+#
+# 用法：复制成 config.toml 再改（`cp config.toml.example config.toml`）。
+# 仓库里**只放这份模板**：真正在跑的 config.toml 是本地文件（已加进 .gitignore），
+# 这样升级/拉取代码时不会和你的本地配置打架，也不会有谁的隧道地址被提交上去。
+#
+# 每一项都写着默认值与作用；不想改的项整行删掉即可（会回落默认值）。
+# 路径支持「相对于插件目录」的写法（推荐）：默认值就指向插件自带的 clients/，
+# 把插件目录整个拷到别的机器上也能直接跑，不用改绝对路径。
+
+[plugin]
+# 插件：插件基础配置。
+enabled = false  # 是否启用插件（复制成 config.toml 后改成 true）
+config_version = "1.7.0"  # 配置版本（1.7.0 起 [llm] 多一个 search_rounds：给写作模型一个 web_search 工具、自己多轮检索；1.6.0 起 [llm] 多一个 search_model：写脚本前联网查资料；1.5.0 起 decision_timeout_ms 默认 4000，配 2 秒档的决策模型；1.4.0 起 decision_model 默认留空＝跟 utils 任务走；1.3.0 起 [llm] 多一个 training_script_max_tokens）
+
+[paths]
+# 运行环境：两个虚拟客户端与数据文件的位置（默认都在插件自带的 clients/ 里）
+ygopro_executable = "clients/ygopro/server_launcher.py"  # 对局内核启动器（ctypes 加载 MDPro3 的 libygoserver.so）
+ygopro_dir = "clients/ygopro"  # 内核工作目录，需要包含 cards.cdb、strings.conf、Data/lflist.conf、Data/script.zip 与 expansions/
+windbot_executable = "clients/windbot/WindBot"  # Linux WindBot 路径（bot 的出牌大脑）
+windbot_dir = "clients/windbot"  # WindBot 工作目录，需要包含 Decks/、Dialogs/ 与 cards.cdb（运行时会往里写卡表）
+cards_cdb = "clients/ygopro/cards.cdb"  # cards.cdb 路径；留空则用 ygopro 工作目录下的同名文件
+card_art_dir = "clients/art/Art"  # 卡图目录（查房出图与发卡图用；缺图会退到 card_art_fallback_dir，再缺就画卡名框）
+card_art_fallback_dir = "clients/art/Closeup"  # 备用卡图目录（大图；Art 里没有的卡常在这里能找到）
+windbot_src_dir = ""  # 【可选】WindBot 源码树（含 WindBot.csproj）：自己或 agent 写的执行器要在这里编译，玩法见 executors/README.md
+
+[duel]
+# 对局：开房、播报与局内说话。
+# **这里只有群主要用的十项**；AI 教练、房间规则这些内部参数仍在代码里
+# （老配置里写过的键照旧能读），只是不再出现在配置页与这份模板上。
+bot_name = "麦麦"  # bot 在对局中显示的名字
+public_host = ""  # 发给群友的服务器地址；Docker 桥接网络里请显式填宿主机局域网/公网地址（留空会探测到容器 172.x，群友连不上）
+public_port = 0  # 发给群友的端口；0 表示用闸门监听端口（隧道公网端口与本地不同时填这里）
+listen_port = 17920  # 闸门监听端口；Docker 里建议固定并映射到宿主机（0＝随机端口）
+join_timeout_seconds = 300  # 开完房等群友进来的秒数，超时自动收摊（人一直没来就别占着端口）
+announce_result = true  # 打完之后是否把对局总结发到群里
+summarize_with_ai = true  # 总结是否先交给模型写成一段人话再发（关掉或模型不可用时发原始复述）
+summary_prompt = ""  # 【总结的提示词】留空用内置那份；可用占位符 self_name/report/verdict/winner/turns（见 README）
+# 【开房公告模板】默认不含 bot 名字。可用占位符：{hint}（完整连接信息）、{host}、{port}、
+# {password}、{server}、{bot_name}、{mode}、{platform}；想保留 bot 名字就写 {bot_name}。
+open_message = "【游戏王】房间开好了\n{hint}"
+taunt_enabled = false  # 局内是否按概率说挑衅台词（默认关：开房把地址与口令发出去之后就不再讲话）
+taunt_lines = []  # 挑衅台词池（集合，一条一句）；留空用内置的 20 句（duel/taunts.py）
+
+# 阻抗决策层（2026-10-08）：**只在阻抗时点**让模型参与决策，展开期一步都不问。
+# 三个都是内部参数（配置页不显示）；不写＝按下面注释里的默认值。
+# **用哪只模型见下面的 [llm] 节**（`decision_model` / `decision_timeout_ms`）：
+# 2026-10-08 起模型与超时统一收进 [llm]，这里只剩"开哪半"与答复额度。
+# brain_enabled = true       # 目标选择：公共服 0x1362 已带 MaiBotBrain 钩子
+# brain_negate_gate = true   # 连锁时要不要交阻抗
+brain_idle_choice = true    # 全权出牌：主要阶段每一步都由 LLM 选（慢，每步 1~2 秒）
+#                            # 默认开（用户口径：靠真人对战体感定；镜像自测分不出高下，见 executors/README §3.5）
+# brain_max_tokens = 256     # 答复额度上限；全权出牌也只是序号，给小一点更稳
+review_after_duel = true    # 打完让复盘模型分析本局决策、写知识库（不刷群）
+
+[remote]
+# 公共服务器（远程房间）模式：开 true 后不再本地开房，也不需要把 17920 映射到宿主机。
+# 群友直接连 host:port，用插件发到群里的房间密码加入；麦麦先到占房主，人齐后自动开始。
+enabled = false  # 需要连公共服时改成 true
+host = "mygo.superpre.pro"  # 公共服地址（MDPro3 的「超先行服」）
+port = 888  # 公共服端口
+password = ""  # 固定房间密码；留空＝每局随机生成
+filter_banlist = true  # 开局前按本机 lflist.conf 洗卡组（公共服会检查卡组，带禁卡会被踢）
+windbot_executable = "clients/windbot-0x1362/WindBot"  # 0x1362 WindBot（本地内核用 0x1361，不能混）
+windbot_dir = "clients/windbot-0x1362"
+
+
+[llm]
+# 模型：这一节**只写模型名**——填宿主 `config/model_config.toml` 里那个模型的 `name`
+# （`[[models]]` 里你可以随意命名的那个字段），**不是 `model_identifier`**：
+# 后者是发给供应商的标识符；两者常常不一样（`name` 是你自己起的名字，identifier 是发给供应商的那个串）。
+# 写错了宿主会直接拒掉：`未找到名为 'xxx' 的模型`，插件把原因原样记进日志/训练记录。
+# 留空＝跟宿主的默认插件任务走：宿主把插件的默认任务定为 `utils`，
+# 也就是 `[model_task_config.utils]` 里那一组模型（**不是**"专门给插件配的一只"）。
+# 三个用途各管一件事，谁都不用别人的模型。
+summary_model = ""  # 【对局总结】把机读复述写成一段人话；这活儿对智力要求低，哪只都行（留空＝跟 utils 走）
+summary_timeout_ms = 60000  # 【对局总结】等模型的上限（毫秒）。总结额度是 16384 token，思考型模型会先想一大段，给短了会稳定超时（群里看起来就是"没有 AI 总结"）
+review_model = ""  # 【赛后复盘】建议用比出牌模型聪明的；留空跟 utils
+review_timeout_ms = 25000  # 单次复盘上限（毫秒）
+decision_model = ""  # 【AI 决策/出牌】阻抗决策层用哪只。**必须是不思考的那种**：对手回合的等待预算只有 15 秒，会思考的答复光"想"就超时。留空＝跟 utils 走。选好后量一次单次耗时（tools/brain_model_probe.py），再按它配下面的超时
+decision_timeout_ms = 4000  # 【AI 决策】WindBot 等答复的上限（毫秒）；Python 侧自动取这个值再减 400，好让超时由插件先发现并记账。⚠ 要跟所选模型配：1~2 秒档的模型配 4000ms，0.6~0.9 秒档的 2500ms 就够（配小了会在边缘反复超时）
+decision_style = "aggressive"  # 决策档位：conservative / normal / aggressive（也认 保守/平常/激进）；只改提示词，不用重编译 exe
+training_model = ""  # 【训练功能】读卡文推 combo、写脚本、复盘、写结论用哪只。⚠ 要填**不思考**的（在 model_config.toml 里把 thinking 关掉）：宿主对插件的单次模型调用有 30 秒硬超时（cap.call），会思考的模型光"想"就超时；留空＝跟 utils 走
+training_timeout_ms = 25000  # 【训练功能】单次等模型的上限（毫秒）。**给不大**：宿主那侧 30 秒就断（cap.call），给 120000 也无效；给 25 秒是为了让失败由插件先发现，并在记录里说清"是模型太慢、该换哪只"
+training_script_max_tokens = 4096  # 【写脚本】一次让模型写多少 token（默认 4096）。脚本是分批写的（每批 8 张卡的处理函数、一次调用一批），所以这个数决定"一批能写多细"，不是整份脚本的长度上限（总长＝批数 × 每批）。想更细可以调大，但**别超 8000**：宿主对插件单次调用有 30 秒硬超时，写不完整批白写
+search_rounds = 4  # 【写脚本·联网检索】最多让模型自己查几次（默认 4；0＝不用工具、退回「问一次那只联网模型」）。填了 search_model 之后：>0 时写作模型会拿到一个 web_search 工具，自己决定查什么（先查卡组名 → 查到系列再查 combo → 再查关键卡用法），每次检索交给 search_model 那只模型执行；资料与「实际查了什么」都存 train/research/
+search_model = ""  # 【写脚本·联网资料】用哪只**能联网检索**的模型（同样填宿主 model_config.toml 里的 `name`，不是 model_identifier）。写脚本/迭代时先用它查资料，把资料喂给 training_model 那只写手（资料存 train/research/，**卡文仍是唯一依据**）。⚠ **不是每只模型都能联网**：很多厂商的官方 API 只有纯生成（DeepSeek 官方就没有联网版），要另挂一只带检索的模型；选的时候先用一句"最近一个月有什么新公告"试一下，答得出当月的才叫能联网。留空＝不联网，脚本照旧只按卡文与 combo 推演写
+
+[wiki]
+# 百科检索：查卡 / 发卡图
+endpoint = "https://ygocdb.com/api/v0/"  # 查卡接口地址（ygocdb 兼容；换自建/镜像时改这里，末尾带斜杠）
+timeout = 15  # 在线接口超时时间（秒）：查卡与取卡图都用它
+
+[training]
+# 训练功能（插件里的「研究台」）：面板上就四件事——卡组互打 / 编写脚本 / 卡组迭代 / 复盘优化。
+# **用哪只模型在 [llm] 里**（`training_model`），这一节只放开关与放东西的地方。
+# 互打与迭代选的是"另一副卡组"（一个卡组只有一个脚本，两边各用自己那份）。
+# 训练任务都在插件自带的面板里发起与查看（不在群里用命令）——面板配置见下面的 [webui]。
+enabled = false  # Linux 版只带运行时、不带 WindBot 源码树，默认关闭（关掉后面板只展示历史记录；对局侧不受影响）
+workspace = ""  # 训练工作目录：擂台数据库、训练日志、推演结果都放这儿；留空＝插件数据目录下的 train/
+max_duels_per_run = 60  # 一次擂台最多打多少局（逐局交替座位，最多 200）。⚠ 这是"一次任务的上限"，不是"判强弱要多少局"——实测同一套构筑重测会出现 0/60 与 8/20 并存的噪声，判强弱要 ≥80 局/腿
+
+[webui]
+# 面板：插件自带的小 HTTP 服务（`webui.py`），只为了把"群里说不清的东西"摊开看：
+# 卡组池、日志、训练任务与结果。**新功能不往群里加命令，都在这儿。**
+enabled = true  # 是否随插件一起启动面板
+host = "127.0.0.1"  # 监听地址。默认只监听本机（面板能看到卡组池与日志，不该默认对外）；想让手机/别的机器访问再改 0.0.0.0，改之前先确认密钥足够长且端口不暴露在公网
+port = 17912  # 监听端口；被别的程序占用时面板启动失败并记一条 warning（对局不受影响），换一个空闲端口即可
+api_key = ""  # 面板密钥。留空＝按「环境变量 YGO_WEBUI_KEY → 自动生成」取；自动生成的密钥写在插件数据目录的 webui_key.txt，登录页会告诉你去看那个文件。**别把密钥提交进版本库**
