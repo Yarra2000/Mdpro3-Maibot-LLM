@@ -30,6 +30,7 @@ import time
 
 from .cards import CardDatabase, CardDatabaseError
 from .combo_knowledge import ComboKnowledge
+from .deck_preview import DeckPreview
 
 
 #: 发起一次模型调用的函数：返回答复文本；返回 None / 抛异常都算"没答上来"。
@@ -65,6 +66,7 @@ class BridgeStats:
     failed: int = 0
     unsupported: int = 0
     knowledge_injected: int = 0
+    deck_preview_injected: int = 0
     by_kind: Dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> Dict[str, Any]:
@@ -78,6 +80,7 @@ class BridgeStats:
             "failed": self.failed,
             "unsupported": self.unsupported,
             "knowledge_injected": self.knowledge_injected,
+            "deck_preview_injected": self.deck_preview_injected,
         }
         data.update({f"kind_{key}": value for key, value in self.by_kind.items()})
         return data
@@ -245,8 +248,10 @@ class BrainBridge:
         style: str = "normal",
         extra_context: Sequence[str] = (),
         combo_knowledge: Optional[ComboKnowledge] = None,
+        deck_preview: Optional[DeckPreview] = None,
     ) -> None:
         self._prefix = Path(prefix)
+        self._deck_preview = deck_preview
         self._generate = generate
         self._card_db = card_db
         self._logger = logger
@@ -297,6 +302,12 @@ class BrainBridge:
         """本局已经答过的决策（只读副本），赛后复盘用。"""
 
         return [dict(item) for item in self._history]
+
+    @property
+    def deck_preview(self) -> Optional[DeckPreview]:
+        """本局不可变的卡组预览，供日志与测试核验。"""
+
+        return self._deck_preview
 
     def stop(self) -> None:
         """请求停止循环（下一次轮询时退出）。"""
@@ -355,6 +366,10 @@ class BrainBridge:
         prompt = self._build_prompt(question)
         if prompt is None:
             return
+
+        if self._deck_preview is not None:
+            prompt = self._deck_preview.decision_context() + "\n" + prompt
+            self._stats.deck_preview_injected += 1
 
         recipe_ids = ()
         if self._combo_knowledge is not None:
@@ -468,6 +483,8 @@ class BrainBridge:
                 "created_at": time.time(),
                 "combo_recipe_ids": list(recipe_ids),
                 "combo_revision": self._combo_knowledge.revision if recipe_ids and self._combo_knowledge is not None else "",
+                "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
+                "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
             }
         )
         if len(self._history) > 200:
