@@ -236,9 +236,32 @@ internal static class Program
                 }
             }
         }
+        // Resolve CL2 while a different CL3 still exists: source must come from the
+        // solving index, never from the last activation. Then clear the index to
+        // ensure a later discard does not inherit the previous source.
+        duel.CurrentChain.Add(monster);
+        duel.CurrentChainInfo.Add(new ChainInfo(monster, 0, 102 << 4));
+        duel.CurrentChain.Add(duel.Fields[0].SpellZone[0]);
+        duel.CurrentChainInfo.Add(new ChainInfo(duel.Fields[0].SpellZone[0], 0, 103 << 4));
+        duel.SolvingChainIndex = 2;
+        List<ClientCard> deckCandidates = new List<ClientCard>();
+        for (int i = 0; i < 25; ++i)
+        {
+            duel.Fields[0].Deck[i].SetId(1001 + i);
+            duel.Fields[0].Deck[i].Controller = 0;
+            deckCandidates.Add(duel.Fields[0].Deck[i]);
+        }
+        IList<ClientCard> millPick = MaiBotBrain.AskCardSelection(deckCandidates.Take(2).ToList(), 1, 1, HintMsg.ToGrave, false, false, duel);
+        Require(millPick != null && millPick.Count == 1 && millPick[0].Id == 1002, "Deck mill choice did not round trip");
+        duel.SolvingChainIndex = 0;
+        IList<ClientCard> discardPick = MaiBotBrain.AskCardSelection(new List<ClientCard> { first, second }, 1, 1, HintMsg.Discard, false, false, duel);
+        Require(discardPick != null && discardPick.Count == 1 && discardPick[0].Id == 101, "Discard choice did not round trip");
+        duel.SolvingChainIndex = 2;
+        IList<ClientCard> largePick = MaiBotBrain.AskCardSelection(deckCandidates, 1, 1, HintMsg.ToGrave, false, false, duel);
+        Require(largePick != null && largePick.Count == 1 && largePick[0].Id == 1025, "Candidate after first twenty was not selectable");
         string loaded = typeof(MaiBotBrain).Assembly.Location;
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 11, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 14, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }
