@@ -22,7 +22,7 @@ python tests/test_protocol.py
 
 根目录 `combos/` 和 `schemas/` 是之前拟定的格式草案，当前没有接入本插件。它们的自动校验结果不代表插件对局测试结果。
 
-`tests/test_remote.py` 中两个案例依赖未随源码导入的 `clients/ygopro/Data/lflist.conf` 和 `clients/windbot/Decks/AI_BlueEyes.ydk`。仅安装 pytest 后直接运行该文件会有两个数据缺失失败；需要先准备相应依赖，不能将它当作无外部数据的测试。
+最初导入时，`tests/test_remote.py` 的两个案例依赖未入库的卡表和牌组；1.2.0 已改为独立合成夹具，并修正其他回归中的资源与平台依赖。现在可按根目录 `requirements-plugin-tests.txt` 安装测试依赖后执行完整回归，不需要导入客户端二进制。合成过滤测试不验证真实公共服的当前禁限表。
 
 ## 许可证
 
