@@ -28,7 +28,7 @@ def synthetic_database(path: Path) -> None:
     with sqlite3.connect(path) as connection:
         connection.execute("CREATE TABLE datas (id INTEGER PRIMARY KEY,ot INTEGER,alias INTEGER,setcode INTEGER,type INTEGER,atk INTEGER,def INTEGER,level INTEGER,race INTEGER,attribute INTEGER,category INTEGER)")
         connection.execute("CREATE TABLE texts (id INTEGER PRIMARY KEY,name TEXT,desc TEXT,str1 TEXT,str2 TEXT)")
-        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402]
+        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402] + list(range(1001, 1026))
         private = {203: "SECRET_SET", 205: "SECRET_BANISH", 777: "SECRET_MOVE", 778: "FUTURE_REVEAL", 888: "SECRET_HAND", 889: "SECRET_DECK", 890: "SECRET_MY_DECK"}
         for code in codes:
             name = private.get(code, f"公开合成卡{code}")
@@ -68,6 +68,7 @@ async def run(args, work: Path) -> dict:
         await process(build, 90)
         samples = []
         effect_context_errors = []
+        selection_context_errors = []
         prefix = work / "brain"
         with CardDatabase(work / "cards.cdb") as database:
             async def generate(prompt):
@@ -84,6 +85,26 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question['kind'] == 'select_card' and question.get('hint') in {'504', '501'}:
+                    resolving = question['hint'] == '504'
+                    values = [line.split(';') for line in question['option'].splitlines()]
+                    expected_source = '102' if resolving else None
+                    valid = (all(len(parts) == 8 for parts in values)
+                             and question.get('selection_source_status') == ('resolving' if resolving else 'unknown')
+                             and question.get('selection_source_card') == expected_source)
+                    if not valid:
+                        selection_context_errors.append('Selection context omitted source or candidate location')
+                        raise ValueError(selection_context_errors[0])
+                    if resolving and ('从我方卡组定向送墓' not in prompt or '卡号 102' not in prompt):
+                        raise ValueError('Deck mill task/source missing from prompt')
+                    if not resolving and ('丢弃手牌' not in prompt or '没有可靠的处理来源' not in prompt):
+                        raise ValueError('Discard task inherited stale effect source')
+                    pick = '25' if len(values) == 25 else ('2' if resolving else '1')
+                    if len(values) == 25 and '合成测试卡文1025' not in prompt:
+                        raise ValueError('Candidate text after first twelve omitted')
+                    samples[-1].update(selection_hint=question['hint'], source_card=expected_source,
+                                       candidate_count=len(values), all_candidate_locations=True)
+                    return pick
                 if question["kind"] == "select_effectyn":
                     n = sum(s['kind'] == 'select_effectyn' for s in samples)
                     expected_card = 102 if n <= 2 else 104
@@ -108,6 +129,8 @@ async def run(args, work: Path) -> dict:
             try:
                 output = await process(command, 40)
             except ValueError:
+                if selection_context_errors:
+                    raise ValueError(selection_context_errors[0]) from None
                 if effect_context_errors:
                     raise ValueError(effect_context_errors[0]) from None
                 raise
@@ -121,7 +144,7 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 11 or bridge.stats.state_snapshots != 11:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 14 or bridge.stats.state_snapshots != 14:
                 raise ValueError("DLL 身份或完整问答数量不符")
             result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result

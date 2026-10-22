@@ -1,0 +1,116 @@
+"""选卡目的与候选来源；只解释协议中明确提供的值，不猜发动卡或隐藏身份。"""
+from __future__ import annotations
+
+from typing import Mapping
+from .cards import CardDatabaseError
+
+HINTS = {
+    500: '解放', 501: '丢弃手牌', 502: '破坏', 503: '除外', 504: '送去墓地',
+    505: '回到手卡', 506: '加入手卡', 507: '放回卡组', 508: '通常召唤',
+    509: '特殊召唤', 510: '盖放', 511: '选择融合素材', 512: '选择同调素材',
+    513: '选择超量素材', 518: '装备', 519: '取除超量素材', 531: '解放',
+    533: '选择连接素材', 549: '选择攻击目标', 550: '选择效果', 551: '选择对象',
+    556: '处理效果', 560: '选卡', 568: '选择要处理的卡', 573: '无效',
+    574: '应用卡片操作',
+}
+LOCATIONS = {1: '卡组', 2: '手牌', 4: '怪兽区', 8: '魔陷区', 16: '墓地',
+             32: '除外区', 64: '额外卡组', 128: '叠放素材'}
+
+
+def integer(raw, default=None):
+    try:
+        return int(raw)
+    except (ValueError, TypeError):
+        return default
+
+
+def candidates(question: Mapping[str, str]) -> list[dict]:
+    result = []
+    for line in str(question.get('option', '')).splitlines()[:255]:
+        parts = line.split(';')
+        if len(parts) < 3:
+            continue
+        code = integer(parts[1], 0)
+        result.append({'index': integer(parts[0], 0), 'code': code,
+                       'name': ' '.join(parts[2].split()) if code > 0 else '身份未知',
+                       'controller': integer(parts[5]) if len(parts) > 5 else None,
+                       'location': integer(parts[6]) if len(parts) > 6 else None,
+                       'sequence': integer(parts[7]) if len(parts) > 7 else None})
+    return result
+
+
+def candidate_location(card: dict) -> str:
+    side = {0: '我方', 1: '对方'}.get(card['controller'], '未知控制者的')
+    zone = LOCATIONS.get(card['location'], '未知区域')
+    return side + zone
+
+
+def resource_lines(question: Mapping[str, str]) -> list[str]:
+    """只统计明确提供的自方已知卡，帮助比较定向送墓的新增收益。"""
+    values = candidates(question)
+    if purpose(question) != '送去墓地' or not values or not all(card['controller'] == 0 and card['location'] == 1 for card in values):
+        return []
+    zones = {}
+    for key, label in [('hand', '我方手牌'), ('grave_mine', '我方墓地')]:
+        if key in question:
+            zones[label] = [integer(line.partition(';')[0], 0) for line in str(question[key]).splitlines()]
+    if not zones:
+        return []
+    lines = ['【送墓前已有的同名资源（只统计明确可见区域）】']
+    seen = set()
+    for card in values:
+        if card['code'] <= 0 or card['code'] in seen:
+            continue
+        seen.add(card['code'])
+        counts = '，'.join(f'{label}{codes.count(card["code"])}张' for label, codes in zones.items())
+        lines.append(f'- {card["name"]} [{card["code"]}]：{counts}。')
+    lines.append('先判断已有资源能否完成计划，再比较本次送墓新增的墓地作用。已有可用同名卡时，重复送墓必须有额外收益；没有列出的区域与效果使用次数仍未知。')
+    return lines
+
+
+def purpose(question: Mapping[str, str]) -> str:
+    hint = integer(question.get('hint'))
+    return '解放' if question.get('tribute') == '1' else HINTS.get(hint, '用途未知')
+
+
+def source(question: Mapping[str, str]) -> dict:
+    known = question.get('selection_source_status') == 'resolving'
+    return {'status': 'resolving' if known else 'unknown',
+            'card': integer(question.get('selection_source_card'), 0) if known else 0,
+            'player': integer(question.get('selection_source_player')) if known else None,
+            'location': integer(question.get('selection_source_location')) if known else None,
+            'description': integer(question.get('selection_source_description')) if known else None,
+            'chain_index': integer(question.get('selection_source_chain_index')) if known else None}
+
+
+def context_lines(question: Mapping[str, str], database=None) -> list[str]:
+    operation = purpose(question)
+    values = candidates(question)
+    areas = list(dict.fromkeys(candidate_location(card) for card in values))
+    lines = ['【本次选卡任务】', f'操作：{operation}；服务端提示编号 {question.get("hint", "未知")}。',
+             '候选所在区域：' + ('、'.join(areas) if areas else '未提供') + '。']
+    src = source(question)
+    if src['card'] > 0:
+        try:
+            name = database.name(src['card']) if database is not None else None
+        except (CardDatabaseError, AttributeError):
+            name = None
+        lines.append(f'处理中的来源：{name or "卡名未知"} [卡号 {src["card"]}]；连锁项 {src["chain_index"]}；发动方 {src["player"]}；效果描述 {src["description"]}。')
+    else:
+        lines.append('本题没有可靠的处理来源；不能把上次询问或最后一次召唤当成本次发动卡。')
+    if operation == '送去墓地':
+        lines.append('这是送墓，不自动等于丢弃手牌、破坏或支付代价。按来源效果和候选区域判断用途。')
+        if values and all(card['controller'] == 0 and card['location'] == 1 for card in values):
+            lines.append('这是从我方卡组定向送墓：比较墓地效果、后续回收/苏生和已满足条件的展开路线；不要套用“丢掉多余废牌”的原则。')
+            lines.append('选择前先核对实时手牌与墓地：本来就已具备的启动资源，不要当成仍缺少。比较送墓后新增的可用资源，而不是机械重复路线第一步；不要把候选卡当成已在手里。')
+        else:
+            lines.append('比较送墓后的收益与失去该资源的代价，不按攻击力高低机械选择。')
+    elif operation == '丢弃手牌':
+        lines.append('比较丢弃代价：优先保留当前展开点，同时考虑被丢卡的墓地收益。')
+    elif operation in {'选择融合素材', '选择同调素材', '选择超量素材', '选择连接素材', '解放'}:
+        lines.append('比较素材/解放后仍能保留的终场和资源，不能仅按低攻或第一项选择。')
+    elif operation in {'加入手卡', '回到手卡', '特殊召唤'}:
+        lines.append('比较拿到或登场后实际可执行的下一步，不要因为它是关键卡而避开选择。')
+    else:
+        lines.append('根据来源效果比较目标收益；用途未明确时不要擅自当成丢弃、检索或堆墓。')
+    return lines

@@ -2,7 +2,7 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "29281dc6a16303910628bd1f33a86f3789b1122bb32ecc9f31ae38427894a764",
+  "patch_sha256": "a0214061caa9f97d3359580197ef6c233a253025454d785e4ee08d247b4d8fee",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
@@ -12,7 +12,7 @@
     {
       "path": "Game/AI/MaiBotBrain.cs",
       "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
-      "sha256_lf": "50a363267900033242c7fc095473eb0a4e84f06606303df2c6cb85952a976061"
+      "sha256_lf": "9f21cc70f8294d64862b7e9da0afbf116783ea8a98c966fae44c308e8f1ce87d"
     },
     {
       "path": "Game/ClientCard.cs",
@@ -32,5 +32,5 @@
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State export and EffectYn source/description overlay on the recovered 183-input public Linux source; state schema remains version 1."
+  "notes": "State export, EffectYn identity and card-selection purpose/source/location overlay; state schema remains version 1."
 }

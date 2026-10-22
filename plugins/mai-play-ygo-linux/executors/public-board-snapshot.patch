@@ -365,16 +365,48 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -709,7 +719,7 @@
+@@ -684,7 +694,7 @@
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+-                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 20)
++                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 255)
+                 return null;
+             if (duel == null)
+                 return null;
+@@ -701,15 +711,28 @@
+             lines.Add("hint=" + hint);
+             lines.Add("tribute=" + (isTribute ? "1" : "0"));
+             AppendContext(lines, null, duel);
++            // Only an explicitly resolving chain identifies this selection's source.
++            // An earlier activation/last chain card can be unrelated to a cost or summon.
++            ChainInfo resolving = duel.GetCurrentSolvingChainInfo();
++            lines.Add("selection_source_status=" + (resolving != null ? "resolving" : "unknown"));
++            if (resolving != null)
++            {
++                lines.Add("selection_source_card=" + resolving.ActivateId);
++                lines.Add("selection_source_player=" + resolving.ActivatePlayer);
++                lines.Add("selection_source_location=" + (int)resolving.ActivateLocation);
++                lines.Add("selection_source_description=" + resolving.ActivateDescription);
++                lines.Add("selection_source_chain_index=" + duel.SolvingChainIndex);
++            }
+             for (int i = 0; i < cards.Count; ++i)
+             {
+                 ClientCard card = cards[i];
+                 if (card == null)
+                     continue;
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
-                     + ";" + card.Attack + ";" + card.Defense);
-             }
+-                    + ";" + card.Attack + ";" + card.Defense);
+-            }
 -            string answer = AskRaw(_seq, lines, budgetLeft);
++                    + ";" + card.Attack + ";" + card.Defense
++                    + ";" + card.Controller + ";" + (int)card.Location + ";" + card.Sequence);
++            }
 +            string answer = AskRaw(_seq, lines, budgetLeft, duel);
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -763,7 +773,7 @@
+@@ -763,7 +786,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -383,7 +415,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +800,18 @@
+@@ -790,14 +813,18 @@
          }
 
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>

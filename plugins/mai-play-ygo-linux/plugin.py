@@ -66,6 +66,7 @@ from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, p
 from .duel.deckpool import DeckPool, DeckPoolError, StoredDeck
 from .duel.deck_preview import DeckPreview, load_deck_preview
 from .duel.direct_model import DirectModelClient, DirectModelError, DirectModelSettings
+from .duel.selection_context import purpose as selection_purpose, source as selection_source
 from .duel.lessons import Lesson, LessonStore
 from .duel.remote import RemoteDeckError, filter_deck
 from .duel.field_image import (
@@ -3972,6 +3973,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 f"turn={question.get('turn', '?')} my_lp={question.get('my_lp', '?')} "
                 f"opp_lp={question.get('opp_lp', '?')} my_phase={question.get('my_phase', '?')}"
             )
+            if kind == 'select_card':
+                src = selection_source(question)
+                state += f" 用途={selection_purpose(question)} 来源卡={src['card'] or '未知'} 来源状态={src['status']}"
             lines.append(
                 f"#{index} kind={kind} answer={answer}; {state}; "
                 f"选项={option_text or '（无）'}"

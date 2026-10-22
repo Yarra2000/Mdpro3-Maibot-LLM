@@ -24,6 +24,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Sequ
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import time
@@ -32,6 +33,7 @@ from .cards import CardDatabase, CardDatabaseError
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
+from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 
 
 #: 发起一次模型调用的函数：返回答复文本；返回 None / 抛异常都算"没答上来"。
@@ -523,9 +525,9 @@ class BrainBridge:
             del self._history[:100]
         if self._logger is not None:
             self._logger.info("决策层答复（%s）：%s", kind, answer)
-            self._log_evidence(kind, question, answer, prompt)
+            self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
 
-    def _log_evidence(self, kind: str, question: Mapping[str, str], answer: str, prompt: str) -> None:
+    def _log_evidence(self, kind: str, question: Mapping[str, str], answer: str, prompt: str, *, recipe_ids: Sequence[str] = ()) -> None:
         """打一行"这次决策长什么样"的取证日志——下一局复盘全靠它。
 
         一局大概只问十次左右（实测 8 局：对手回合里我方发动连锁 3~21 次/局），
@@ -549,6 +551,16 @@ class BrainBridge:
         parts.append(f"答复={answer}")
         if self._logger is not None:
             self._logger.info("【决策层】%s", "｜".join(parts))
+            if kind == "select_card":
+                values = candidates(question)
+                chosen = set(answer.split(','))
+                self._logger.info("【选卡明细】%s", json.dumps({
+                    'id': question.get('id'), 'purpose': selection_purpose(question),
+                    'hint': question.get('hint'), 'source': selection_source(question),
+                    'candidates': values,
+                    'selected': [card for card in values if str(card['index']) in chosen],
+                    'combo_recipe_ids': list(recipe_ids),
+                }, ensure_ascii=False))
 
     @staticmethod
     def _normalize_answer(kind: str, raw: str, question: Mapping[str, str]) -> Optional[str]:
@@ -1108,16 +1120,21 @@ class BrainBridge:
             ),
             "",
             "判断口径：",
-            "- 优先保留关键展开点/阻抗，丢掉多余的、重复的、当前用不上的；",
-            "- 取对象/选素材时选能让后续收益最大的那张；",
+            "- 先明确本次用途：堆墓、检索、苏生、代价、素材和取对象的收益方向不同；",
+            "- 按来源效果与当前资源选择能让后续收益最大的候选，不默认选第一张；",
             "- 只按我给的卡文和场面判断，不要凭记忆补卡的效果。",
             "【当前局面】",
         ]
+        lines.extend(context_lines(question, self._card_db))
+        source_card = selection_source(question)['card']
+        if source_card > 0:
+            lines.extend(self._card_lines([source_card]))
         lines.extend(self._digest_lines(question))
         lines.extend(self._enemy_card_lines(question))
         lines.append("")
         lines.append("【候选卡（只能从这些里选，序号就是行首数字）】")
         ids: List[int] = []
+        values = {card['index']: card for card in candidates(question)}
         for line in options:
             parts = line.split(";")
             index = _field(parts, 0)
@@ -1125,11 +1142,17 @@ class BrainBridge:
             name = _field(parts, 2)
             atk = _field(parts, 3)
             defense = _field(parts, 4)
-            lines.append(f"{index}. {name}（卡号 {card_id}，攻{atk}/守{defense}）")
+            candidate = values.get(int(index)) if index.isdigit() else None
+            area = candidate_location(candidate) if candidate else "未知区域"
+            if card_id == "0":
+                name = "身份未知"
+            lines.append(f"{index}. {name}（卡号 {card_id}，{area}，攻{atk}/守{defense}）")
             if card_id.isdigit():
                 ids.append(int(card_id))
         lines.append("")
-        lines.extend(self._card_lines(ids))
+        # 选卡必须能比较全部候选；按卡号去重后再补卡文，不沿用旧的前12张截断。
+        lines.extend(self._card_lines(ids, max_cards=255))
+        lines.extend(resource_lines(question))
         numbers = "、".join(_field(line.split(";"), 0) for line in options)
         lines.append("")
         lines.append(
@@ -1422,7 +1445,7 @@ class BrainBridge:
                 ids.append(card_id)
         return ids
 
-    def _card_lines(self, card_ids: Sequence[int]) -> List[str]:
+    def _card_lines(self, card_ids: Sequence[int], *, max_cards: int = _MAX_CARD_TEXTS) -> List[str]:
         """取卡文（本地 `cards.cdb`，不联网）。
 
         卡文是这个决策层相对出牌脚本**唯一的信息优势**（脚本只认卡号与几张稀疏的静态表），
@@ -1432,7 +1455,7 @@ class BrainBridge:
 
         if self._card_db is None or not self._card_db.available or not card_ids:
             return []
-        wanted = list(card_ids)[:_MAX_CARD_TEXTS]
+        wanted = list(dict.fromkeys(card_ids))[:max_cards]
         try:
             details = self._card_db.card_details(wanted)
         except CardDatabaseError as exc:
