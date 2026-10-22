@@ -17,7 +17,7 @@
 
 已采集的实际部署版本与文件哈希见 [2026-10-22 环境基线](dependency-notes/README.md)，其中包含部署包原有 Linux 构建说明。
 
-`_manifest.json` 声明插件版本 `1.1.0`、MaiBot 范围 `1.0.0–1.99.0`、SDK 范围 `2.5.0–2.99.99`。这些是兼容范围声明，实际安装版本需要另外采集。
+开发版 `_manifest.json` 声明插件版本 `1.2.0`、MaiBot 范围 `1.0.0–1.99.0`、SDK 范围 `2.5.0–2.99.99`。线上采集基线仍为 `1.1.0`，未被本次开发替换。这些是兼容范围声明，实际安装版本需要另外采集。
 
 客户端版本不能只写“最新 WindBot”。每份运行包需要记录上游仓库、准确提交、补丁列表、构建命令、目标架构、.NET 目标框架以及产物 SHA-256。现已从实际工作副本恢复完整改动，固定重建基线与步骤见 [公共服源码恢复与重建](dependency-notes/README.md#公共服源码恢复与重建)。新构建与线上 DLL 的差异限于构建标识和调试校验信息，其他字节一致；这不等于已经进行真实对局验证。旧 Windows 构建说明仍不适用于该 Linux 构建。
 
@@ -62,7 +62,9 @@ python tests/test_runtime_inventory.py
 
 本仓库 CI 在 Python 3.12 和 3.14 上运行上述测试、插件语法编译和根目录 JSON 校验。它不启动 WindBot，不验证模型出牌效果。
 
-完整插件测试需要宿主 SDK、pytest 等依赖，部分案例还读取真实卡表与卡组。例如 `tests/test_remote.py` 依赖 `clients/ygopro/Data/lflist.conf` 和 `clients/windbot/Decks/AI_BlueEyes.ydk`。源码导入时没有重新验证“293 项全部通过”，不要将历史数字当作当前 CI 结果。
+Combo 知识校验、16 项知识回归与原有 30 项决策桥测试也纳入上述 CI。完整插件回归另外在 Python 3.13 的 Windows/Linux 作业运行，依赖见根目录 `requirements-plugin-tests.txt`。
+
+完整插件测试需要 SDK、Pillow 和 pytest 等测试依赖。1.2.0 已把 `tests/test_remote.py` 等资源依赖改为独立夹具，普通回归不再要求客户端二进制或真实卡表。本机完整插件回归已验证 325 项通过；这仍不包含实际游戏规则结算或胜率评估，历史“293 项”不再作为当前结果。
 
 完成依赖准备后，在隔离的测试实例中验证公共服入房、合法卡组、完整对局、Brain 问答和超时处理、赛后复盘。`tools/brain_channel_check.py` 等工具会真正启动对局或调用模型，执行前应阅读参数和测试目标。用固定卡库、禁限卡表、牌组与局面保存结果，之后再比较 Combo 接入前后的变化。
 

@@ -1,0 +1,5 @@
+-r requirements-dev.txt
+maibot-plugin-sdk==2.7.1
+Pillow==12.2.0
+pytest>=8.4,<10
+pytest-asyncio>=1.0,<2

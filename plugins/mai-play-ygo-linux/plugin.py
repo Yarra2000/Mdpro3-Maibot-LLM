@@ -56,6 +56,7 @@ from .duel import card_images
 from .duel.brain_bridge import BrainBridge
 from .duel.builtin_decks import builtin_decks
 from .duel.cards import CardDatabase, CardDatabaseError
+from .duel.combo_knowledge import load_knowledge
 # ⚠ 这里原来还有 `from .duel.knowledge import ...`（AI 打牌的知识库/决策日志）。
 # 2026-10-07 用户口径：AI 打牌整条链路去掉，`duel/knowledge.py` 也删了，所以这行没了。
 from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, parse_deck_code
@@ -173,7 +174,7 @@ class PluginSectionConfig(PluginConfigBase):
     __ui_order__ = 0
 
     enabled: bool = Field(default=False, description="是否启用插件")
-    config_version: str = Field(default="1.7.0", description="配置版本")
+    config_version: str = Field(default="1.8.0", description="配置版本")
     # 版本号提升是有意的：1.2.0 起新增 `[llm]`（三个用途的模型与超时）、`[training]`（训练功能）、
     # `[webui]`（插件自带面板）三节，并把 `duel.brain_model` / `duel.brain_timeout_ms`
     # 移成 `llm.decision_model` / `llm.decision_timeout_ms`（老键会被静默忽略）。
@@ -185,6 +186,7 @@ class PluginSectionConfig(PluginConfigBase):
     # 把一个厂商模型名当出厂默认，在别的机器上那个名字不存在，决策层一上来就必然失败。
     # 1.6.0 起 `[llm]` 再多一个 `search_model`（写脚本前联网查资料用，留空＝不联网）；
     # 1.7.0 起再加一个 `search_rounds`：>0 时给写作模型一个 web_search 工具，让它自己多轮检索。
+    # 1.8.0 新增可选 Combo JSON 知识；老配置缺少该节时保持关闭。
 
 
 class PathsConfig(PluginConfigBase):
@@ -468,6 +470,18 @@ class LlmConfig(PluginConfigBase):
             "写不完就整批白写（宁可多分几批）。这个额度用满时输出约 200~300 行 C#"
         ),
     )
+
+
+class ComboKnowledgeConfig(PluginConfigBase):
+    """版本绑定的路线参考资料，只有显式启用后才加入决策提示。"""
+
+    __ui_label__ = "Combo 知识"
+    __ui_icon__ = "book-open"
+    __ui_order__ = 6
+
+    enabled: bool = Field(default=False, description="启用 knowledge/ 中的 JSON 路线参考；需要卡库及卡文指纹完全匹配")
+    max_recipes: int = Field(default=2, description="每次最多加入几条匹配路线（运行期限制为 1～3）")
+    max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 
 
 class TrainingConfig(PluginConfigBase):
@@ -883,6 +897,7 @@ class MaiPlayYgoConfig(PluginConfigBase):
     wiki: WikiConfig = Field(default_factory=WikiConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
     webui: WebUiConfig = Field(default_factory=WebUiConfig)
+    combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
 
 
 class ActiveRoom:
@@ -3468,6 +3483,15 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 )
             except Exception:  # noqa: BLE001 知识库读失败不影响本局
                 extra_context = ()
+        knowledge = None
+        if self.config.combo_knowledge.enabled:
+            knowledge = load_knowledge(
+                Path(__file__).resolve().parent / "knowledge",
+                self._card_db,
+                logger=self._logger,
+                max_recipes=self.config.combo_knowledge.max_recipes,
+                max_chars=self.config.combo_knowledge.max_context_chars,
+            )
         bridge = BrainBridge(
             prefix=prefix,
             generate=self._brain_generate,
@@ -3476,6 +3500,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             timeout=timeout,
             style=self.config.llm.decision_style,
             extra_context=extra_context,
+            combo_knowledge=knowledge,
         )
         task = asyncio.create_task(bridge.run(), name=f"mai-play-ygo-brain-{stream_id}")
         self._brains[stream_id] = (bridge, task)
