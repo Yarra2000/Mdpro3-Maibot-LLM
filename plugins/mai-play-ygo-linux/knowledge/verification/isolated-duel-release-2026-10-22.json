@@ -12,7 +12,8 @@
     "model_calls_real": true,
     "production_database_used": false,
     "player_deck": "existing Dragonmaid deck copied privately; not included in report",
-    "opponent": "Blue-Eyes scripted WindBot"
+    "opponent": "Blue-Eyes scripted WindBot",
+    "model_adapter_boundary": "Direct provider adapter used in isolated run; not the production SDK capability task resolver."
   },
   "initial_attempts": [
     {
@@ -161,6 +162,35 @@
     "webui_health_confirmed": true,
     "chat_model_configuration_changed": false,
     "runtime_data_replaced": false,
-    "rollback_backup_retained": true
+    "rollback_backup_retained": true,
+    "llm_route_validation_invalidated": true
+  },
+  "production_followup": {
+    "observed_at_local": "2026-10-22 19:39:34 +08:00",
+    "production_decisions": {
+      "asked": 3,
+      "answered": 0,
+      "failed": 3,
+      "state_snapshots": 3,
+      "state_missing": 0,
+      "state_invalid": 0
+    },
+    "root_cause": "Production llm.generate resolves model as a host task name; qwen3-30b is a model entry, not a registered task. The isolated direct adapter did not test this boundary.",
+    "status": "fix in progress; historical board snapshot and isolated model results remain valid within their scope",
+    "host_capability_probe": {
+      "task": "utils",
+      "selected_model": "agnes3.0",
+      "source": "latest production question copied to an isolated prefix",
+      "kind": "select_place",
+      "prompt_chars": 3853,
+      "elapsed_seconds": 1.839,
+      "asked": 1,
+      "answered": 1,
+      "failed": 0,
+      "state_snapshots": 1,
+      "answer_file_written": true,
+      "live_duel_controlled": false
+    },
+    "skill_improvement_proven": false
   }
 }
