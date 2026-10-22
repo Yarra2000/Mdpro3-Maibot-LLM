@@ -29,6 +29,8 @@
 
 开房前由 `[llm].decision_model` 审阅一次，概括终场、启动/检索、资源循环、受阻备选与限制，输出额度1000 token。它同时完成原来的模型预热。模型调用彼此独立，因此后续每步提示都会重新带上完整卡表计数和最多2000字符的开局提要；不会假定模型记住上一次调用。
 
+**宿主路由要求（1.2.2）**：`decision_model`、`summary_model` 和 `review_model` 填写 `model_task_config` 中的任务名，例如 `utils` 或 `planner`；不能填 `models` 条目的名字（例如 `qwen3-30b`）。空值明确传 `utils`。实际模型由该任务的 `model_list` 和选择策略决定，插件不能借此强制指定单个模型。不要为了打牌直接改动聊天使用的全局任务池。验收须通过部署宿主的 `llm.generate` capability，用完整决策问题测有效答复、延迟和合法性；单独直连供应商成功不代表插件调用成功。
+
 ```toml
 [llm]
 deck_preview_enabled = true

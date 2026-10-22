@@ -2187,6 +2187,32 @@ async def test_llm_section_reaches_summary_and_decision_calls() -> None:
             await instance.on_unload()
 
 
+async def test_default_llm_calls_use_utils_task_instead_of_empty_or_model_name() -> None:
+    """按真实宿主的任务名契约拒绝空串；预览/预热/决策仍须成功。"""
+
+    if not _sdk_available():
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        instance, context = make_plugin(Path(directory))
+        calls = []
+
+        async def generate(prompt, *, model, **kwargs):
+            calls.append(model)
+            if model != "utils":
+                return {"success": False, "error": f"未找到名为 `{model}` 的模型配置"}
+            return {"success": True, "response": "1"}
+
+        context.llm.generate = generate
+        deck = Path(directory) / "probe.ydk"
+        deck.write_text("#main\n89631139\n#extra\n!side\n", encoding="utf-8")
+        preview = await instance._preview_room_deck(deck)
+        assert preview is not None and preview.status == "completed"
+        await instance._warmup_brain("probe")
+        assert await instance._brain_generate("只回复1") == "1"
+        assert await instance._write_summary("回合数 1", {"turns": 1, "winner_is_self": False}) == "1"
+        assert calls == ["utils"] * 4
+
+
 async def test_summary_times_out_instead_of_hanging_the_announcement() -> None:
     """总结卡住时要按 `llm.summary_timeout_ms` 收手（返回空串让播报退化），不能一直挂着。"""
 
@@ -2522,7 +2548,7 @@ async def test_review_decisions_writes_lessons(tmp_path: Path) -> None:
     assert "效果遮蒙者" in text
     hits = instance._lessons.search("遮蒙者", deck="彩虹")
     assert hits and "效果遮蒙者" in hits[0].lesson
-    assert context.llm.calls and context.llm.calls[-1]["model"] == ""
+    assert context.llm.calls and context.llm.calls[-1]["model"] == "utils"
 
 
 def test_open_message_default_has_no_bot_name(tmp_path: Path) -> None:
