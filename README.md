@@ -48,6 +48,8 @@ python3 -m venv .venv
 
 实际插件位于 `plugins/mai-play-ygo-linux/`，按该目录中的 README 与 SOURCE_IMPORT.md 开发和安装。
 
+Linux 环境准备、两种协议对应的依赖、只读版本清单与测试范围见 [运行环境与验证](plugins/mai-play-ygo-linux/RUNTIME_SETUP.md)。
+
 ## 当前边界
 
 - 已有插件实现保留原样；尚未将根目录 Combo 草案接入其中，也没有据此评估胜率改善。
