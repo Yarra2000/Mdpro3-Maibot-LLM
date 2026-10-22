@@ -3,8 +3,8 @@
   "id": "dragonmaid-basic",
   "enabled": true,
   "mode": "advisory",
-  "revision": 1,
-  "card_database_sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12",
+  "revision": 2,
+  "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
   "cards": {
     "chamber": {
       "code": 32600024,
@@ -19,7 +19,7 @@
     "laundry": {
       "code": 13171876,
       "name": "半龙女仆·洗衣龙女",
-      "fingerprint": "06a7aacfb8c8011c768e1d4128630fa45ec5fbd07276e2044fb3239ccbf2531c"
+      "fingerprint": "5254ab80eba0fae98fef9bfe56629934d2d1581d1f7cf1818fa7429a1c909ef2"
     },
     "lorpar": {
       "code": 15848542,
