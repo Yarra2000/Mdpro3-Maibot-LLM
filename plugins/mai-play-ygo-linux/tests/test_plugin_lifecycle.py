@@ -1896,6 +1896,47 @@ def _make_fake_windbot(root: Path) -> Path:
     return root / "windbot"
 
 
+async def test_help_command_routes_and_replies_to_the_requesting_group() -> None:
+    """普通群友可直接查看帮助；未初始化对局资源时仍回复原会话。"""
+
+    import re
+    from unittest.mock import AsyncMock
+
+    if not _sdk_available():
+        print("      （跳过：未找到 maibot_sdk）")
+        return
+
+    with tempfile.TemporaryDirectory() as directory:
+        instance, context = make_plugin(Path(directory))
+        # 不调用 on_load：帮助不能依赖卡组池、卡库或模型初始化。
+        assert instance._deck_pool is None
+        command = next(c for c in instance.get_components() if c["name"] == "ygo_cmd_help")
+        metadata = command["metadata"]
+        assert command["type"] == "COMMAND"
+        assert metadata.get("permission") in (None, "", "user")
+        pattern = metadata["command_pattern"]
+        for text in ("/打牌帮助", "/游戏王帮助", "/ygo help", " /YGO HELP\n"):
+            assert re.match(pattern, text), text
+        for text in ("/帮助", "/开房", "我想看/打牌帮助", "/打牌帮助一下", "/ygo helper"):
+            assert not re.match(pattern, text), text
+
+        context.send.text = AsyncMock(return_value=True)
+        handled, note, level = await instance.cmd_help(stream_id="qq-group-123", group_id="123")
+        assert handled and level == 1 and "已发送" in note
+        context.send.text.assert_awaited_once()
+        message, target = context.send.text.call_args.args
+        assert target == "qq-group-123"
+        for usage in ("/开房", "/查房", "/加卡组", "/固定卡组 随机", "管理员", "全局共享"):
+            assert usage in message
+        assert context.llm.calls == []
+
+        context.send.text.reset_mock()
+        context.send.text.return_value = False
+        handled, note, _ = await instance.cmd_help(stream_id="qq-group-456")
+        assert not handled and "失败" in note
+        assert context.send.text.call_args.args[1] == "qq-group-456"
+
+
 async def test_start_command_reports_problem_instead_of_silence() -> None:
     """`/开房` 要能不走模型直接开局；配置不全时把原因发到群里，而不是静默失败。"""
 

@@ -283,7 +283,7 @@ def test_plugin_exposes_expected_tools() -> None:
 
     # 卡组管理的指令必须注册出来，且破坏性操作要声明管理员权限
     commands = {item["name"]: item for item in components if item.get("type") == "COMMAND"}
-    for expected in ("ygo_cmd_deck_list", "ygo_cmd_deck_add", "ygo_cmd_deck_delete", "ygo_cmd_deck_fix"):
+    for expected in ("ygo_cmd_help", "ygo_cmd_deck_list", "ygo_cmd_deck_add", "ygo_cmd_deck_delete", "ygo_cmd_deck_fix"):
         assert expected in commands, f"缺少指令 {expected}，实际有 {sorted(commands)}"
     # 只留核心功能（2026-10-07 用户口径）：训练调优 / AI 打牌 / 复盘这几条指令已经删掉，
     # 不该再被注册出来（模型或群友都不该看到入口）
