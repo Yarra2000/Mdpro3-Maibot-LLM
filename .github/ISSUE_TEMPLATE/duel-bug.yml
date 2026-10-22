@@ -1,0 +1,29 @@
+name: 对局问题
+description: 记录错误动作、卡住或展开中断
+title: '[对局] '
+body:
+  - type: textarea
+    id: versions
+    attributes:
+      label: 版本与环境
+      description: 提供本仓库提交、MaiBot/适配器版本、规则/禁限表和卡表。不要贴 Key 或服务器密码。
+    validations:
+      required: true
+  - type: textarea
+    id: state
+    attributes:
+      label: 局面和复现步骤
+      description: 回合/阶段、自方手牌与场面、双方公开区域、已使用效果、当时可选动作；可附脱敏录像。
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 实际行为和期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志
+      description: 只贴相关决策片段，移除聊天内容、账号标识和凭据。

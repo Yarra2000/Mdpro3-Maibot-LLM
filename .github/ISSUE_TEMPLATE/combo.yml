@@ -1,0 +1,22 @@
+name: 新增或修改 Combo
+description: 提议可验证的龙女仆路线
+title: '[Combo] '
+body:
+  - type: textarea
+    id: requirements
+    attributes:
+      label: 卡表、规则版本和起手条件
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 路线步骤和目标终场
+      description: 注明发动效果、代价、目标、素材、次数限制。
+    validations:
+      required: true
+  - type: textarea
+    id: interruption
+    attributes:
+      label: 干扰分支和测试证据
+      description: 无干扰、关键效果被无效、目标离场时分别如何处理；未实测请注明。

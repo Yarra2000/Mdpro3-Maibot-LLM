@@ -1,0 +1,43 @@
+{
+  "schema_version": "0.1.0",
+  "id": "laundry-summon-template",
+  "name": "小蓝通召：格式模板",
+  "description": "仅展示通召步骤，不是完整 Combo。卡号需按服务器卡库核对，适配器和回归案例尚未接入，保持禁用。",
+  "enabled": false,
+  "status": "draft",
+  "priority": 100,
+  "compatibility": {
+    "maibot_version": null,
+    "ygo_adapter": null,
+    "card_database": null,
+    "banlist": null
+  },
+  "cards": {
+    "laundry": {"name": "洗衣龙女仆·小蓝（名称待卡库核对）", "code": null}
+  },
+  "entry": {
+    "turn_player": "self",
+    "phases": ["main1"],
+    "all": [
+      {"type": "card_count", "card": "laundry", "zone": "hand", "min": 1},
+      {"type": "fact", "key": "normal_summon_available", "equals": true},
+      {"type": "fact", "key": "chain_empty", "equals": true}
+    ]
+  },
+  "steps": [
+    {
+      "id": "summon-laundry",
+      "preconditions": [
+        {"type": "card_count", "card": "laundry", "zone": "hand", "min": 1}
+      ],
+      "action": {"type": "normal_summon", "card": "laundry", "from": "hand"},
+      "postconditions": [
+        {"type": "card_count", "card": "laundry", "zone": "monster", "min": 1}
+      ],
+      "on_unavailable": "replan",
+      "on_interrupted": "replan"
+    }
+  ],
+  "limits": {"max_actions": 8, "max_replans_per_turn": 2},
+  "replay_cases": []
+}
