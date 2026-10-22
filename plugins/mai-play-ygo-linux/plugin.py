@@ -65,6 +65,7 @@ from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, p
 # 它的消费者是已删的 `/优化卡组` `/挑脚本` `/写打法` `/出牌模式`，所以一并去掉。
 from .duel.deckpool import DeckPool, DeckPoolError, StoredDeck
 from .duel.deck_preview import DeckPreview, load_deck_preview
+from .duel.direct_model import DirectModelClient, DirectModelError, DirectModelSettings
 from .duel.lessons import Lesson, LessonStore
 from .duel.remote import RemoteDeckError, filter_deck
 from .duel.field_image import (
@@ -387,6 +388,11 @@ class LlmConfig(PluginConfigBase):
             "调大之前想清楚：对手回合的等待预算一共只有 15 秒"
         ),
     )
+    decision_api_enabled: bool = Field(default=False, description="出牌、卡组预览和预热改用独立 Chat Completions 接口；关闭时使用宿主任务")
+    decision_api_base_url: str = Field(default="", description="独立接口 Base URL，通常以 /v1 结尾；自动追加 /chat/completions")
+    decision_api_key: str = Field(default="", repr=False, description="独立接口 API Key；仅保存在服务器配置中，不写日志或 Git；无鉴权的本地接口可留空")
+    decision_api_model: str = Field(default="", description="供应商的准确模型 ID；与宿主任务名不同")
+    decision_api_extra_body: str = Field(default="{}", description="可选 JSON 请求参数，例如供应商要求的关闭思考参数；不能覆盖消息、模型、流式开关、温度和额度")
     deck_preview_enabled: bool = Field(
         default=True,
         description="【开局卡组预览】开房前让决策模型阅读本局整副实际卡表和卡文，生成简短打法提要。每局增加一次模型调用；后续每步决策携带全卡表计数与提要。",
@@ -983,6 +989,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 2026-10-08 的**阻抗决策层**是另一回事，所以这里重新有了一份句柄：每个房间一条
         # `(bridge, task)`，房间收摊时一起停（`_stop_room_brain`）。
         self._brains: Dict[str, Tuple[BrainBridge, "asyncio.Task[None]"]] = {}
+        self._direct_decision_client: Optional[DirectModelClient] = None
         #: 公共服已经明确拒过的卡组；下次开房优先跳过，避免反复撞同一副禁卡组。
         self._remote_rejected_decks: Set[int] = set()
         # 面板与训练功能（2026-10-08 新增）：面板是本插件自己的 HTTP 服务，
@@ -1510,6 +1517,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 if self._logger is not None:
                     self._logger.exception("卸载时关闭房间失败：会话 %s", stream_id)
         self._duel_slot = None
+        if self._direct_decision_client is not None:
+            await self._direct_decision_client.close()
+            self._direct_decision_client = None
         if self._deck_pool is not None:
             self._deck_pool.close()
             self._deck_pool = None
@@ -3716,7 +3726,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 "开" if wants_idle else "关",
                 "开" if wants_target else "关",
                 "开" if wants_gate else "关",
-                self.config.llm.decision_model.strip() or "（跟宿主 utils 任务）",
+                self._decision_model_label(),
                 bridge.style,
                 timeout,
             )
@@ -3737,11 +3747,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         started = time.monotonic()
         try:
             result = await asyncio.wait_for(
-                self.ctx.llm.generate(
+                self._decision_generate(
                     prompt=preview.review_prompt(),
-                    model=self.config.llm.decision_model.strip() or "utils",
-                    temperature=0.0,
                     max_tokens=1000,
+                    timeout=float(self.config.llm.deck_preview_timeout_seconds),
                 ),
                 timeout=float(self.config.llm.deck_preview_timeout_seconds),
             )
@@ -3772,11 +3781,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
         started = time.monotonic()
         try:
-            await self.ctx.llm.generate(
+            await self._decision_generate(
                 prompt="回复两个字：就绪",
-                model=self.config.llm.decision_model.strip() or "utils",
-                temperature=0.0,
                 max_tokens=8,
+                timeout=_WARMUP_LIMIT_SECONDS,
             )
         except Exception:  # noqa: BLE001  预热失败不该影响开局：正式提问会自己超时熔断
             if self._logger is not None:
@@ -3801,6 +3809,30 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         if self._logger is not None:
             self._logger.info("阻抗决策层已收摊：%s", stats)
 
+    def _decision_model_label(self) -> str:
+        llm = self.config.llm
+        return "独立接口" if llm.decision_api_enabled else (llm.decision_model.strip() or "utils")
+
+    async def _decision_generate(self, prompt: str, *, max_tokens: int, timeout: float) -> dict:
+        """预览、预热、每步决策使用同一通道；失败不偷换到宿主模型。"""
+        llm = self.config.llm
+        if not llm.decision_api_enabled:
+            if self._direct_decision_client is not None:
+                await self._direct_decision_client.close()
+                self._direct_decision_client = None
+            return await self.ctx.llm.generate(
+                prompt=prompt, model=llm.decision_model.strip() or "utils",
+                temperature=0.0, max_tokens=max_tokens,
+            )
+        settings = DirectModelSettings(llm.decision_api_base_url, llm.decision_api_key,
+                                       llm.decision_api_model, llm.decision_api_extra_body)
+        if self._direct_decision_client is not None and self._direct_decision_client.settings != settings:
+            await self._direct_decision_client.close()
+            self._direct_decision_client = None
+        if self._direct_decision_client is None:
+            self._direct_decision_client = DirectModelClient(settings)
+        return await self._direct_decision_client.generate(prompt, max_tokens=max_tokens, timeout=timeout)
+
     async def _brain_generate(self, prompt: str) -> Optional[str]:
         """把决策层的问题交给宿主模型，返回答复文本。
 
@@ -3810,14 +3842,19 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         """
 
         # 宿主 capability 的 model 参数解析的是任务名；空串会取首个任务，未必是 utils。
-        model = self.config.llm.decision_model.strip() or "utils"
+        model = self._decision_model_label()
         try:
-            result = await self.ctx.llm.generate(
+            result = await self._decision_generate(
                 prompt=prompt,
-                model=model,
-                temperature=0.0,
                 max_tokens=int(self.config.duel.brain_max_tokens),
+                timeout=max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5),
             )
+        except asyncio.TimeoutError:
+            raise  # 由 BrainBridge 统一记录超时并让脚本接手。
+        except DirectModelError as exc:
+            if self._logger is not None:
+                self._logger.warning("决策层调用失败：%s", exc)
+            return None
         except Exception:  # noqa: BLE001  模型不可用不该让对局出问题
             if self._logger is not None:
                 self._logger.exception("决策层调用模型失败")

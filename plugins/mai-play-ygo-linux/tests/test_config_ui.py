@@ -50,7 +50,7 @@ def test_export_keeps_defaults_types_and_hidden_legacy_keys():
 
 def test_secrets_templates_and_advanced_sections_use_correct_controls():
     schema = plugin.MaiPlayYgo.build_config_schema()["sections"]
-    for section, name in [("webui", "api_key"), ("remote", "password")]:
+    for section, name in [("webui", "api_key"), ("remote", "password"), ("llm", "decision_api_key")]:
         assert schema[section]["fields"][name]["ui_type"] == "password"
     for name in ["summary_prompt", "open_message"]:
         assert schema["duel"]["fields"][name]["ui_type"] == "textarea"

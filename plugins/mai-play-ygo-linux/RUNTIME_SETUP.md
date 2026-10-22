@@ -31,6 +31,8 @@
 
 **宿主路由要求（1.2.2）**：`decision_model`、`summary_model` 和 `review_model` 填写 `model_task_config` 中的任务名，例如 `utils` 或 `planner`；不能填 `models` 条目的名字（例如 `qwen3-30b`）。空值明确传 `utils`。实际模型由该任务的 `model_list` 和选择策略决定，插件不能借此强制指定单个模型。不要为了打牌直接改动聊天使用的全局任务池。验收须通过部署宿主的 `llm.generate` capability，用完整决策问题测有效答复、延迟和合法性；单独直连供应商成功不代表插件调用成功。
 
+**独立接口（1.2.5，可选）**：`decision_api_enabled=true` 后，出牌、预览与预热统一改用 `decision_api_base_url`、`decision_api_key`、`decision_api_model`，不再经过上述宿主任务路由。接口须兼容非流式 Chat Completions；可用 `decision_api_extra_body` JSON 设置供应商参数。缺少 HTTPX 时在宿主环境安装 `requirements-direct-api.txt`。独立接口默认关闭，总结、复盘和训练仍走宿主；验收要通过插件实际路由检查三类调用和等待上限。真实密钥仅保存在服务器 `config.toml`，密码框不代表磁盘加密。
+
 ```toml
 [llm]
 deck_preview_enabled = true

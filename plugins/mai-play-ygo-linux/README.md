@@ -234,11 +234,26 @@ review_timeout_ms = 25000
 要点：
 
 - `decision_model` 与聊天模型分开；留空就是宿主 `[model_task_config.utils]`。必须用**不思考**的快模型，否则每步都可能超时回退脚本。
+- 1.2.5 起可在麦麦插件管理 → **AI 与知识** 开启「出牌使用独立模型接口」，单独设置 Base URL、API Key、模型 ID 和可选 JSON 参数。开局卡组预览、预热和每步决策都会使用该接口；总结、复盘与训练仍使用各自宿主任务。关闭独立接口时恢复 `decision_model`。
 - 当前覆盖：**主要阶段动作、战斗宣言、攻击目标、选卡（丢卡/取对象/素材）、选/取消、表示形式、区域选择、Option、Yes/No、EffectYn、连锁/无效目标、排序、属性/种族宣言**。
   到这里，**对局内的提示已全部接入**（除赛前猜拳/先后手这类非出牌选择）；卡名宣言给模型的是前 200 张合法候选，选中后仍必须是服务端 `avail` 里的卡。
 - 全权出牌每步约 1~2 秒；一回合十几步会明显慢，公共服虽然给 240 秒，但真人对手要等。超时/非法答复会自动回退脚本。
 - 打完只在 `review_after_duel=true` 且有决策记录时复盘；复盘结果写 `lessons.db`，**不刷群**，会通过 `ygo_lesson_search` 工具给聊天用，并在下一局决策 prompt 里检索最相关的几条。
 - `clients/windbot-0x1362/` 是**打过 `executors/` patch 的构建**，不要拿上游原版覆盖；否则 `BrainFile`/`BrainIdleChoice` 会静默失效（WindBot 只会按脚本打）。
+
+独立接口兼容非流式 Chat Completions，Base URL 通常填写 `https://供应商地址/v1`，插件追加 `/chat/completions`；也接受完整接口地址。它不支持仅提供其他消息协议的接口。新安装若宿主缺少 HTTPX，在宿主 Python 环境安装 `requirements-direct-api.txt`。
+
+```toml
+[llm]
+decision_api_enabled = true
+decision_api_base_url = "https://api.example.com/v1"
+decision_api_key = ""          # 只在服务器本地填写
+decision_api_model = "your-model-id"
+decision_api_extra_body = '{}' # 按供应商文档添加关闭思考等参数
+decision_timeout_ms = 8000     # 8 秒；Python 预留 400 毫秒交回答案
+```
+
+API Key 在页面默认遮挡，仍以明文保存在服务器 `config.toml`，不要提交到 Git。接口错误只记录状态码和错误类别，不记录密钥、响应正文；429 不自动重试或切回宿主任务，以免继续挤占调用额度。超时取消在途请求并交给脚本；原有连续失败熔断保持生效。未启用时不改变现有模型路由，未填写独立接口凭据也不会自动启用。
 
 ## 本地开房模式（备用）
 
