@@ -1,5 +1,7 @@
 # 十副牌的 WindBot 出牌脚本（C#）
 
+公共服 Linux 全动作构建现已整理为 [`public-linux-full-control.patch`](public-linux-full-control.patch)，固定重建基线、源码校验与构建结果见 [公共服源码恢复记录](../dependency-notes/README.md#公共服源码恢复与重建)。该完整补丁包含三个 Brain 文件和 Linux 工程转换，单独应用于指定上游版本；不要再叠加下文旧四个补丁或复制旧版 `MaiBotBrain.cs`。下面的十副自定义执行器没有因此编入公共服构建。
+
 本目录收的是**十副牌各自的本家执行器**：它们编译进 `WindBot.exe`，WindBot 用反射扫
 `[Deck(...)]` 属性注册，对局时用命令行参数 `Deck=<注册名>` 选中（插件侧见 `paths.windbot_executable`
 与 `duel/windbot_decks.py`）。

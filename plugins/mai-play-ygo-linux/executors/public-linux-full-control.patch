@@ -1,0 +1,2842 @@
+diff --git a/Game/AI/Decks/DoEveryThingExecutor.cs b/Game/AI/Decks/DoEveryThingExecutor.cs
+--- a/Game/AI/Decks/DoEveryThingExecutor.cs
++++ b/Game/AI/Decks/DoEveryThingExecutor.cs
+@@ -23,17 +23,99 @@
+             AddExecutor(ExecutorType.SummonOrSet, DefaultMonsterSummon);
+             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
+             AddExecutor(ExecutorType.SpellSet);
++            // 通用"进战阶"闸门（2026-10-08，见 BattlePressureWorthIt）：对面空场时能压血就进。
++            // 各执行器自己的那条只在"能一击斩杀"时才说 yes（说不出 yes 的规则只是被跳过），
++            // 所以把这条放在最后兜底——它一来，所有卡组（含投稿卡组用的通用脚本）都能压血。
++            AddExecutor(ExecutorType.GoToBattlePhase, BattlePressureWorthIt);
+         }
+ 
++        /// <summary>
++        /// 对面**空场**时"能打出伤害就进战斗阶段"（＝压血）。
++        ///
++        /// 为什么要有它（2026-10-08）：各卡组执行器的 `LethalAvailable()` 在对面空场时要求**一击斩杀**
++        /// （`damage >= Enemy.LifePoints`）才进战阶，于是"打不到斩杀就整局不进攻"——本机日志里
++        /// 「杀调 / 虫惑魔蕾祸 / 魔女术 / 耀圣」都出现过**整局 0 次攻击宣言**、一滴伤害没打出去。
++        /// 对面空场时攻击只会白赚伤害，而"打不打某一只"仍由 `OnSelectAttackTarget` 那一步判
++        /// （它会拒绝打不过的），所以这里只负责"进战阶"这一步。
++        ///
++        /// 只在自己回合、内核说这一步能进战阶、且**对面怪兽区为空**时成立；对面有怪时不在这条
++        /// 通用规则里抢（各执行器有自己的"能不能拆掉一只已知怪"判据，那条比通用规则懂得多）。
++        /// 开关：`EnemyTargeting.BattlePressure`（环境变量 `AI_BATTLE_PRESSURE=0` 回到旧口径，A/B 用）。
++        /// </summary>
++        protected bool BattlePressureWorthIt()
++        {
++            if (!EnemyTargeting.BattlePressure)
++                return false;
++            if (Duel.Player != 0 || Duel.MainPhase == null || !Duel.MainPhase.CanBattlePhase)
++                return false;
++            if (Enemy.GetMonsterCount() > 0)
++                return false;
++            int damage = 0;
++            foreach (ClientCard card in Bot.GetMonsters())
++            {
++                if (card == null || !card.IsFaceup() || !card.IsAttack())
++                    continue;
++                damage += card.GetAttackPower();
++            }
++            if (damage <= 0)
++                return false;
++            if (Config.GetBool("Debug", false))
++                Logger.WriteLine("[战斗] 对面空场，能打 " + damage + " → 进战斗阶段（压血）");
++            return true;
++        }
++
++        /// <summary>
++        /// 通用选卡兜底。
++        ///
++        /// ⚠ 2026-10-08 改过（群友反馈"效果点不对对象"是**通用**问题，不只某一副牌）：
++        /// 上游这里只有一句"select the last cards"——**按内核给的候选顺序从尾部取**，
++        /// 等于把目标选择交给报文的排列。实测吃到的两个坑：
++        /// * 「落胤与圣女」的"以场上 1 张表侧卡为对象，那张卡破坏"炸了对面刚拉出来的
++        ///   「黑森林的魔女」（从场上去墓地就检索 ⇒ 白送对面一次检索）；
++        /// * 手坑/无效类的目标也会挑到"没在发效果的那只"。
++        /// 现在：**先把"弄掉对面哪张卡"这类提问按卡文挑好**（见 <see cref="DefaultExecutor.PickEnemyRemovalTarget"/>），
++        /// 手坑/无效系选目标（`HintMsg.Disable`）也接上基类那条判据（含阻抗决策层，见 ①bis），
++        /// 其余保持上游口径，只补上越界保护（原来 `max` 大于候选数时 `cards[cards.Count-i]` 会直接抛异常）。
++        /// 这条兜底是"投稿卡组用通用脚本"时的唯一选择逻辑，所以通用层的收益最大。
++        /// </summary>
+         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+         {
+             if (Duel.Phase == DuelPhase.BattleStart)
+                 return null;
++            if (cards == null || cards.Count == 0)
++                return null;
++
++            // ① "把对面场上的卡弄掉一张"：按卡文挑（排除"炸了反而帮对面"和"根本弄不动"的目标）
++            if (min >= 1 && max >= 1
++                && (hint == HintMsg.Destroy || hint == HintMsg.Remove
++                    || hint == HintMsg.ReturnToHand || hint == HintMsg.ToDeck))
++            {
++                IList<ClientCard> enemy = PickEnemyRemovalTarget(cards, hint, max);
++                if (enemy != null)
++                    return enemy;
++            }
++
++            // ①bis 手坑/无效系"选一只怪来无效"（`HintMsg.Disable`）。
++            //
++            // 2026-10-08 补：上游这里**没有这个分支**，于是手坑选目标直接掉进 ② 的"取候选尾部"——
++            // 等于把"无效哪只"交给内核报文的排列。而这条路径（投稿卡组用通用脚本）恰恰是
++            // 群友报"手坑点错对象"的地方，也是决策层收益最大的一条：`DefaultGetDisableMonsterTarget`
++            // 里"刚发效果的那只"（2026-10-08 修过）与决策层选的目标，都在这里第一次接上。
++            //
++            // 只认 min/max 都是 1 的单选提问；选出来的目标**必须在 `cards` 里**（不同卡文本要的
++            // 目标类型不同，例如要"魔陷"的场合我们给不出怪，这时不抢，退回上游口径）。
++            if (hint == HintMsg.Disable && min == 1 && max == 1)
++            {
++                ClientCard target = DefaultGetDisableMonsterTarget();
++                if (target != null && cards.Contains(target))
++                    return new List<ClientCard> { target };
++            }
+ 
+             IList<ClientCard> selected = new List<ClientCard>();
+ 
+-            // select the last cards
+-            for (int i = 1; i <= max; ++i)
++            // ② 兜底：沿用上游的"取候选尾部"（顺序对绝大多数提问（检索/选素材/送墓）都无所谓），
++            //    但把越界修掉：`i <= max` 同时要 `i <= cards.Count`。
++            for (int i = 1; i <= max && i <= cards.Count; ++i)
+                 selected.Add(cards[cards.Count-i]);
+ 
+             return selected;
+diff --git a/Game/AI/DecksManager.cs b/Game/AI/DecksManager.cs
+--- a/Game/AI/DecksManager.cs
++++ b/Game/AI/DecksManager.cs
+@@ -67,10 +67,18 @@
+                     infos = _list[_rand.Next(_list.Count)];
+                 }
+                 while (infos.Level != "Normal");
++
++                // 名字没注册时会**静默**换成随机执行器：对局照打，但打出来的数字代表的是别的脚本。
++                // 这种"看起来跑了、其实跑的不是它"的失败已经让一整批评估数据作废过一次，所以必须吼出来。
++                Logger.WriteLine(
++                    "Deck '" + (deck ?? "(未指定)") + "' 没在这份 exe 里注册，改用随机执行器 '"
++                    + infos.Deck + "' —— 这批对局数据不能代表目标脚本");
+             }
+ 
+             Executor executor = (Executor)Activator.CreateInstance(infos.Type, ai, duel);
+             executor.Deck = infos.Deck;
++            // 记一行"这一局用的是哪份脚本"，方便事后对账（配合上面那条未注册告警）
++            Logger.WriteLine("执行器：" + infos.Deck);
+             return executor;
+         }
+ 
+diff --git a/Game/AI/DefaultExecutor.cs b/Game/AI/DefaultExecutor.cs
+--- a/Game/AI/DefaultExecutor.cs
++++ b/Game/AI/DefaultExecutor.cs
+@@ -1,4 +1,4 @@
+-using System;
++﻿using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using YGOSharp.OCGWrapper.Enums;
+@@ -320,6 +320,51 @@
+         protected List<int> infiniteImpermanenceNegatedColumns = new List<int>();
+ 
+         /// <summary>
++        /// 对手**这一回合**有没有召唤/特殊召唤过。给「欢聚友伴」两张（水母/山雀）的发动闸门用：
++        /// 它们的收益是"发动后对手每次召唤我就抽 1"，而发动条件本身只有"自己场上没有卡"
++        /// （`c84192580.lua` / `c42141493.lua` 的 `s.drcon`），所以内核在任何时点都可能问一次——
++        /// 对面还没出怪就交＝白扔一张，要等它真的开始召唤再交。
++        ///
++        /// 为什么自己记、不直接用内核现成的信号：
++        /// * `Duel.LastSummonPlayer` 在**阶段开始**（`GameBehavior.OnNewPhase`）与**连锁开始**
++        ///   （`GameBehavior` 的 `OnChaining`）都会被重置成 -1 —— 连锁一开就判断不出"这次连锁是不是
++        ///   对手召唤引出来的"；
++        /// * `Duel.LastSummonedCards` 只在下一次召唤时清空，会跨回合留着上一次的旧值。
++        /// 每个决斗实例各记一份：server 模式下每局一个 Executor 实例，不能放静态字段。
++        /// </summary>
++        protected bool EnemySummonedThisTurn { get; private set; }
++
++        /// <summary>
++        /// 「欢聚友伴」两张（水母 `84192580` / 山雀 `42141493`）的发动闸门档位，环境变量 `MULCHARMY_GATE` 选：
++        /// * `chain`（默认）：**对手回合 + 连锁对手的卡**——对手在自己回合里做第一个动作时就交；
++        /// * `wait_summon`：**对手这一回合已经召唤/特殊召唤过**才交（"别在对面还没出怪时白扔"的口径，
++        ///   见用户 2026-10-07 的 P2 反馈）。
++        /// ⚠ **默认值是量出来的，不是推出来的**：卡文里这两张的**发动条件只有"自己场上没有卡" + 对手回合**
++        ///   （`c84192580.lua` 的 `s.drcon`＝`Duel.GetFieldGroupCount(tp,LOCATION_ONFIELD,0)==0`），
++        ///   抽卡是"**发动之后**对手每次召唤/特殊召唤抽 1"的整回合持续效果 ⇒ **越早交抽得越多**。
++        ///   96 vs 101 各 18 局的 A/B（`MULCHARMY_GATE` 两臂、同种子条件）：
++        ///   `chain` 18 局里"对手回合我方抽卡" **21 次**（其中提前交 3 次）、`wait_summon` **8 次**（提前交 0 次）
++        ///   ——"等对手出怪再交"会少掉约 2/3 的抽卡收益，而且并没有换来别的什么（对手不出怪时
++        ///   `chain` 也不会交：它要求"连锁对手的卡"）。
++        ///   所以默认保留 `chain`；`wait_summon` 留给想再 A/B 的时候用（同一个 exe，不用重编译）。
++        /// </summary>
++        private static readonly bool MulcharmyWaitSummon =
++            (System.Environment.GetEnvironmentVariable("MULCHARMY_GATE") ?? "chain") == "wait_summon";
++
++        /// <summary>
++        /// 「欢聚友伴」现在能不能交（七副牌执行器的闸门都调这里，档位见 <see cref="MulcharmyWaitSummon"/>）。
++        /// ⚠ 调用方仍要自己判"自己场上没有卡"（卡文的硬条件，各副牌的实现不同：杀调看 `Bot.GetFieldCount()`）。
++        /// </summary>
++        protected bool MulcharmyReady()
++        {
++            if (Duel.Player != 1)
++                return false;
++            if (MulcharmyWaitSummon)
++                return EnemySummonedThisTurn;
++            return Duel.LastChainPlayer == 1;
++        }
++
++        /// <summary>
+         /// Defined:
+         /// if monster with code as KEY, other monsters with rules as VALUE won't be targeted for attack.
+         /// </summary>
+@@ -761,8 +806,25 @@
+                 }
+             }
+             crossoutDesignatorIdList.Clear();
++            EnemySummonedThisTurn = false;
+ 
+             base.OnNewTurn();
++        }
++
++        /// <summary>普通召唤（含上级召唤、翻转召唤）开始：记下"对手召唤过"（见 <see cref="EnemySummonedThisTurn"/>）。</summary>
++        public override void OnSummoning()
++        {
++            base.OnSummoning();
++            if (Duel.LastSummonPlayer == 1)
++                EnemySummonedThisTurn = true;
++        }
++
++        /// <summary>特殊召唤开始：同上（内核在这一步已经把 `LastSummonPlayer` 写成召唤方）。</summary>
++        public override void OnSpSummoning()
++        {
++            base.OnSpSummoning();
++            if (Duel.LastSummonPlayer == 1)
++                EnemySummonedThisTurn = true;
+         }
+ 
+         public override void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
+@@ -1092,23 +1154,112 @@
+         }
+ 
+         /// <summary>
++        /// "把对面场上的卡弄掉一张"时该挑哪张：**判据在 <see cref="EnemyTargeting.PickEnemyRemovalTarget"/>**。
++        ///
++        /// 为什么单独放一个文件：这是**通用**判据（每副牌都会遇到"该炸/该弹哪张"），而基类是上游文件、
++        /// 我们的改动越薄越好维护——那边只剩这一个薄封装 + <see cref="DefaultGetDisableMonsterTarget"/>
++        /// 的顺序调整。各执行器（DoEverything / RaiseMoon …）都调这里，别在别处再抄一份。
++        /// </summary>
++        protected static IList<ClientCard> PickEnemyRemovalTarget(IList<ClientCard> cards, int hint, int max)
++        {
++            return EnemyTargeting.PickEnemyRemovalTarget(cards, hint, max);
++        }
++
++        /// <summary>
++        /// 把"这一张无效卡该指向对面哪只怪"交给决策层（开关/配额/熔断都在
++        /// <see cref="MaiBotBrain.PickDisableTarget"/> 里）；没问到就返回 null，**调用方沿用脚本口径**。
++        ///
++        /// 候选先用 <see cref="NegateDecision.CollectDisableCandidates"/> 过一遍：把"选它一定白费"
++        /// 的（效果已被无效过、不能被效果指定、通常怪兽、自己场上的）剔掉，再交给模型。
++        /// 候选不足两张时不问——纯选择题，一张就没得选，白等 0.6~2.5 秒不划算。
++        ///
++        /// 注意"能不能被陷阱指定"这条只在发动源是魔法/陷阱时生效：见
++        /// <see cref="DefaultGetDisableMonsterTarget"/> 的说明（「效果遮蒙者」是怪兽）。
++        /// </summary>
++        protected ClientCard PickDisableTargetByAI()
++        {
++            if (!MaiBotBrain.Enabled)
++                return null;
++            bool spellTrapSource = Card != null && (Card.IsSpell() || Card.IsTrap());
++            List<ClientCard> candidates =
++                NegateDecision.CollectDisableCandidates(Enemy.MonsterZone, spellTrapSource);
++            return MaiBotBrain.PickDisableTarget(candidates, Card, Duel);
++        }
++
++        /// <summary>
+         /// Return the enemy monster that should be disabled by the default logic.
++        ///
++        /// ⚠ 顺序在 2026-10-08 被调过（群友实测、通用问题）：**"刚发效果的那只"要排在"最该被废的那只"前面**。
++        /// 上游原来先问 <see cref="ClientField.MonsterZone"/> 的 `GetShouldBeDisabledBeforeItUseEffectMonster()`
++        /// （＝"还没发过效果、最值得预防性废掉的那只"，靠 WindBot 的卡表登记猜），只有它给不出答案时才看链上
++        /// 最后一张卡。于是"对面刚发效果"的场合会去废另一只：实测（`logs/app_20261008_005046.log.jsonl`
++        /// 00:30:20 那局）对手「白龙之落胤」在场上发 ②（从卡组特召 1 只「艾克莉西娅」），我们的
++        /// 「效果遮蒙者」却点在对面的「魔女术师傅·玻璃女巫」身上——刚发的那只照常结算，等于白扔一张手坑
++        /// （群友原话："我白阿发效果他无效我玻璃"）。
++        /// 卡文口径（`c97268402.lua` / `c10045474.lua`）："以对方场上 1 只效果怪兽为对象才能发动。
++        /// 那只对方怪兽的效果直到回合结束时无效"——要无效的是**正在发效果的那只**，链上那一刻的目标
++        /// 是确定的（不受"猜哪只更值钱"影响），所以先看它；它不合法（已经被无效过／不能被选为目标）时
++        /// 才退回启发式，最后再看战斗相关与场上的特定卡。
++        ///
++        /// ⚠ 2026-10-08 第二处调整：**"能不能被陷阱指定"只在发动源是魔法/陷阱时才判**。
++        /// 上游这段把 `IsShouldNotBeSpellTrapTarget()` 无条件套上，而「效果遮蒙者」是**怪兽**——
++        /// 拿"不能被陷阱卡指定"去卡一个怪效的合法目标，等于把刚发效果的怪放过去（误杀）。
+         /// </summary>
+         protected ClientCard DefaultGetDisableMonsterTarget()
+         {
++            ClientCard LastChainCard = Util.GetLastChainCard();
++            bool spellTrapSource = Card != null && (Card.IsSpell() || Card.IsTrap());
++
++            if (LastChainCard != null && LastChainCard.Controller == 1 && LastChainCard.Location == CardLocation.MonsterZone &&
++                !LastChainCard.IsDisabled() && !LastChainCard.IsShouldNotBeTarget()
++                && !(spellTrapSource && LastChainCard.IsShouldNotBeSpellTrapTarget()))
++            {
++                // 只在这条**推翻了**旧口径（"最该被废的那只"是另一张）时打一行：下一局实录里
++                // 出现 `[手坑]` 就说明新顺序生效了（群友实测那次就是把刚发效果的放了过去）。
++                ClientCard guessed = Duel.Player == 1
++                    ? Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster()
++                    : null;
++                if (guessed != null && guessed != LastChainCard)
++                {
++                    Logger.WriteLine("[手坑] 无效目标＝刚发效果的「" + EnemyTargeting.NameOf(LastChainCard)
++                        + "」（旧口径会点「" + EnemyTargeting.NameOf(guessed) + "」）");
++                }
++                // 决策层（2026-10-08 补齐）：**"该去针对谁"由模型定**，包括"要不要改点别的怪"。
++                // 默认口径（刚发效果的那只）仍是备胎：模型没答上来就按脚本走，跟开决策层之前一样。
++                // 候选里同时包含"正在发效果的那只"与场上其它可无效的怪（`CollectDisableCandidates`
++                // 已把"选了也白费"的剔掉），所以模型能权衡"拦这次发动"还是"废那只更大的威胁"。
++                ClientCard picked = PickDisableTargetByAI();
++                if (picked != null)
++                {
++                    if (picked != LastChainCard)
++                    {
++                        Logger.WriteLine("[决策] 无效目标：改点「" + EnemyTargeting.NameOf(picked)
++                            + "」，而不是刚发效果的「" + EnemyTargeting.NameOf(LastChainCard) + "」");
++                    }
++                    return picked;
++                }
++                return LastChainCard;
++            }
++
+             if (Duel.Player == 1)
+             {
+-                ClientCard target = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
+-                if (target != null)
+-                    return target;
+-            }
+-
+-            ClientCard LastChainCard = Util.GetLastChainCard();
+-
+-            if (LastChainCard != null && LastChainCard.Controller == 1 && LastChainCard.Location == CardLocation.MonsterZone &&
+-                !LastChainCard.IsDisabled() && !LastChainCard.IsShouldNotBeTarget() && !LastChainCard.IsShouldNotBeSpellTrapTarget())
+-            {
+-                return LastChainCard;
++                ClientCard guessed = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
++                // 决策层（2026-10-08）：这一支是"无效哪只怪"里**唯一有选择权**的地方——
++                // 上一支是链上确定的、下面两支是特定时点的战斗判据，都不是选择题。
++                // 没开决策层 / 没问到／候选不够 → 原样退回脚本口径，**绝不硬选**。
++                ClientCard chosen = PickDisableTargetByAI();
++                if (chosen != null)
++                {
++                    if (guessed != chosen)
++                    {
++                        Logger.WriteLine("[决策] 无效目标：跳过脚本口径「"
++                            + EnemyTargeting.NameOf(guessed) + "」，改无效「"
++                            + EnemyTargeting.NameOf(chosen) + "」");
++                    }
++                    return chosen;
++                }
++                if (guessed != null)
++                    return guessed;
+             }
+ 
+             if (Bot.BattlingMonster != null && Enemy.BattlingMonster != null)
+diff --git a/Game/AI/EnemyTargeting.cs b/Game/AI/EnemyTargeting.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/EnemyTargeting.cs
+@@ -0,0 +1,138 @@
++﻿using System.Collections.Generic;
++using WindBot.Game.AI.Enums;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>
++    /// 通用层的**选目标**判据：这些提问每副牌都会遇到，所以不写在某一副执行器里
++    /// （2026-10-08 群友反馈："效果点不对对象"、"他上来炸我黑森林"是通用问题，不只某一副牌）。
++    ///
++    /// 背景：上游对"该选哪张卡"的兜底是**按内核给的候选顺序取**——`DoEverythingExecutor.OnSelectCard`
++    /// 直接取候选尾部、`GameAI` 的最后兜底取前 N 张。于是「落胤与圣女」的"以场上 1 张表侧卡为对象，
++    /// 那张卡破坏"炸了对面刚用「黑魔导的幕帘」拉出来的「黑森林的魔女」：`c78010363.lua` 写着
++    /// "这张卡从场上送去墓地的场合发动。从卡组把 1 只守备力 1500 以下的怪兽加入手卡"，
++    /// 我们付了额外卡组 1 只「阿不思」名怪兽当费用、对面还白拿一次检索（群友原话"他上来炸我黑森林"）。
++    ///
++    /// 这里只按**卡文**判"该选谁"，不猜战术优先级（三层分工见各执行器文件头）：
++    /// 合法性内核判、条件与自肃卡脚本声明、本文件只回答"同一批候选里挑哪张"。
++    /// </summary>
++    public static class EnemyTargeting
++    {
++        /// <summary>
++        /// 「弄掉它对**对面**反而是帮忙」的怪：从场上离开/送去墓地/被破坏时**自己**触发收益的。
++        /// 每条都要有卡文出处，别凭印象加——这张表是通用层的，影响所有卡组。
++        /// * 78010363「黑森林的魔女」（`c78010363.lua`）："这张卡从场上送去墓地的场合发动。
++        ///   从卡组把 1 只守备力 1500 以下的怪兽加入手卡"。2026-10-08 群友实测：
++        ///   我们的「落胤与圣女」炸掉对面刚拉出来的这张，等于白送对面一次检索。
++        /// </summary>
++        public static readonly int[] RemovalBackfireIds =
++        {
++            78010363,   // 黑森林的魔女
++        };
++
++        /// <summary>上面那张表里的卡（判"弄掉它会不会帮对面"）。</summary>
++        public static bool IsRemovalBackfire(ClientCard card)
++        {
++            foreach (int id in RemovalBackfireIds)
++            {
++                if (card.IsOriginalCode(id))
++                    return true;
++            }
++            return false;
++        }
++
++        /// <summary>这个提示是不是"把对面上面的卡弄掉一张"（破坏/除外/弹回手牌/洗回卡组）。</summary>
++        public static bool IsRemovalHint(int hint)
++        {
++            return hint == HintMsg.Destroy || hint == HintMsg.Remove
++                || hint == HintMsg.ReturnToHand || hint == HintMsg.ToDeck;
++        }
++
++        /// <summary>
++        /// 对面**空场**时，要不要"能打出伤害就进战斗阶段"（＝压血）。
++        ///
++        /// 背景（2026-10-08）：各卡组执行器的 `LethalAvailable()` 原来在对面空场时要求**一击斩杀**
++        /// （`damage >= Enemy.LifePoints`）才肯进战阶，后果是"打不到斩杀就整局不进攻"——本机日志里
++        /// 「杀调 / 虫惑魔蕾祸 / 魔女术 / 耀圣」都出现过**整局 0 次攻击宣言**（`0 got damage` 一条都没有），
++        /// 伤害那一栏永远是空的。对面空场时攻击是白赚（打不打某一只仍由 `OnSelectAttackTarget` 再判，
++        /// 它会拒绝打不过的），所以这里放开压血；`DoEverythingExecutor.BattlePressureWorthIt()` 是
++        /// 落点（所有卡组共用，含投稿卡组用的通用脚本）。
++        ///
++        /// 开关：环境变量 `AI_BATTLE_PRESSURE=0` 回到旧口径（只有一击斩杀才进战阶），给 A/B 用。
++        /// </summary>
++        public static readonly bool BattlePressure =
++            System.Environment.GetEnvironmentVariable("AI_BATTLE_PRESSURE") != "0";
++
++        /// <summary>
++        /// "把对面场上的卡弄掉一张"时该挑哪张（候选里**同时有双方的卡**也只会挑对面的）。
++        ///
++        /// 挑法（按卡文）：
++        /// 1. **排除** <see cref="RemovalBackfireIds"/> 里的怪（弄掉它＝帮对面）；
++        /// 2. 破坏类**排除**弄不动的目标：`IsMonsterInvincible()`（不会被战斗/效果破坏，来自 WindBot 的
++        ///    卡表登记）与 `IsShouldNotBeTarget()`（不能被效果选为对象，例如对面的
++        ///    「超魔导龙骑士-真红眼龙骑士」写着"不会被效果破坏，双方不能把这张卡作为效果的对象"
++        ///    ——对着它发动就是白费一张牌）；
++        /// 3. **先挑对面的表侧魔陷**（场地/永续/装备＝对面的引擎件，也是本方最怕的贴纸），
++        ///    再按攻击力挑怪（打点高＝威胁大）；
++        /// 4. 一张都不合适就返回 null，让调用方沿用上游兜底（不硬选）。
++        /// </summary>
++        public static IList<ClientCard> PickEnemyRemovalTarget(IList<ClientCard> cards, int hint, int max)
++        {
++            ClientCard bestSpell = null;
++            ClientCard bestMonster = null;
++            foreach (ClientCard card in cards)
++            {
++                if (card == null || card.Controller != 1)
++                    continue;
++                // 破坏类：动不了的目标不选（不是"破坏"的移除（除外/弹回/洗回）不受这两条限制）
++                if (hint == HintMsg.Destroy
++                    && (card.IsMonsterInvincible() || card.IsShouldNotBeTarget()))
++                    continue;
++                if (card.IsMonster() && IsRemovalBackfire(card))
++                    continue;
++                if (!card.IsMonster())
++                {
++                    if (card.IsFaceup() && bestSpell == null)
++                        bestSpell = card;
++                    continue;
++                }
++                if (bestMonster == null || card.Attack > bestMonster.Attack)
++                    bestMonster = card;
++            }
++
++            List<ClientCard> picked = new List<ClientCard>();
++            if (bestSpell != null && max >= 1)
++                picked.Add(bestSpell);
++            if (picked.Count < max && bestMonster != null)
++                picked.Add(bestMonster);
++            if (picked.Count == 0)
++                return null;
++
++            // 只在这条规则**推翻了朴素挑法**（内核候选里第一张对面的卡）时打一行日志：
++            // 下一局对局实录里出现 `[目标]` 就说明它生效了，也不用担心刷屏。
++            ClientCard naive = null;
++            foreach (ClientCard card in cards)
++            {
++                if (card != null && card.Controller == 1)
++                {
++                    naive = card;
++                    break;
++                }
++            }
++            if (naive != picked[0])
++            {
++                Logger.WriteLine("[目标] 弄掉对面的卡：跳过「" + NameOf(naive) + "」，改选「"
++                    + NameOf(picked[0]) + "」（候选 " + cards.Count + " 张）");
++            }
++            return picked;
++        }
++
++        /// <summary>日志用：卡名（读不到就给卡号）。</summary>
++        public static string NameOf(ClientCard card)
++        {
++            if (card == null)
++                return "（无）";
++            return string.IsNullOrEmpty(card.Name) ? card.Id.ToString() : card.Name;
++        }
++    }
++}
+diff --git a/Game/AI/Executor.cs b/Game/AI/Executor.cs
+--- a/Game/AI/Executor.cs
++++ b/Game/AI/Executor.cs
+@@ -343,6 +343,8 @@
+             Card = card;
+             ActivateDescription = description;
+             CurrentTiming = timing;
++            // 让"逐步问 AI"的守卫拿到当前正在判定的卡片与执行器（没开 AI 时这行没副作用）
++            MaiBotBrain.NoteCurrent(this, card);
+         }
+ 
+         /// <summary>
+@@ -350,7 +352,7 @@
+         /// </summary>
+         public void AddExecutor(ExecutorType type, int cardId, Func<bool> func)
+         {
+-            Executors.Add(new CardExecutor(type, cardId, func));
++            Executors.Add(MaiBotBrain.MaybeWrap(new CardExecutor(type, cardId, func)));
+         }
+ 
+         /// <summary>
+@@ -358,7 +360,7 @@
+         /// </summary>
+         public void AddExecutor(ExecutorType type, int cardId)
+         {
+-            Executors.Add(new CardExecutor(type, cardId, null));
++            Executors.Add(MaiBotBrain.MaybeWrap(new CardExecutor(type, cardId, null)));
+         }
+ 
+         /// <summary>
+@@ -366,7 +368,7 @@
+         /// </summary>
+         public void AddExecutor(ExecutorType type, Func<bool> func)
+         {
+-            Executors.Add(new CardExecutor(type, -1, func));
++            Executors.Add(MaiBotBrain.MaybeWrap(new CardExecutor(type, -1, func)));
+         }
+ 
+         /// <summary>
+@@ -374,7 +376,7 @@
+         /// </summary>
+         public void AddExecutor(ExecutorType type)
+         {
+-            Executors.Add(new CardExecutor(type, -1, DefaultNoExecutor));
++            Executors.Add(MaiBotBrain.MaybeWrap(new CardExecutor(type, -1, DefaultNoExecutor)));
+         }
+ 
+         private bool DefaultNoExecutor()
+diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/MaiBotBrain.cs
+@@ -0,0 +1,1145 @@
++using YGOSharp.OCGWrapper.Enums;
++using System;
++using System.Collections.Generic;
++using System.IO;
++using WindBot;
++using WindBot.Game;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>
++    /// **阻抗决策层**的问答通道（所有出牌脚本共用）：把"这一张无效卡该指向对面哪只怪"
++    /// 写进 ``&lt;BrainFile&gt;.q``，等外面的 Python 侧把答复写进 ``&lt;BrainFile&gt;.a``（带同一个 id）。
++    ///
++    /// **范围（2026-10-08 定）**：只服务**阻抗时点**——对手回合里"要不要交这张阻抗"（`BrainNegateGate`，
++    /// 默认关）与"无效哪一只"（`BrainTargetChoice`，默认开）。**展开期一步都不问**，而且是结构性保证：
++    /// 钩子的入口就按"对手回合 + 这张是 <see cref="NegateDecision.IsNegateCard"/> 里的卡"卡住，
++    /// 再加上旧的两个展开期钩子（闲时选动作 / 改选攻击目标）由 `BrainIdleChoice` 默认关死。
++    ///
++    /// **为什么必须收窄**：老口径（2026-10-07 之前）钩子包裹**全部** `ExecutorType.Activate` 规则，
++    /// 于是模型在展开的每一步插一脚；三次实测都没收益，机制上 **86% 是在否决脚本本来想做对的事**——
++    /// 模型看得见场面，看不见脚本的整套计划。而实测 8 局真实对局后，"对手回合里我方发动的连锁"
++    /// 只有 **3~21 次/局（平均 10.8）**，收窄后一局十次左右的问答，延迟才谈得上可控。
++    ///
++    /// **为什么放在基类**：问答通道原先只做在通用执行器（PlanAware）里，于是"开 AI 就得换成通用
++    /// 执行器"。实测这个代价值得警惕——同一副牌同一对手：专属脚本 13% 胜/16.0 动作，通用脚本
++    /// 0%/8.7。把钩子提到基类之后，任何卡组自带的出牌脚本都能问 AI，不必再牺牲脚本。
++    ///
++    /// 四条规矩，都是实测教训：
++    ///   * **没传 ``BrainFile=`` 就完全不起作用**（77 个自带执行器零影响）；
++    ///   * 等答复有上限（``BrainTimeoutMs``），超时按脚本自己的判断继续；**连续 3 次没拿到答复就
++    ///     熔断本局的问答**（模型不可用时继续等只会把内核时限吃光）；
++    ///   * **每回合问 AI 的总等待有上限**（``BrainBudgetMs`` 自己回合 / ``BrainOppBudgetMs``
++    ///     对手回合）：一个回合的问与答都要落在内核的**单回合时限**里，问得太多会把时限吃光——
++    ///     实测整局一步没走、结局是"超时"，也实测过 40 局里 5 局因响应窗口等太久直接输掉；
++    ///   * 任何异常都吞掉并回退脚本——问 AI 绝不能把一局打不出来。
++    /// </summary>
++    public static class MaiBotBrain
++    {
++        private static string _path = "";
++        private static bool _enabled;
++        private static bool _initialized;
++        private static int _seq;
++        private static int _timeoutMs = 40000;
++        private static int _budgetMs = 60000;
++        private static int _oppBudgetMs = 15000;
++        private static int _turnBudget = 60000;
++        private static int _spentMs;
++        private static int _budgetTurn = -1;
++        private static int _maxIdlePerTurn = 8;
++        private static int _idleTurn = -1;
++        private static int _idleUsed;
++        private static readonly bool _verbose = Config.GetBool("Debug", false);
++
++        /// <summary>
++        /// 「无效哪一只」（目标选择）开关，配置 `BrainTargetChoice`（默认开）。
++        ///
++        /// 这是决策层里**风险最低的一半**：它只在"脚本本来就要交这张无效卡"的前提下改目标，
++        /// 不会让脚本少交一张牌；而且模型在这里有真信息优势——脚本只认卡号与几张稀疏的静态表
++        /// （`ShouldNotBeTarget` 六十行、`ShouldNotBeSpellTrapTarget` 只有六条），模型认识卡文。
++        /// </summary>
++        private static bool _targetChoiceEnabled = true;
++
++        /// <summary>
++        /// 「要不要交这张阻抗」开关，配置 `BrainNegateGate`（**默认关**）。
++        ///
++        /// 为什么默认关：这一半就是 2026-10-07 之前逐决策问 AI 的老口径，实测三次都没收益，
++        /// 机制是 **86% 在否决脚本本来想做的事**——模型看得见场面，看不见脚本的整套计划
++        /// （"我这回合准备做什么、手里还剩几张阻抗、这套牌的资源循环转到哪一步了"）。
++        /// 按项目纪律：策略类改动先做成开关，跑 ≥80 局/腿的镜像 A/B 之后再谈默认值。
++        /// </summary>
++        private static bool _negateGateEnabled;
++
++        /// <summary>
++        /// 连续超时次数；连续 3 次就把这一整套问答**本局关掉**（一个 WindBot 进程一局）。
++        ///
++        /// 为什么要有熔断：对手回合的等待预算只有 15 秒（`BrainOppBudgetMs`），而当年
++        /// 40 局里有 5 局是"响应窗口等太久"直接被内核判超时输掉的。模型不可用时每次
++        /// 白等 2.5 秒、一回合两三次就把预算吃光——**这时候按脚本打，而不是继续等**。
++        /// 熔断只影响本局，不写盘、不带进下一局。
++        /// </summary>
++        private static int _consecutiveTimeouts;
++        private static bool _tripped;
++        private const int MaxConsecutiveTimeouts = 3;
++
++        /// <summary>
++        /// 旧的两个"展开期"钩子（闲时选动作 / 改选攻击目标）的开关，配置 `BrainIdleChoice`，
++        /// **默认关**。
++        ///
++        /// ⚠ 为什么必须显式关掉、而不是"反正不会调"：这两个钩子**只判 `_enabled`**，而 `_enabled`
++        /// 由"传没传 `BrainFile=`"决定。也就是说只要开了决策层，它们就一起活过来——而它们问的正是
++        /// **展开期的每一步**（"主要阶段这一步做什么""打哪只"），恰好是 2026-10-07 那次
++        /// 三次实测没收益、86% 否决的老口径。决策层的范围是"阻抗时点"，不能顺手把展开也交出去。
++        /// </summary>
++        private static bool _idleChoiceEnabled;
++
++        /// <summary>全权模式：把战斗宣言、选卡等机械选择也交给模型。配置 `BrainFullControl`。</summary>
++        private static bool _fullControlEnabled;
++
++        /// <summary>超时熔断是否已触发（供日志查询）。</summary>
++        public static bool Tripped
++        {
++            get { return _tripped; }
++        }
++
++        /// <summary>`AskChainChoice` 的"我不发表意见，交给脚本"返回值。</summary>
++        public static readonly int NoOpinion = int.MinValue;
++
++        /// <summary>这一卡号是不是被决策层在**当前这次链上提问**里否决了。</summary>
++        private static readonly List<int> _chainVetoedIds = new List<int>();
++
++        /// <summary>
++        /// 是否正处在一次链上提问的裁决过程中。
++        ///
++        /// ⚠ 这个开关是修出来的：第一版只靠 `_chainVetoedIds` 的内容来判断，而那个表**只在
++        /// `AskChainChoice` 里清空**——可是 `ShouldExecute` 在别的提问里（例如"这张效果要不要发动"）
++        /// 也会被调用，于是上一次链上的否决残留下来，把后面的卡全挡掉了。
++        /// 现象很隐蔽：真机一局的提问数从 37 次掉到 2 次（`Guard` 根本跑不到），决策层看起来"更省事"，
++        /// 实际是被自己的残留状态掐住了。所以否决**必须绑定在"当前这一次提问"上**。
++        /// </summary>
++        private static bool _inChainPrompt;
++
++        /// <summary>`GameAI.OnSelectChain` 进入时调：清空否决表并打开开关。</summary>
++        public static void BeginChainPrompt()
++        {
++            _chainVetoedIds.Clear();
++            _inChainPrompt = true;
++        }
++
++        /// <summary>`GameAI.OnSelectChain` 退出时调（含提前 return，用 finally 保证）。</summary>
++        public static void EndChainPrompt()
++        {
++            _inChainPrompt = false;
++        }
++
++        /// <summary>这张卡是不是被决策层在这一问里否决了（`GameAI.ShouldExecute` 每张都会问一次）。</summary>
++        public static bool IsChainVetoed(ClientCard card)
++        {
++            if (!_inChainPrompt || _chainVetoedIds.Count == 0 || card == null)
++                return false;
++            return _chainVetoedIds.Contains(card.Id);
++        }
++
++        /// <summary>
++        /// **对面发动效果带来的时点**：问模型"我方这几张里发哪张 / 都不发"。
++        ///
++        /// 这是决策层的第二问（第一问是"要不要交"，第三问是"该针对谁"）。**为什么不复用 `Guard`**：
++        /// `Guard` 是挂在**单张卡的规则**上的，那时脚本已经决定"这张要发"了，模型只能否决它；
++        /// 而"我手上同时有灰流丽和无限泡影，该交哪张"是个**选择题**——只有站在
++        /// `OnSelectChain`（所有候选卡与规则都摆在这里）这一层才问得出来。
++        ///
++        /// 调用时机与代价：
++        /// * **对面必须是链上最后那个发动者**（`LastChainPlayer == 1`）。⚠ 这里**不再限定"对手回合"**——
++        ///   对面在我方回合丢手坑（灰流丽/无限泡影都是）同样是"对面发动效果带来的时点"，
++        ///   2026-10-08 之前把它漏了；
++        /// * 我方候选里**至少两张是阻抗卡**才问——一张就没得挑，那一张由 `Guard` 负责；
++        /// * 问不到（超时/熔断/没开闸门）一律返回 <see cref="NoOpinion"/>，脚本照旧。
++        /// </summary>
++        /// <returns>
++        /// 要发动的那张在 `cards` 里的下标；<see cref="NoOpinion"/> 表示"没意见/不该问"；
++        /// -1 表示"都不发"（调用方据此把这几张阻抗卡记进否决表，再交回脚本）。
++        /// </returns>
++        public static int AskChainChoice(IList<ClientCard> cards, IList<int> descs, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_negateGateEnabled || duel == null || cards == null)
++                return NoOpinion;
++            // 时点：对面是链上最后一个发动者（`-1` = 没有连锁，那属于召唤响应窗口，由别的钩子管）
++            if (duel.LastChainPlayer != 1)
++                return NoOpinion;
++            // 我方能交的阻抗卡：从内核给的候选里筛（它已经保证这些卡现在**真的能发动**）
++            List<int> negateIndexes = new List<int>();
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                if (NegateDecision.IsNegateCard(cards[i]))
++                    negateIndexes.Add(i);
++            }
++            if (negateIndexes.Count < 2)
++            {
++                if (_verbose && negateIndexes.Count == 1)
++                {
++                    Logger.WriteLine("[决策] 链上只有 1 张阻抗可交（" + NegateDecision.NameOf(cards[negateIndexes[0]])
++                        + "），改由单张闸门那问处理；候选共 " + cards.Count + " 张");
++                }
++                return NoOpinion;
++            }
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return NoOpinion;
++
++            _seq++;
++            string answer = AskRaw(
++                _seq, BuildChainQuestion(_seq, cards, descs, negateIndexes, duel), budgetLeft);
++            if (string.IsNullOrEmpty(answer))
++                return NoOpinion;
++            int split = answer.IndexOf(';');
++            string verdict = (split >= 0 ? answer.Substring(0, split) : answer).Trim().ToLowerInvariant();
++            string reason = split >= 0 ? answer.Substring(split + 1).Trim() : "";
++            if (verdict == "no" || verdict == "0")
++            {
++                foreach (int index in negateIndexes)
++                    _chainVetoedIds.Add(cards[index].Id);
++                Logger.WriteLine("[决策] 对面「" + NameOfLastChain(duel) + "」这一步都不交（"
++                    + negateIndexes.Count + " 张可选）"
++                    + (reason.Length > 0 ? "：理由＝" + reason : "（模型没给理由）"));
++                return -1;
++            }
++            int choice;
++            if (!int.TryParse(verdict, out choice))
++                return NoOpinion;
++            int picked = negateIndexes.IndexOf(choice - 1);
++            if (picked < 0)
++                return NoOpinion;
++            int cardIndex = negateIndexes[picked];
++            // 其余的阻抗卡在这一问里也剔掉：模型已经在"发哪张"上做了选择，脚本不该再拿别的顶上来
++            foreach (int index in negateIndexes)
++            {
++                if (index != cardIndex)
++                    _chainVetoedIds.Add(cards[index].Id);
++            }
++            Logger.WriteLine("[决策] 交「" + NegateDecision.NameOf(cards[cardIndex]) + "」"
++                + (reason.Length > 0 ? "：理由＝" + reason : ""));
++            return cardIndex;
++        }
++
++        /// <summary>
++        /// 链上最后一张卡的名字（只为日志）。**不能用 `Executor.Util`**：那是每个执行器实例自己持有的，
++        /// 静态类拿不到（编译期就报"上下文中不存在 Util"）。
++        /// </summary>
++        private static string NameOfLastChain(Duel duel)
++        {
++            if (duel == null || duel.CurrentChain == null || duel.CurrentChain.Count == 0)
++                return "（未知）";
++            return NegateDecision.NameOf(duel.CurrentChain[duel.CurrentChain.Count - 1]);
++        }
++
++        /// <summary>
++        /// 链上选择问题的正文：**我方候选逐张列出（带卡文由 Python 侧补）+ 对面刚才做了什么**。
++        /// </summary>
++        private static List<string> BuildChainQuestion(
++            int id, IList<ClientCard> cards, IList<int> descs, List<int> negateIndexes, Duel duel)
++        {
++            List<string> lines = new List<string>();
++            lines.Add("id=" + id);
++            lines.Add("kind=chain_choice");
++            lines.Add("turn=" + duel.Turn);
++            lines.Add("my_phase=" + (duel.Player == 0 ? "1" : "0"));
++            lines.Add("phase=" + (int)duel.Phase);
++            lines.Add("my_lp=" + (duel.Fields[0] != null ? duel.Fields[0].LifePoints : 0));
++            lines.Add("opp_lp=" + (duel.Fields[1] != null ? duel.Fields[1].LifePoints : 0));
++            // 对面刚才发动的是什么（模型判断"要不要拦"的第一依据）
++            if (duel.CurrentChain != null && duel.CurrentChain.Count > 0)
++            {
++                foreach (ClientCard item in duel.CurrentChain)
++                {
++                    if (item != null)
++                        lines.Add("chain=" + item.Id + ";" + item.Name + ";" + item.Controller);
++                }
++            }
++            AppendZone(lines, "mine", duel.Fields[0] != null ? duel.Fields[0].MonsterZone : null);
++            AppendZone(lines, "my_spell", duel.Fields[0] != null ? duel.Fields[0].SpellZone : null);
++            AppendZone(lines, "theirs", duel.Fields[1] != null ? duel.Fields[1].MonsterZone : null);
++            AppendZone(lines, "their_spell", duel.Fields[1] != null ? duel.Fields[1].SpellZone : null);
++            // 我方能交的这几张：**只列阻抗卡**（非阻抗的照旧交脚本自己排），带内核给的发动描述
++            foreach (int index in negateIndexes)
++            {
++                ClientCard card = cards[index];
++                int desc = (descs != null && index < descs.Count) ? descs[index] : -1;
++                lines.Add("option=" + (index + 1) + ";" + card.Id + ";" + card.Name + ";"
++                    + card.Attack + ";" + card.Defense + ";desc=" + desc);
++            }
++            return lines;
++        }
++
++        /// <summary>这条路通不通（没传 BrainFile 就是不通）。</summary>
++        public static bool Enabled
++        {
++            get
++            {
++                Init();
++                return _enabled;
++            }
++        }
++
++        private static void Init()
++        {
++            if (_initialized)
++                return;
++            _initialized = true;
++            string configured = Config.GetString("BrainFile", "");
++            if (!string.IsNullOrEmpty(configured))
++            {
++                _path = configured;
++                _enabled = true;
++            }
++            _timeoutMs = Config.GetInt("BrainTimeoutMs", 40000);
++            _budgetMs = Config.GetInt("BrainBudgetMs", 60000);
++            _oppBudgetMs = Config.GetInt("BrainOppBudgetMs", 15000);
++            _turnBudget = _budgetMs;
++            _maxIdlePerTurn = Config.GetInt("BrainMaxIdlePerTurn", 8);
++            _targetChoiceEnabled = Config.GetBool("BrainTargetChoice", true);
++            _negateGateEnabled = Config.GetBool("BrainNegateGate", false);
++            _fullControlEnabled = Config.GetBool("BrainFullControl", false);
++            _idleChoiceEnabled = Config.GetBool("BrainIdleChoice", false) || _fullControlEnabled;
++
++            // 把"决策层这一局到底开没开、开了哪几半"打出来。**这行是排查"改了配置没反应"
++            // 的第一现场**：`BrainFile=` 一旦没传进来，整套问答就是静默空转（连错误都没有），
++            // 从外面看只会觉得"又变笨了"。所以这行无条件打，不放在 _verbose 里。
++            Logger.WriteLine("阻抗决策层：" + (_enabled
++                ? "开（前缀 " + _path + "）"
++                : "关（没收到 BrainFile= 参数）")
++                + "；无效目标 " + (_targetChoiceEnabled ? "问模型" : "按脚本")
++                + "；交不交 " + (_negateGateEnabled ? "问模型" : "按脚本")
++                + "；等答复上限 " + _timeoutMs + "ms");
++        }
++
++        /// <summary>
++        /// 问一次 AI；返回答复（``yes`` / ``no`` / 序号），没问到返回空串。
++        /// </summary>
++        public static string Ask(string kind, ClientCard card, IList<ClientCard> choices, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || string.IsNullOrEmpty(_path) || duel == null)
++                return "";
++            if (kind == "activate")
++                kind = "negate_gate";
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return "";
++            _seq++;
++            return AskRaw(_seq, BuildQuestion(_seq, kind, card, choices, duel), budgetLeft);
++        }
++
++        /// <summary>
++        /// 「这一张无效卡该指向对面哪只怪」——决策层的目标问题（配置 `BrainTargetChoice`，默认开）。
++        ///
++        /// 调用点：`DefaultExecutor.DefaultGetDisableMonsterTarget` 的**启发式兜底那一支**
++        /// （`Duel.Player == 1` 时按"会解放/除外自己去发效果"的静态名单猜一只）。那一支是这个方法里
++        /// **唯一有选择权**的地方——"刚发效果的那只"是链上确定的（2026-10-08 修过，不在这里动），
++        /// 战斗相关的两只（`EaterOfMillions` / `NumberS39`）是特定时点，也不是选择题。
++        ///
++        /// 三道闸都是"省延迟"，不是策略：
++        /// * 候选少于 2 张就没得选，直接不问（一次问答 0.6~2.5 秒，白问不如不问）；
++        /// * 只在对手回合问（`Duel.Player == 1`）——自己回合的无效系目标不是"该无效谁"的问题；
++        /// * 超时熔断后不再问。
++        ///
++        /// 返回 null 表示"没问到 / 不该问"，调用方**必须沿用脚本自己的口径**（不做兜底选择）。
++        /// </summary>
++        /// <param name="candidates">已按确定性口径过滤过的候选（见 <see cref="NegateDecision.CollectDisableCandidates"/>）。</param>
++        /// <param name="sourceCard">正在判定的这张无效卡（用来判定魔法/陷阱源，也写进问题）。</param>
++        /// <param name="duel">当前对局。</param>
++        public static ClientCard PickDisableTarget(
++            IList<ClientCard> candidates, ClientCard sourceCard, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_targetChoiceEnabled || duel == null)
++                return null;
++            if (candidates == null || candidates.Count < 2)
++                return null;
++            // 时机：要么正在响应对面的发动（我方回合对面丢手坑也算），要么就是对面的回合。
++            // ⚠ 原来只判 `duel.Player == 1`，把我方回合里响应对面手坑的时点漏掉了。
++            if (duel.LastChainPlayer != 1 && duel.Player != 1)
++                return null;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return null;
++
++            _seq++;
++            string answer = AskRaw(
++                _seq, BuildDisableQuestion(_seq, candidates, sourceCard, duel), budgetLeft);
++            int choice;
++            if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
++                return null;
++            ClientCard picked = candidates[choice - 1];
++            if (picked == null)
++                return null;
++            // 日志不在这里打：调用方（DefaultExecutor）同时知道"脚本原本会选哪只"，
++            // 那才是复盘时要看的对照；这里再打一行就是同一件事说两遍。
++            return picked;
++        }
++
++        /// <summary>
++        /// 目标问题的正文：**只写判断"该无效谁"必须的东西**。
++        ///
++        /// 为什么不复用 <see cref="AppendContext"/>：那是给"这张卡要不要发动"写的，会把双方全场
++        /// 每张卡 + 对手已露过的 12 种都塞进去。目标问题只需要"这张无效卡 + 这几只候选 + 连锁上
++        /// 在发生什么"，输入越短答复越快——而对手回合的等待是要挤进内核时限的。
++        /// </summary>
++        private static List<string> BuildDisableQuestion(
++            int id, IList<ClientCard> candidates, ClientCard sourceCard, Duel duel)
++        {
++            List<string> lines = new List<string>();
++            lines.Add("id=" + id);
++            lines.Add("kind=disable_target");
++            lines.Add("source=" + (sourceCard != null ? sourceCard.Id : 0) + ";"
++                + (sourceCard != null ? sourceCard.Name : ""));
++            lines.Add("turn=" + duel.Turn);
++            lines.Add("my_phase=" + (duel.Player == 0 ? "1" : "0"));
++            lines.Add("phase=" + (int)duel.Phase);
++            lines.Add("my_lp=" + (duel.Fields[0] != null ? duel.Fields[0].LifePoints : 0));
++            lines.Add("opp_lp=" + (duel.Fields[1] != null ? duel.Fields[1].LifePoints : 0));
++            // 我方能打出的伤害（判断"现在要不要留牌防守"最直接的量）
++            int damage = 0;
++            if (duel.Fields[0] != null)
++            {
++                foreach (ClientCard card in duel.Fields[0].MonsterZone)
++                {
++                    if (card != null && card.IsFaceup() && card.IsAttack())
++                        damage += card.GetAttackPower();
++                }
++            }
++            lines.Add("my_damage=" + damage);
++            AppendSlimZone(lines, "mine", duel.Fields[0] != null ? duel.Fields[0].MonsterZone : null);
++            AppendSlimZone(lines, "my_spell", duel.Fields[0] != null ? duel.Fields[0].SpellZone : null);
++            AppendSlimZone(lines, "their_spell", duel.Fields[1] != null ? duel.Fields[1].SpellZone : null);
++            if (duel.CurrentChain != null)
++            {
++                foreach (ClientCard item in duel.CurrentChain)
++                {
++                    if (item != null)
++                        lines.Add("chain=" + item.Id + ";" + item.Name + ";" + item.Controller);
++                }
++            }
++            for (int i = 0; i < candidates.Count; ++i)
++            {
++                ClientCard card = candidates[i];
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name + ";"
++                    + card.Attack + ";" + card.Defense + ";"
++                    + NegateDecision.ThreatRank(card));
++            }
++            return lines;
++        }
++
++        /// <summary>精简区域：只写卡号/卡名/攻守，不写表示形式（目标问题用不上）。</summary>
++        private static void AppendSlimZone(List<string> lines, string prefix, IList<ClientCard> zone)
++        {
++            if (zone == null)
++                return;
++            int count = 0;
++            foreach (ClientCard item in zone)
++            {
++                if (item == null)
++                    continue;
++                count++;
++                lines.Add(prefix + "=" + item.Id + ";" + item.Name + ";" + item.Attack + ";" + item.Defense);
++            }
++            if (count == 0)
++                lines.Add(prefix + "=（空）");
++        }
++
++        /// <summary>
++        /// 问 AI「这一步做什么」：候选是当前主要阶段所有合法动作（召唤/特召/发动/盖放/进战斗/结束）。
++        ///
++        /// **这是"AI 打牌"的入口**：脚本层（``Executor.AddExecutor`` 那层）只能**否决**脚本自己
++        /// 想做的事，所以遇到脚本不认识的卡组（新系列、投稿卡组）它一步都走不出来——实测用户反馈
++        /// "脚本根本无法正常展开"就是这个。这里给的是**提议权**：AI 选哪个就执行哪个。
++        ///
++        /// 三个刹车：没传 ``BrainFile`` 直接返回 0；每回合最多问 ``BrainMaxIdlePerTurn`` 次
++        /// （防重复问 + 防"同一个状态反复问"死循环）；每回合的总等待预算与其它问题共用
++        /// （对手回合的预算更小，见 :meth:`BudgetLeft`）。
++        /// </summary>
++        /// <param name="labels">候选菜单（有序）。</param>
++        /// <param name="hasCardOption">菜单里是否有"卡类"选项（召唤/特召/发动/盖放）；
++        /// 只有进战斗/结束时不必问——那种局面没有可展开的东西，问一句只是白等一秒。</param>
++        /// <summary>
++        /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
++        /// 返回 0 表示不干预；1..N 对应 labels。
++        /// </summary>
++        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || labels == null || labels.Count < 2)
++                return 0;
++            if (duel == null)
++                return 0;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return 0;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=" + kind);
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < labels.Count; ++i)
++                lines.Add("option=" + (i + 1) + ";" + labels[i]);
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            int pick;
++            if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
++                return 0;
++            return pick;
++        }
++
++        /// <summary>
++        /// 全权模式：指示物分配。返回与 cards 对齐的每张卡使用数量；null=不干预。
++        /// </summary>
++        public static IList<int> AskCounterAllocation(
++            IList<ClientCard> cards, IList<int> counters, int quantity, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0
++                || cards.Count > 20 || counters == null || counters.Count != cards.Count)
++                return null;
++            if (duel == null)
++                return null;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return null;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=select_counter");
++            lines.Add("quantity=" + quantity);
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                if (card == null)
++                    continue;
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
++                    + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (string.IsNullOrEmpty(answer))
++                return null;
++            int[] used = new int[cards.Count];
++            int total = 0;
++            foreach (string part in answer.Split(new char[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
++            {
++                string[] pair = part.Split(new char[] { ':', '：' }, StringSplitOptions.RemoveEmptyEntries);
++                if (pair.Length != 2)
++                    return null;
++                int index;
++                int count;
++                if (!int.TryParse(pair[0], out index) || !int.TryParse(pair[1], out count)
++                    || index < 1 || index > cards.Count || count < 0 || count > counters[index - 1])
++                    return null;
++                used[index - 1] = count;
++                total += count;
++            }
++            return total == quantity ? used : null;
++        }
++
++        /// <summary>
++        /// 全权模式：按和值选素材（超量/同调/仪式）。返回 null=不干预；列表是可选卡。
++        /// </summary>
++        public static IList<ClientCard> AskSumSelection(
++            IList<ClientCard> cards, IList<ClientCard> mandatoryCards, int sum, int min, int max,
++            int hint, bool exactEqual, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 20)
++                return null;
++            if (duel == null)
++                return null;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return null;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=select_sum");
++            lines.Add("sum=" + sum);
++            lines.Add("min=" + min);
++            lines.Add("max=" + max);
++            lines.Add("exact=" + (exactEqual ? "1" : "0"));
++            lines.Add("hint=" + hint);
++            AppendContext(lines, null, duel);
++            if (mandatoryCards != null)
++            {
++                foreach (ClientCard card in mandatoryCards)
++                {
++                    if (card != null)
++                        lines.Add("mandatory=" + card.Id + ";" + card.Name + ";" + card.OpParam1 + ";" + card.OpParam2);
++                }
++            }
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                if (card == null)
++                    continue;
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
++                    + ";" + card.OpParam1 + ";" + card.OpParam2);
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (string.IsNullOrEmpty(answer))
++                return null;
++            answer = answer.Trim();
++            if (answer == "0" || answer.Equals("no", StringComparison.OrdinalIgnoreCase))
++                return new List<ClientCard>();
++            string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
++            List<ClientCard> selected = new List<ClientCard>();
++            foreach (string part in parts)
++            {
++                int index;
++                if (!int.TryParse(part, out index) || index < 1 || index > cards.Count)
++                    return null;
++                ClientCard card = cards[index - 1];
++                if (card == null || selected.Contains(card))
++                    return null;
++                selected.Add(card);
++            }
++            return selected;
++        }
++
++        /// <summary>
++        /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
++        /// </summary>
++        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || labels == null || labels.Count < 2)
++                return null;
++            if (duel == null)
++                return null;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return null;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=" + kind);
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < labels.Count; ++i)
++                lines.Add("option=" + (i + 1) + ";" + labels[i]);
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (string.IsNullOrEmpty(answer))
++                return null;
++            string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
++            if (parts.Length != labels.Count)
++                return null;
++            List<int> order = new List<int>();
++            bool[] seen = new bool[labels.Count];
++            foreach (string part in parts)
++            {
++                int index;
++                if (!int.TryParse(part, out index) || index < 1 || index > labels.Count)
++                    return null;
++                if (seen[index - 1])
++                    return null;
++                seen[index - 1] = true;
++                order.Add(index - 1);
++            }
++            return order;
++        }
++
++        /// <summary>
++        /// 全权模式：战斗阶段选动作（发动 / 攻击哪只 / 进主2 / 结束）。
++        /// 返回 0 表示不干预，交给脚本；1..N 对应 labels。
++        /// </summary>
++        public static int AskBattleChoice(IList<string> labels, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || labels == null || labels.Count < 2)
++                return 0;
++            if (duel == null)
++                return 0;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return 0;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=battle_action");
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < labels.Count; ++i)
++                lines.Add("option=" + (i + 1) + ";" + labels[i]);
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            int pick;
++            if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
++                return 0;
++            return pick;
++        }
++
++        /// <summary>
++        /// 全权模式：选卡（丢卡/取对象/选素材/解放等）。
++        /// 返回 null 表示不干预；返回空列表表示“可以取消且选择取消”；否则是选中的卡。
++        /// </summary>
++        public static IList<ClientCard> AskCardSelection(
++            IList<ClientCard> cards, int min, int max, int hint, bool cancelable, bool isTribute, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled
++                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 20)
++                return null;
++            if (duel == null)
++                return null;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return null;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=select_card");
++            lines.Add("min=" + min);
++            lines.Add("max=" + max);
++            lines.Add("cancelable=" + (cancelable ? "1" : "0"));
++            lines.Add("hint=" + hint);
++            lines.Add("tribute=" + (isTribute ? "1" : "0"));
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                if (card == null)
++                    continue;
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
++                    + ";" + card.Attack + ";" + card.Defense);
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (string.IsNullOrEmpty(answer))
++                return null;
++            answer = answer.Trim();
++            if (answer == "0" || answer.Equals("no", StringComparison.OrdinalIgnoreCase))
++                return cancelable ? new List<ClientCard>() : null;
++            string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
++            List<ClientCard> selected = new List<ClientCard>();
++            foreach (string part in parts)
++            {
++                int index;
++                if (!int.TryParse(part, out index) || index < 1 || index > cards.Count)
++                    return null;
++                ClientCard card = cards[index - 1];
++                if (card == null || selected.Contains(card))
++                    return null;
++                selected.Add(card);
++            }
++            if (selected.Count < min || selected.Count > max)
++                return null;
++            return selected;
++        }
++
++        public static int AskIdleChoice(IList<string> labels, bool hasCardOption)
++        {
++            Init();
++            if (!_enabled || _tripped || !_idleChoiceEnabled
++                || string.IsNullOrEmpty(_path) || labels == null || labels.Count < 2)
++                return 0;
++            // 菜单里只有"进战斗/结束"时不要问：那种局面没有可做的展开，问一句只是白等一秒
++            if (!hasCardOption)
++                return 0;
++            Duel duel = CurrentDuel();
++            if (duel == null)
++                return 0;
++            if (duel.Turn != _idleTurn)
++            {
++                _idleTurn = duel.Turn;
++                _idleUsed = 0;
++            }
++            if (_idleUsed >= _maxIdlePerTurn)
++                return 0;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return 0;
++
++            _idleUsed++;
++            _seq++;
++            List<string> lines = new List<string>();
++            lines.Add("id=" + _seq);
++            lines.Add("kind=idle_action");
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < labels.Count; ++i)
++                lines.Add("option=" + (i + 1) + ";" + labels[i]);
++            string answer = AskRaw(_seq, lines, budgetLeft);
++            int pick;
++            if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
++                return 0;
++            if (_verbose)
++                Logger.WriteLine("AI 选择：第 " + pick + " 项" + (pick > 0 ? "（" + labels[pick - 1] + "）" : "（不干预）"));
++            return pick;
++        }
++
++        /// <summary>本回合还剩多少等待预算（毫秒）；同时负责在换回合时清零。
++
++        /// **对手回合的预算更小**：那时候我们在做的是"要不要响应/交坑"，一个响应窗口等太久会被内核
++        /// 判成超时（实测 40 局里有 5 局是因为这个输掉的）；而自己的回合要在主要阶段一步步做展开，
++        /// 需要更大的额度。
++        /// </summary>
++        private static int BudgetLeft(Duel duel)
++        {
++            if (duel.Turn != _budgetTurn)
++            {
++                _budgetTurn = duel.Turn;
++                _spentMs = 0;
++                _turnBudget = duel.Player == 0 ? _budgetMs : _oppBudgetMs;
++            }
++            return _turnBudget - _spentMs;
++        }
++
++        /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
++        private static string AskRaw(int id, List<string> lines, int budgetLeft)
++        {
++            int waitLimit = _timeoutMs < budgetLeft ? _timeoutMs : budgetLeft;
++            string questionPath = _path + ".q";
++            string answerPath = _path + ".a";
++            try
++            {
++                File.WriteAllLines(questionPath, lines.ToArray());
++                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
++                while (watch.ElapsedMilliseconds < waitLimit)
++                {
++                    if (File.Exists(answerPath))
++                    {
++                        string answer = "";
++                        int answerId = -1;
++                        foreach (string line in File.ReadAllLines(answerPath))
++                        {
++                            int split = line.IndexOf('=');
++                            if (split <= 0)
++                                continue;
++                            string key = line.Substring(0, split).Trim().ToLowerInvariant();
++                            string value = line.Substring(split + 1).Trim();
++                            if (key == "id")
++                                int.TryParse(value, out answerId);
++                            else if (key == "answer")
++                                answer = value;
++                        }
++                        if (answerId == id && answer.Length > 0)
++                        {
++                            try { File.Delete(answerPath); } catch { }
++                            _spentMs += (int)watch.ElapsedMilliseconds;
++                            _consecutiveTimeouts = 0;
++                            if (_verbose)
++                                Logger.WriteLine("AI 答复（" + lines[1] + "）：" + answer);
++                            return answer;
++                        }
++                    }
++                    System.Threading.Thread.Sleep(50);
++                }
++                _spentMs += (int)watch.ElapsedMilliseconds;
++                NoteMiss("等 AI 答复超时（" + waitLimit + "ms，按脚本自己的判断继续）");
++            }
++            catch (Exception ex)
++            {
++                NoteMiss("问 AI 出错（按脚本自己的判断继续）：" + ex.Message);
++            }
++            return "";
++        }
++
++        /// <summary>
++        /// 记一次"没拿到答复"；连续 <see cref="MaxConsecutiveTimeouts"/> 次就熔断本局的问答。
++        ///
++        /// 熔断时**必须打一行日志**：静默地变成"一直按脚本打"会让人以为决策层在工作，
++        /// 而这正是当年排查"改了配置没反应"最费时间的地方。
++        /// </summary>
++        private static void NoteMiss(string reason)
++        {
++            Logger.WriteLine(reason);
++            _consecutiveTimeouts++;
++            if (_tripped || _consecutiveTimeouts < MaxConsecutiveTimeouts)
++                return;
++            _tripped = true;
++            Logger.WriteLine("AI 决策层连续 " + _consecutiveTimeouts + " 次没拿到答复，"
++                + "本局不再问 AI（按出牌脚本打；检查网关是否可达 / 换更快的模型）");
++        }
++
++        /// <summary>
++        /// 装钩子：**开 AI 且这是"发动"类规则**时，给它套一层守卫；其他类型原样返回。
++        ///
++        /// 为什么在 ``AddExecutor`` 里做：任何出牌脚本注册规则都要经过它，所以钩子能覆盖到
++        /// **所有**执行器（自带 77 个 + 投稿卡组生成的），不必要求"开 AI 就换成通用执行器"。
++        /// 没传 ``BrainFile`` 时这个函数原样返回，等于什么都不做。
++        /// </summary>
++        public static CardExecutor MaybeWrap(CardExecutor rule)
++        {
++            Init();
++            if (!_enabled || rule == null || rule.Type != ExecutorType.Activate)
++                return rule;
++            Func<bool> original = rule.Func;
++            return new CardExecutor(rule.Type, rule.CardId, () => Guard(original));
++        }
++
++        /// <summary>
++        /// 装在执行器规则上的守卫：**只在"对手回合 + 这张卡是阻抗卡"时**问一次 AI 要不要交。
++        ///
++        /// ⚠ 2026-10-08 收窄过（见 <see cref="NegateDecision.IsNegateCard"/>）：原来这里对
++        /// **所有** `ExecutorType.Activate` 规则都问，等于在展开的每一步插一脚，实测三次没收益、
++        /// 86% 是否决。收窄之后"展开时不启用决策层"是**结构性保证**——自己回合、或者不是阻抗卡，
++        /// 连问答都不会发起。`BrainNegateGate` 默认关（这一半要先跑镜像 A/B）。
++        /// </summary>
++        private static bool Guard(Func<bool> original)
++        {
++            if (!_enabled || _tripped || !_negateGateEnabled)
++                return original == null || original();
++            bool own = original == null || original();
++            if (!own)
++                return false;
++            Duel duel = CurrentDuel();
++            // 时点（**并集**，只扩大不缩小）：
++            //   * 对面是链上最后那个发动者（`LastChainPlayer == 1`）——"对面发动效果带来的时点"，
++            //     包括**我方回合**对面丢手坑（灰流丽/无限泡影都是）。2026-10-08 之前只判"对手回合"，
++            //     把这种情况漏了；
++            //   * 或者就是**对面的回合**（`Player == 1`）——实测这些时点里 `LastChainPlayer` 常常是 **-1**
++            //     （对面召唤/独立窗口，没有连锁），而脚本在这时照样会主动交阻抗（通用脚本的
++            //     `DefaultDontChainMyself` 对 -1 也返回 yes）。⚠ 我一度把判据**收窄**成只看
++            //     `LastChainPlayer == 1`，结果真机一局的提问数从 37 掉到 1——这类"静默少问"是
++            //     决策层最难查的故障，判据只能往宽了写、再靠后面的开关分层。
++            bool atOpponentMoment = duel != null && (duel.LastChainPlayer == 1 || duel.Player == 1);
++            if (duel == null || !atOpponentMoment || !NegateDecision.IsNegateCard(_currentCard))
++            {
++                // 只在 Debug 下记一行"为什么没问"——**且只记"这张是阻抗卡、但时点不成立"那一种**。
++                // 最初是无条件记，结果一局打了两百多行、99% 是"判定卡=某张普通卡（是阻抗卡=False）"，
++                // 把真正要看的那几行淹了（2026-10-08 真人对局日志里就是这个现象）。
++                if (_verbose && NegateDecision.IsNegateCard(_currentCard))
++                {
++                    Logger.WriteLine("[决策] 未问单张闸门：LastChainPlayer="
++                        + (duel == null ? -99 : duel.LastChainPlayer)
++                        + "｜Player=" + (duel == null ? -99 : duel.Player)
++                        + "｜判定卡=" + NegateDecision.NameOf(_currentCard));
++                }
++                return true;
++            }
++            string answer = Ask("negate_gate", _currentCard, null, duel);
++            if (answer == null)
++                return true;
++            int split = answer.IndexOf(';');
++            string verdict = (split >= 0 ? answer.Substring(0, split) : answer).Trim().ToLowerInvariant();
++            if (verdict != "no" && verdict != "0")
++                return true;
++            string reason = split >= 0 ? answer.Substring(split + 1).Trim() : "";
++            Logger.WriteLine("[决策] 不交「" + NegateDecision.NameOf(_currentCard) + "」"
++                + (reason.Length > 0 ? "：理由＝" + reason : "（模型没给理由）"));
++            return false;
++        }
++
++        /// <summary>
++        /// "打谁"这一层：脚本已经决定让某只怪攻击时问一次 AI，它可以改选或取消这次攻击。
++        ///
++        /// 挂在这里的原因和发动那边一样——**开 AI 不该只对通用脚本生效**。GameAI.OnSelectBattle
++        /// 是所有出牌脚本"打谁"的唯一出口（``Executor.OnSelectAttackTarget`` 的结果由它采用），
++        /// 所以钩子放在那儿，任何执行器（含卡组专属的）都会被问一次。
++        ///
++        /// 没问 AI、答不上来、答案不是合法序号时返回 ``false``：**脚本的选择原样生效**。
++        /// </summary>
++        /// <param name="target">改选的目标；``skip`` 为 true 时无意义。</param>
++        /// <param name="skip">true 表示"这只怪这次不攻击"。</param>
++        public static bool TryOverrideAttackTarget(
++            ClientCard attacker, IList<ClientCard> defenders, out ClientCard target, out bool skip)
++        {
++            target = null;
++            skip = false;
++            Init();
++            if (!_enabled || _tripped || !_idleChoiceEnabled
++                || attacker == null || defenders == null || defenders.Count == 0)
++                return false;
++            string answer = Ask("attack_target", attacker, defenders, CurrentDuel());
++            int choice;
++            if (!int.TryParse(answer, out choice) || choice < 0 || choice > defenders.Count)
++                return false;
++            if (choice == 0)
++            {
++                skip = true;
++                return true;
++            }
++            target = defenders[choice - 1];
++            return true;
++        }
++
++        // Guard 里拿不到当前的执行器实例，用两个静态引用由 Executor.SetCard 记录
++        private static Executor _current;
++        private static ClientCard _currentCard;
++
++        /// <summary>把"当前正在判定的执行器与卡片"记下来（``Executor.SetCard`` 每次判定都会调）。</summary>
++        public static void NoteCurrent(Executor executor, ClientCard card)
++        {
++            _current = executor;
++            _currentCard = card;
++        }
++
++        private static Duel CurrentDuel()
++        {
++            return _current != null ? _current.Duel : null;
++        }
++
++        private static List<string> BuildQuestion(
++            int id, string kind, ClientCard card, IList<ClientCard> choices, Duel duel)
++        {
++            List<string> lines = new List<string>();
++            lines.Add("id=" + id);
++            lines.Add("kind=" + kind);
++            lines.Add("card=" + (card != null ? card.Id : 0));
++            lines.Add("card_name=" + (card != null ? card.Name : ""));
++            AppendContext(lines, card, duel);
++            if (kind == "activate" && IsCautionCard(card))
++                lines.Add("caution=1");
++            if (choices != null)
++            {
++                List<string> ids = new List<string>();
++                List<string> names = new List<string>();
++                foreach (ClientCard item in choices)
++                {
++                    if (item == null)
++                        continue;
++                    ids.Add(item.Id.ToString());
++                    names.Add(item.Name);
++                }
++                lines.Add("choice_ids=" + string.Join(",", ids.ToArray()));
++                lines.Add("choice_names=" + string.Join(",", names.ToArray()));
++            }
++            return lines;
++        }
++
++        /// <summary>局面部分（两种问题共用）：回合、LP、双方区域、墓地/除外、连锁深度、对手已见卡。</summary>
++        private static void AppendContext(List<string> lines, ClientCard card, Duel duel)
++        {
++            lines.Add("turn=" + duel.Turn);
++            lines.Add("my_lp=" + (duel.Fields[0] != null ? duel.Fields[0].LifePoints : 0));
++            lines.Add("opp_lp=" + (duel.Fields[1] != null ? duel.Fields[1].LifePoints : 0));
++            AppendZone(lines, "hand", duel.Fields[0].Hand);
++            AppendZone(lines, "mine", duel.Fields[0].MonsterZone);
++            AppendZone(lines, "my_spell", duel.Fields[0].SpellZone);
++            AppendZone(lines, "theirs", duel.Fields[1].MonsterZone);
++            AppendZone(lines, "their_spell", duel.Fields[1].SpellZone);
++            lines.Add("grave_mine=" + duel.Fields[0].Graveyard.Count);
++            lines.Add("grave_theirs=" + duel.Fields[1].Graveyard.Count);
++            // 除外区：本家的回收与"资源还有多少"都要看它（缺了这两行，问 AI 只能靠猜）
++            lines.Add("banish_mine=" + duel.Fields[0].Banished.Count);
++            lines.Add("banish_theirs=" + duel.Fields[1].Banished.Count);
++            // 连锁深度：区分"我自己主动展开"和"我在顺着对手的效果应对"
++            lines.Add("chain_depth=" + (duel.CurrentChain != null ? duel.CurrentChain.Count : 0));
++            // 连锁上的卡：判断"这张坑该不该交"必须知道**对手现在在做什么**
++            // （只看"我手里有灰流丽"是没法决定的）
++            if (duel.CurrentChain != null && duel.CurrentChain.Count > 0)
++            {
++                List<string> chainLines = new List<string>();
++                foreach (ClientCard item in duel.CurrentChain)
++                {
++                    if (item == null)
++                        continue;
++                    chainLines.Add("chain=" + item.Id + ";" + item.Name + ";" + item.Controller);
++                }
++                lines.AddRange(chainLines);
++            }
++            // 没有连锁时，这个窗口多半是**对手召唤**引出来的：把最近一次召唤写出来。
++            // 少了它模型只能从场面猜"到底是什么事件触发了我这次响应"——实测它猜"对手只是通常召唤"
++            // 并猜对了，但那是猜；而"要不要交阻抗"恰恰取决于触发它的是什么。
++            // 只在本阶段确实发生过召唤时才写（`LastSummonPlayer` 在阶段开始/连锁开始会被重置成 -1），
++            // 这样既新鲜又与"无连锁"这个前提自洽。
++            // ⚠ 实测局限（2026-10-08 真机一局 37 次提问）：**一次都没触发**——因为内核在"连锁开始"
++            // 就会把它重置成 -1，而大部分"无连锁窗口"其实是**连锁刚结算完**之后。所以它只在
++            // "对手召唤、且还没开过连锁"这个窄窗口里有值，**不要当成可靠信号**；留着是因为那种窗口
++            // 恰好是"模型只能猜"的场合，多一行不亏。
++            else if (duel.LastSummonPlayer != -1 && duel.LastSummonedCards != null)
++            {
++                lines.Add("last_summon_player=" + duel.LastSummonPlayer);
++                foreach (ClientCard item in duel.LastSummonedCards)
++                {
++                    if (item != null)
++                        lines.Add("last_summon=" + item.Id + ";" + item.Name);
++                }
++            }
++            // 对手已经亮出来的卡：它用了哪些坑、露过哪些怪——判断"这张坑现在交值不值"要用
++            AppendSeen(lines, "their_seen", duel.Fields[1].Graveyard);
++            AppendSeen(lines, "their_seen", duel.Fields[1].Banished);
++            AppendSeen(lines, "their_seen", duel.Fields[1].MonsterZone);
++            AppendSeen(lines, "their_seen", duel.Fields[1].SpellZone);
++            lines.Add("my_phase=" + (duel.Player == 0 ? "1" : "0"));
++            lines.Add("phase=" + (int)duel.Phase);
++        }
++
++        /// <summary>
++        /// 把"对手已经露出来的卡"写进问题（同名卡只写一次，最多 12 种）。
++        ///
++        /// 为什么要它：判断"这张坑现在交不交"靠的是"对手手里还有没有东西"，
++        /// 而场上/墓地/除外区里露过的卡是唯一能看见的线索。
++        /// </summary>
++        private static void AppendSeen(List<string> lines, string prefix, IList<ClientCard> zone)
++        {
++            if (zone == null)
++                return;
++            List<int> seen = new List<int>();
++            foreach (ClientCard item in zone)
++            {
++                if (item == null || seen.Contains(item.Id) || seen.Count >= 12)
++                    continue;
++                seen.Add(item.Id);
++                lines.Add(prefix + "=" + item.Id + ";" + item.Name);
++            }
++        }
++
++        /// <summary>
++        /// 把一片区域写进问题：**每张卡一行**，``区域前缀=卡号;卡名;攻击力;守备力;表示形式``。
++        ///
++        /// 为什么每张一行、用分号分隔：卡名里可能有逗号，用逗号拼一行会被拆错——
++        /// 拆错等于把"3000 攻"读成"0 攻"，AI 就会拿小怪去撞大怪（实测踩过）。
++        ///
++        /// ⚠ 空区域**必须写一行 ``=（空）``**：这里的 ``cards`` 数的是**真卡张数**，
++        /// 不是数组长度。2026-10-08 修过一次——原来数的是"遍历了多少格"，而怪兽区/魔陷区是
++        /// WindBot 的**定长数组**（7 / 8 格，空位是 null），于是"我方空场"这种局面**一行都不写**。
++        /// 后果是模型分不清"我方场上没怪"和"这一项没发过来"：真机抓到的 4 份问题里
++        /// `mine=` 一次都没出现过，而那种局面下"我要不要留牌防守"完全要看我方是不是空场。
++        /// （`hand` 是 List、空的时候原来就对，所以这个 bug 只影响定长的那几个区域。）
++        /// </summary>
++        private static void AppendZone(List<string> lines, string prefix, IList<ClientCard> zone)
++        {
++            if (zone == null)
++                return;
++            int cards = 0;
++            foreach (ClientCard item in zone)
++            {
++                if (item == null)
++                    continue;
++                cards++;
++                lines.Add(prefix + "=" + item.Id + ";" + item.Name + ";" + item.Attack + ";"
++                    + item.Defense + ";" + (int)item.Position);
++            }
++            if (cards == 0)
++                lines.Add(prefix + "=（空）");
++        }
++
++        /// <summary>打法数据里列为"谨慎"的卡（``PlaybookFile=`` 的 ``never_activate``）。</summary>
++        private static bool IsCautionCard(ClientCard card)
++        {
++            if (card == null)
++                return false;
++            string path = Config.GetString("PlaybookFile", "");
++            if (string.IsNullOrEmpty(path) || !File.Exists(path))
++                return false;
++            try
++            {
++                foreach (string line in File.ReadAllLines(path))
++                {
++                    int split = line.IndexOf('=');
++                    if (split <= 0)
++                        continue;
++                    if (line.Substring(0, split).Trim().ToLowerInvariant() != "never_activate")
++                        continue;
++                    foreach (string item in line.Substring(split + 1).Split(','))
++                    {
++                        int id;
++                        if (int.TryParse(item.Trim(), out id) && id == card.Id)
++                            return true;
++                    }
++                }
++            }
++            catch (Exception)
++            {
++                return false;
++            }
++            return false;
++        }
++    }
++}
+diff --git a/Game/AI/NegateDecision.cs b/Game/AI/NegateDecision.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/NegateDecision.cs
+@@ -0,0 +1,164 @@
++﻿using System.Collections.Generic;
++using WindBot.Game.AI.Enums;
++using YGOSharp.OCGWrapper.Enums;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>
++    /// **阻抗决策层的确定性部分**：阻抗卡表 + 目标过滤 + 威胁序。
++    ///
++    /// 三层分工（与 <see cref="EnemyTargeting"/> 同一套口径）：合法性交给内核与卡脚本、
++    /// 条件与自肃由卡脚本声明、**本文件只回答"哪些候选是能选的、按确定性口径谁更该被选"**，
++    /// 真正要"读卡文才判得出"的那一步才交给模型（见 <see cref="MaiBotBrain.PickDisableTarget"/>）。
++    ///
++    /// 为什么确定性部分必须存在、而且必须先判（2026-10-08 定的口径）：
++    /// * **不能让模型去回答本来有确定答案的问题**——对着"效果已经无效过"的怪再无效一次，
++    ///   答案再"合理"也是白扔一张手坑，而引入模型只会给这种零收益动作加上随机性；
++    /// * 判定为零收益的场合直接不问模型 ⇒ 省等待、省 token，而"对手回合的等待预算只有
++    ///   15 秒"（见 <see cref="MaiBotBrain"/> 的 `BrainOppBudgetMs`），省下来的就是能不能问下一次。
++    /// </summary>
++    public static class NegateDecision
++    {
++        /// <summary>
++        /// 阻抗卡表（我方"无效/阻断对方"的手段）——**只有这一层用它**：决定"要不要问模型"。
++        ///
++        /// ⚠ **不要按规则类型判**（别写成"凡是 Activate 规则都问"）：那正是 2026-10-07 之前
++        /// 逐步问 AI 的老口径，钩子包裹全部 `ExecutorType.Activate`，于是模型在**展开**的每一步
++        /// 都插一脚，实测三次都没收益、86% 是在否决脚本自己想做对的事。收窄到"这张卡是阻抗卡"
++        /// 之后，展开路径连问都不会问（结构性保证，不靠提示词里写"展开时别管"）。
++        ///
++        /// ⚠ **不含「增殖的G」与「欢聚友伴」**：它们不是"要不要无效对方这张"，而是"越早交抽得越多"
++        /// 的资源牌，档位由 `MULCHARMY_GATE` 那个量过的实验守着（`DefaultExecutor.MulcharmyReady`），
++        /// 再让模型能否决它们等于把一个已经有结论的实验重新搅开。
++        /// </summary>
++        public static readonly int[] NegateCardIds =
++        {
++            14558127,   // 灰流丽
++            94145021,   // 小丑与锁鸟
++            97268402,   // 效果遮蒙者
++            10045474,   // 无限泡影
++            73642296,   // 屋敷童
++            59438930,   // 幽鬼兔
++            67750322,   // 骷髅大王
++            27204311,   // 原始生命态 尼比鲁
++            91800273,   // 次元吸引者
++            24224830,   // 墓穴的指名者
++            65681983,   // 抹杀之指名者
++            83326048,   // 次元障壁
++            24299458,   // 禁忌的一滴
++            61740673,   // 王宫的敕命
++            51452091,   // 王宫的通告
++            41420027,   // 神之宣告
++            84749824,   // 神之警告
++            40605147,   // 神之通告
++        };
++
++        /// <summary>这张是不是"无效/阻断对方"的手段（决定要不要问模型）。</summary>
++        public static bool IsNegateCard(ClientCard card)
++        {
++            if (card == null)
++                return false;
++            foreach (int id in NegateCardIds)
++            {
++                if (card.IsOriginalCode(id))
++                    return true;
++            }
++            return false;
++        }
++
++        /// <summary>
++        /// 这张卡**能不能被"无效类效果"指向**——不行的直接排除掉，不要拿去问模型。
++        ///
++        /// 三条硬排除，都是"选了等于白扔一张牌"：
++        /// * <see cref="ClientCard.IsDisabled"/>：效果**已经被无效过**（内核的 STATUS_DISABLED），
++        ///   再无效一次换不来任何东西；
++        /// * <see cref="CardExtension.IsShouldNotBeTarget"/>：不能被效果选为对象
++        ///   （例如「超魔导龙骑士-真红眼龙骑士」写着"双方不能把这张卡作为效果的对象"）；
++        /// * <see cref="CardExtension.IsShouldNotBeSpellTrapTarget"/>：**只在发动源是魔法/陷阱时**判
++        ///   （「无限泡影」「突破技能」是陷阱，「效果遮蒙者」是怪兽怪效，对后者拿这条去卡
++        ///   会误杀合法目标）；
++        /// * <see cref="CardType.Normal"/>：通常怪兽没有可无效的效果。
++        /// </summary>
++        /// <param name="card">候选卡。</param>
++        /// <param name="spellTrapSource">这张无效卡的发动源是不是魔法/陷阱。</param>
++        public static bool IsDisableCandidate(ClientCard card, bool spellTrapSource)
++        {
++            if (card == null || card.Controller != 1)
++                return false;
++            if (!card.IsMonster() || !card.IsFaceup())
++                return false;
++            if (card.IsDisabled())
++                return false;
++            if (card.HasType(CardType.Normal))
++                return false;
++            if (card.IsShouldNotBeTarget())
++                return false;
++            if (spellTrapSource && card.IsShouldNotBeSpellTrapTarget())
++                return false;
++            return true;
++        }
++
++        /// <summary>
++        /// 从一片区域里挑出可无效的候选（保持区域顺序，便于与内核候选列表对照）。
++        ///
++        /// 没找到就返回空表——**空表表示"没得选"，调用方要沿用脚本自己的口径，不要硬选一张**。
++        /// </summary>
++        public static List<ClientCard> CollectDisableCandidates(IEnumerable<ClientCard> zone, bool spellTrapSource)
++        {
++            List<ClientCard> candidates = new List<ClientCard>();
++            if (zone == null)
++                return candidates;
++            foreach (ClientCard card in zone)
++            {
++                if (IsDisableCandidate(card, spellTrapSource))
++                    candidates.Add(card);
++            }
++            return candidates;
++        }
++
++        /// <summary>
++        /// 威胁序（**确定性**的兜底口径，也作为给模型看的参考值）。
++        ///
++        /// 全部复用上游已有的信号，不新造指标：
++        /// 1. <see cref="CardExtension.IsFloodgate"/>：永续/场地类"贴纸"，它一直在压我们，最该先废；
++        /// 2. <see cref="CardExtension.IsMonsterDangerous"/>：上游判"打它危险"的怪；
++        /// 3. 攻击力高的（打点高＝威胁大）。
++        ///
++        /// 数值只用来排序，不要当阈值用。
++        /// </summary>
++        public static int ThreatRank(ClientCard card)
++        {
++            if (card == null)
++                return int.MinValue;
++            int rank = 0;
++            if (card.IsFloodgate())
++                rank += 100000;
++            if (card.IsMonsterDangerous())
++                rank += 50000;
++            rank += card.Attack;
++            return rank;
++        }
++
++        /// <summary>按威胁序挑一张（最大的优先）；候选为空返回 null。</summary>
++        public static ClientCard PickByThreat(IList<ClientCard> candidates)
++        {
++            if (candidates == null || candidates.Count == 0)
++                return null;
++            ClientCard best = null;
++            foreach (ClientCard card in candidates)
++            {
++                if (best == null || ThreatRank(card) > ThreatRank(best))
++                    best = card;
++            }
++            return best;
++        }
++
++        /// <summary>日志用：卡名（读不到就给卡号）。</summary>
++        public static string NameOf(ClientCard card)
++        {
++            if (card == null)
++                return "（无）";
++            return string.IsNullOrEmpty(card.Name) ? card.Id.ToString() : card.Name;
++        }
++    }
++}
+diff --git a/Game/GameAI.cs b/Game/GameAI.cs
+--- a/Game/GameAI.cs
++++ b/Game/GameAI.cs
+@@ -333,7 +333,19 @@
+                     attacker.IsLastAttacker = (k == attackers.Count - 1);
+                     result = Executor.OnSelectAttackTarget(attacker, defenders);
+                     if (result != null)
++                    {
++                        // 打谁问一次 AI（脚本自己决定要打之后才问，所以它只能改选或取消）：
++                        // 钩子放在这里，任何出牌脚本都覆盖得到；没传 BrainFile 时它原样放行
++                        ClientCard target;
++                        bool skip;
++                        if (MaiBotBrain.TryOverrideAttackTarget(attacker, defenders, out target, out skip))
++                        {
++                            if (skip || target == null)
++                                return battle.CanMainPhaseTwo ? ToMainPhase2() : ToEndPhase();
++                            return Attack(attacker, target);
++                        }
+                         return result;
++                    }
+                 }
+             }
+ 
+@@ -377,6 +389,21 @@
+             // Some scripts also use this HintMsg so check _pendingAttacker.
+             if (hint == HintMsg.AttackTarget && _pendingAttacker != null)
+             {
++                // 全权模式：攻击目标也问模型；0=不打（把这只怪标记掉，避免同一只反复问）。
++                ClientCard aiTarget;
++                bool aiSkip;
++                if (_pendingAttackTarget == null
++                    && MaiBotBrain.TryOverrideAttackTarget(_pendingAttacker, cards, out aiTarget, out aiSkip))
++                {
++                    if (aiSkip || aiTarget == null)
++                    {
++                        _attackersWithInvalidPreselectedTarget.Add(_pendingAttacker);
++                        _pendingAttacker = null;
++                        _pendingAttackTarget = null;
++                        return new List<ClientCard>();
++                    }
++                    return new List<ClientCard> { aiTarget };
++                }
+                 if (_pendingAttackTarget != null && cards.Contains(_pendingAttackTarget))
+                 {
+                     var target = new List<ClientCard> { _pendingAttackTarget };
+@@ -491,6 +518,38 @@
+         public int OnSelectChain(IList<ClientCard> cards, IList<int> descs, IList<bool> forces, int timing = -1)
+         {
+             Executor.OnSelectChain(cards);
++            // 进入这次链上提问：清空"上一问的否决"并打开作用域开关（见 MaiBotBrain.BeginChainPrompt）。
++            // 必须在 try/finally 里，因为下面有好几处提前 return——否决表绝不能跨提问残留，
++            // 残留会把后续提问里的卡整片挡掉（实测：一局提问数从 37 掉到 2）。
++            MaiBotBrain.BeginChainPrompt();
++            try
++            {
++                return SelectChainCore(cards, descs, forces, timing);
++            }
++            finally
++            {
++                MaiBotBrain.EndChainPrompt();
++            }
++        }
++
++        private int SelectChainCore(IList<ClientCard> cards, IList<int> descs, IList<bool> forces, int timing)
++        {
++            // 阻抗决策层：**对面发动效果带来的时点**，先问一句"发哪张 / 都不发"（见 MaiBotBrain.AskChainChoice）。
++            // 放在最前面是因为下面的循环是"按规则注册顺序、第一条说 yes 的获胜"——
++            // 我方同时有多张能交的阻抗时，谁先上完全由注册顺序决定，模型插不进来。
++            // 没开决策层 / 时点不成立 / 可发动的东西不够多时，这个调用是零开销的空转，照旧走脚本。
++            int chosen = MaiBotBrain.AskChainChoice(cards, descs, Duel);
++            if (chosen != MaiBotBrain.NoOpinion)
++            {
++                if (chosen >= 0 && chosen < cards.Count)
++                {
++                    _dialogs.SendChaining(cards[chosen].Name);
++                    return chosen;
++                }
++                // 模型说"都不发"：只把**那几张阻抗卡**从这一问里剔掉（`_chainVetoedIds`），
++                // 剩下的候选照旧交给脚本——不能整问拒答，那会把脚本自己的非阻抗动作也一起否掉。
++                // 脚本也没得选时才返回 -1（真拒答）。
++            }
+             foreach (CardExecutor exec in Executor.Executors)
+             {
+                 for (int i = 0; i < cards.Count; ++i)
+@@ -587,6 +646,28 @@
+         {
+             _selectingPendulumSummon = false;
+             CheckSurrender();
++            // 先问 AI「这一步做什么」：**这是"AI 打牌"的入口**。脚本层只能否决它自己想做的事，
++            // 所以碰上脚本不认识的卡组（新系列、投稿卡组）它一步都走不出来——实测用户反馈
++            // "脚本根本无法正常展开"就是这个。这里给的是提议权：AI 选哪个就执行哪个。
++            // 没传 BrainFile / 超预算 / 本回合问够次数时 AskIdleChoice 返回 0，照旧走脚本。
++            if (MaiBotBrain.Enabled)
++            {
++                List<IdleOption> aiOptions = CollectIdleOptions(main);
++                if (aiOptions.Count >= 2)
++                {
++                    List<string> labels = new List<string>();
++                    bool hasCardOption = false;
++                    foreach (IdleOption option in aiOptions)
++                    {
++                        labels.Add(option.Label);
++                        if (option.Card != null)
++                            hasCardOption = true;
++                    }
++                    int aiPick = MaiBotBrain.AskIdleChoice(labels, hasCardOption);
++                    if (aiPick > 0 && aiPick <= aiOptions.Count)
++                        return BuildIdleAction(aiOptions[aiPick - 1]);
++                }
++            }
+             foreach (CardExecutor exec in Executor.Executors)
+             {
+             	if (exec.Type == ExecutorType.GoToEndPhase && main.CanEndPhase && exec.Func()) // check if should enter end phase directly
+@@ -669,6 +750,100 @@
+         }
+ 
+         /// <summary>
++        /// 当前主要阶段所有合法动作（给"问 AI 这一步做什么"用）。
++        ///
++        /// 顺序是刻意的：召唤 → 特召 → 发动 → 盖放 → 进战斗 → 结束。模型看到的是**有序菜单**，
++        /// 越靠前的越"主动"（先铺场再做事，符合这个游戏的一般直觉）。
++        /// 卡名后面带攻守——没有数值它会做出"拿 700 攻打手去打对面 3000"这种选择（实测）。
++        /// </summary>
++        private List<IdleOption> CollectIdleOptions(MainPhase main)
++        {
++            List<IdleOption> options = new List<IdleOption>();
++            foreach (ClientCard card in main.SummonableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.Summon, card, 0, "召唤 " + DescribeCard(card)));
++            foreach (ClientCard card in main.SpecialSummonableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.SpSummon, card, 0, "特殊召唤 " + DescribeCard(card)));
++            for (int i = 0; i < main.ActivableCards.Count && i < main.ActivableDescs.Count; ++i)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.Activate, main.ActivableCards[i],
++                    main.ActivableDescs[i], "发动 " + DescribeCard(main.ActivableCards[i])));
++            foreach (ClientCard card in main.SpellSetableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.SetSpell, card, 0, "盖放 " + DescribeCard(card)));
++            foreach (ClientCard card in main.MonsterSetableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.SetMonster, card, 0, "里侧盖放 " + DescribeCard(card)));
++
++            // 卡类选项截断到 10 个：再多对模型没帮助，还会把提示词撑爆
++            if (options.Count > MaxIdleCardOptions)
++                options.RemoveRange(MaxIdleCardOptions, options.Count - MaxIdleCardOptions);
++            if (main.CanBattlePhase)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.ToBattlePhase, null, 0, "进入战斗阶段"));
++            if (main.CanEndPhase)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.ToEndPhase, null, 0, "结束主要阶段"));
++            return options;
++        }
++
++        /// <summary>卡名 + 攻守（没有攻守的卡就不写）。</summary>
++        private static string DescribeCard(ClientCard card)
++        {
++            if (card == null)
++                return "（未知卡）";
++            if (card.Attack <= 0 && card.Defense <= 0 && !card.HasType(CardType.Monster))
++                return card.Name;
++            return card.Name + "（攻" + card.Attack + "/守" + card.Defense + "）";
++        }
++
++        /// <summary>把 AI 选中的那一项变成实际动作（对话提示也照脚本自己的写法补上）。</summary>
++        private MainPhaseAction BuildIdleAction(IdleOption option)
++        {
++            switch (option.Kind)
++            {
++                case MainPhaseAction.MainAction.Summon:
++                    _dialogs.SendSummon(option.Card.Name);
++                    return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
++                case MainPhaseAction.MainAction.SpSummon:
++                    ClientCard leftScale = Executor.Util.GetPZone(0, 0);
++                    ClientCard rightScale = Executor.Util.GetPZone(0, 1);
++                    _selectingPendulumSummon = option.Card.HasType(CardType.Pendulum)
++                        && (option.Card == leftScale || option.Card == rightScale);
++                    if (!_selectingPendulumSummon)
++                        _dialogs.SendSummon(option.Card.Name);
++                    return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
++                case MainPhaseAction.MainAction.Activate:
++                    _dialogs.SendActivate(option.Card.Name);
++                    return new MainPhaseAction(option.Kind, option.Card.ActionActivateIndex[option.Desc]);
++                case MainPhaseAction.MainAction.SetMonster:
++                    _dialogs.SendSetMonster();
++                    return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
++                case MainPhaseAction.MainAction.SetSpell:
++                    return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
++                case MainPhaseAction.MainAction.ToEndPhase:
++                    _dialogs.SendEndTurn();
++                    return new MainPhaseAction(option.Kind, 0);
++                default:
++                    return new MainPhaseAction(option.Kind, 0);
++            }
++        }
++
++        /// <summary>一个候选动作（凑给 AI 看的菜单项）。</summary>
++        private class IdleOption
++        {
++            public MainPhaseAction.MainAction Kind { get; private set; }
++            public ClientCard Card { get; private set; }
++            public int Desc { get; private set; }
++            public string Label { get; private set; }
++
++            public IdleOption(MainPhaseAction.MainAction kind, ClientCard card, int desc, string label)
++            {
++                Kind = kind;
++                Card = card;
++                Desc = desc;
++                Label = label;
++            }
++        }
++
++        /// <summary>菜单里最多列几个"卡类"选项（战斗/结束总是保留）。</summary>
++        private const int MaxIdleCardOptions = 10;
++
++        /// <summary>
+         /// Called when the AI has to select an option.
+         /// </summary>
+         /// <param name="options">List of available options.</param>
+@@ -763,7 +938,22 @@
+             int sequence = 0;
+             if (location != CardLocation.PendulumZone && location != CardLocation.FieldZone)
+             {
+-                if ((filter & Zones.z2) != 0) sequence = 2;
++                // **额外怪兽区优先**：只在开局时由需要它的卡组打开（见 PreferExtraMonsterZone）。
++                //
++                // 为什么改成"按卡组开关"：这条曾经是**全局默认**，理由是我们这副「升辉月」的超量怪
++                // （卡 100267022/100267023）必须站额外怪兽区才有 ① 效果，落在主怪兽区就是个白板。
++                // 但它是引擎级共享代码——连接卡组（群里对手用的码丽丝那种）也被一起改了：
++                // 连接怪的箭头要靠站位连，被塞进额外区就连接不到，整副牌跟着变弱
++                // （用户报："你有改码丽丝脚本吗，怎么弱这么多"）。所以现在默认取原来的顺序
++                // （主怪兽区 z2→z1→z3→z0→z4，额外区排最后），只有显式打开的卡组才用额外区优先。
++                // 「效果选格」那条路（OnSelectDisfield）本来就没改：那里主区优先是对的。
++                bool extraZoneOffered = PreferExtraMonsterZone && (filter & Zones.ExtraMonsterZones) != 0;
++                if (extraZoneOffered)
++                {
++                    if ((filter & Zones.z6) != 0) sequence = 6;
++                    else if ((filter & Zones.z5) != 0) sequence = 5;
++                }
++                else if ((filter & Zones.z2) != 0) sequence = 2;
+                 else if ((filter & Zones.z1) != 0) sequence = 1;
+                 else if ((filter & Zones.z3) != 0) sequence = 3;
+                 else if ((filter & Zones.z0) != 0) sequence = 0;
+@@ -946,6 +1136,13 @@
+                 && CanReachSum(cards, index + 1, currentSum + card.OpParam2, min, max);
+         }
+ 
++        /// <summary>给全权决策层用的校验入口（不改变原有校验逻辑）。</summary>
++        public bool IsValidSumSelectionForAI(IList<ClientCard> selected, IList<ClientCard> cards,
++            IList<ClientCard> mandatoryCards, int sum, int min, int max, bool exactEqual)
++        {
++            return IsValidSumSelection(selected, cards, mandatoryCards, sum, min, max, exactEqual);
++        }
++
+         private bool IsValidSumSelection(IList<ClientCard> selected, IList<ClientCard> cards,
+             IList<ClientCard> mandatoryCards, int sum, int min, int max, bool exactEqual)
+         {
+@@ -1209,6 +1406,16 @@
+         private CardSelector m_materialSelector;
+         private int m_materialSelectorHint;
+         private int m_place;
++
++        /// <summary>
++        /// 选格时是否优先额外怪兽区。**默认 false＝WindBot 原来的顺序**（主怪兽区优先）。
++        /// 需要它的卡组在自己的执行器里打开（见 <c>RaiseMoonExecutor</c>：它的超量怪
++        /// 必须站额外怪兽区才有 ① 效果）。做成开关是因为它当初被写成全局默认，
++        /// 把连接卡组（码丽丝那种）的站位也改了、整副牌变弱。
++        /// 环境变量 `WINDBOT_EMZ_FIRST=1` 可强制打开，用来复现/量化这个影响。
++        /// </summary>
++        public static bool PreferExtraMonsterZone =
++            System.Environment.GetEnvironmentVariable("WINDBOT_EMZ_FIRST") == "1";
+         private int m_option;
+         private int m_number;
+         private int m_announce;
+@@ -1584,6 +1791,10 @@
+ 
+         private bool ShouldExecute(CardExecutor exec, ClientCard card, ExecutorType type, int desc = -1, int timing = -1)
+         {
++            // 决策层在这一问里说"都不交"时，它否掉的是**具体那几张阻抗卡**，不是整问。
++            // 放在最前面：连 `SetCard` 都不该跑——否则卡片的状态会被"其实没在判定"的流程改掉。
++            if (card != null && type == ExecutorType.Activate && MaiBotBrain.IsChainVetoed(card))
++                return false;
+             Executor.SetCard(type, card, desc, timing);
+             if (card.Id != 0 && type == ExecutorType.Activate)
+             {
+diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
+--- a/Game/GameBehavior.cs
++++ b/Game/GameBehavior.cs
+@@ -1056,7 +1056,22 @@
+                 cards.Add(card);
+             }
+ 
+-            IList<ClientCard> selected = _ai.OnCardSorting(cards);
++            IList<ClientCard> selected = null;
++            if (MaiBotBrain.Enabled && count >= 2)
++            {
++                List<string> labels = new List<string>();
++                for (int i = 0; i < cards.Count; ++i)
++                    labels.Add("第 " + (i + 1) + " 张：" + (cards[i] != null ? cards[i].Name : "未知卡"));
++                IList<int> order = MaiBotBrain.AskOrdering("sort_card", labels, _duel);
++                if (order != null && order.Count == cards.Count)
++                {
++                    selected = new List<ClientCard>();
++                    foreach (int index in order)
++                        selected.Add(cards[index]);
++                }
++            }
++            if (selected == null)
++                selected = _ai.OnCardSorting(cards);
+             byte[] result = new byte[count];
+             for (int i = 0; i < count; ++i)
+             {
+@@ -1132,7 +1147,7 @@
+                 {
+                     int len = packet.ReadInt32();
+                     long pos = packet.BaseStream.Position;
+-                    if (len > 8)
++                    if (len > 8 && card != null)
+                       card.Update(packet, _duel);
+                     packet.BaseStream.Position = pos + len - 4;
+                 }
+@@ -1222,6 +1237,57 @@
+             battle.CanMainPhaseTwo = packet.ReadByte() != 0;
+             battle.CanEndPhase = packet.ReadByte() != 0;
+ 
++            // 全权模式：战斗宣言也先问模型；0 表示不干预，回退脚本。
++            if (MaiBotBrain.Enabled)
++            {
++                List<string> labels = new List<string>();
++                List<ClientCard> activables = new List<ClientCard>();
++                foreach (ClientCard card in battle.ActivableCards)
++                {
++                    if (card == null) continue;
++                    activables.Add(card);
++                    labels.Add("发动 " + card.Name + "（攻" + card.Attack + "/守" + card.Defense + "）");
++                }
++                List<ClientCard> attackers = new List<ClientCard>();
++                foreach (ClientCard card in battle.AttackableCards)
++                {
++                    if (card == null) continue;
++                    attackers.Add(card);
++                    labels.Add("攻击 " + card.Name + "（攻" + card.Attack + "/守" + card.Defense + "）");
++                }
++                if (battle.CanMainPhaseTwo) labels.Add("进入主要阶段2");
++                if (battle.CanEndPhase) labels.Add("结束战斗阶段");
++                int pick = MaiBotBrain.AskBattleChoice(labels, _duel);
++                if (pick > 0)
++                {
++                    if (pick <= activables.Count)
++                    {
++                        ClientCard card = activables[pick - 1];
++                        Connection.Send(CtosMessage.Response,
++                            new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, card.ActionIndex).ToValue());
++                        return;
++                    }
++                    int attackIndex = pick - activables.Count - 1;
++                    if (attackIndex >= 0 && attackIndex < attackers.Count)
++                    {
++                        Connection.Send(CtosMessage.Response,
++                            _ai.Attack(attackers[attackIndex], null).ToValue());
++                        return;
++                    }
++                    int tail = pick - activables.Count - attackers.Count;
++                    if (battle.CanMainPhaseTwo && tail == 1)
++                    {
++                        Connection.Send(CtosMessage.Response, _ai.ToMainPhase2().ToValue());
++                        return;
++                    }
++                    if (battle.CanEndPhase && tail == (battle.CanMainPhaseTwo ? 2 : 1))
++                    {
++                        Connection.Send(CtosMessage.Response, _ai.ToEndPhase().ToValue());
++                        return;
++                    }
++                }
++            }
++
+             Connection.Send(CtosMessage.Response, _ai.OnSelectBattleCmd(battle).ToValue());
+         }
+ 
+@@ -1277,7 +1343,14 @@
+                 return;
+             }
+ 
+-            IList<ClientCard> selected = func(cards, min, max, _select_hint, cancelable);
++            // 全权模式：普通选卡（丢卡/取对象/选素材/解放）先问模型；
++            // 攻击目标走 GameAI.OnSelectCard 里的专用钩子，这里不重复问。
++            IList<ClientCard> selected = null;
++            if (_select_hint != HintMsg.AttackTarget)
++                selected = MaiBotBrain.AskCardSelection(
++                    cards, min, max, _select_hint, cancelable, isTribute, _duel);
++            if (selected == null)
++                selected = func(cards, min, max, _select_hint, cancelable);
+             _select_hint = 0;
+ 
+             SendCardSelectionResponse(cards, candidateIndexes, selected, min, max, cancelable, isTribute);
+@@ -1410,7 +1483,12 @@
+             // Lua helpers such as SelectSubGroup use this hint message repeatedly for one selection.
+ 
+             int selectionMin = finishable ? 0 : 1;
+-            IList<ClientCard> selected = _ai.OnSelectCard(cards, selectionMin, 1, _select_hint, cancelable);
++            IList<ClientCard> selected = null;
++            if (_select_hint != HintMsg.AttackTarget)
++                selected = MaiBotBrain.AskCardSelection(
++                    cards, selectionMin, 1, _select_hint, cancelable, false, _duel);
++            if (selected == null)
++                selected = _ai.OnSelectCard(cards, selectionMin, 1, _select_hint, cancelable);
+             SendCardSelectionResponse(cards, candidateIndexes, selected, selectionMin, 1, cancelable);
+         }
+ 
+@@ -1493,7 +1571,11 @@
+                 counters.Add(num);
+             }
+ 
+-            IList<int> used = _ai.OnSelectCounter(type, quantity, cards, counters);
++            IList<int> used = null;
++            if (MaiBotBrain.Enabled)
++                used = MaiBotBrain.AskCounterAllocation(cards, counters, quantity, _duel);
++            if (used == null)
++                used = _ai.OnSelectCounter(type, quantity, cards, counters);
+             byte[] result = new byte[used.Count * 2];
+             for (int i = 0; i < used.Count; ++i)
+             {
+@@ -1534,6 +1616,18 @@
+             if (card.Id == 0)
+                 card.SetId(cardId);
+ 
++            if (MaiBotBrain.Enabled)
++            {
++                int pick = MaiBotBrain.AskSimpleChoice(
++                    "select_effectyn",
++                    new List<string> { "发动", "不发动" },
++                    _duel);
++                if (pick > 0)
++                {
++                    Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
++                    return;
++                }
++            }
+             int reply = _ai.OnSelectEffectYn(card, desc) ? (1) : (0);
+             Connection.Send(CtosMessage.Response, reply);
+         }
+@@ -1610,6 +1704,18 @@
+             int count = packet.ReadByte();
+             for (int i = 0; i < count; ++i)
+                 options.Add(packet.ReadInt32());
++            if (MaiBotBrain.Enabled)
++            {
++                List<string> labels = new List<string>();
++                for (int i = 0; i < options.Count; ++i)
++                    labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
++                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel);
++                if (pick > 0 && pick <= options.Count)
++                {
++                    Connection.Send(CtosMessage.Response, options[pick - 1]);
++                    return;
++                }
++            }
+             Connection.Send(CtosMessage.Response, _ai.OnSelectOption(options));
+         }
+ 
+@@ -1619,7 +1725,35 @@
+             int count = packet.ReadByte();
+             uint field = ~packet.ReadUInt32();
+ 
+-            uint selected = func(_select_hint, count, field);
++            uint selected;
++            if (MaiBotBrain.Enabled)
++            {
++                List<int> zones = new List<int>();
++                List<string> labels = new List<string>();
++                for (int zone = 0; zone < 32; ++zone)
++                {
++                    if ((field & (1u << zone)) == 0)
++                        continue;
++                    int sequence = zone & 0xf;
++                    if (sequence == 7 || sequence == 15)
++                        continue;
++                    zones.Add(zone);
++                    string side = (zone >> 4) == 0 ? "我方" : "对手";
++                    string kind = sequence < 7 ? "怪兽区" : "魔陷区";
++                    labels.Add(side + kind + (sequence < 7 ? (sequence + 1) : (sequence - 7)) + "号位");
++                }
++                int pick = zones.Count >= 2
++                    ? MaiBotBrain.AskSimpleChoice("select_place", labels, _duel)
++                    : 0;
++                if (pick > 0 && pick <= zones.Count)
++                    selected = 1u << zones[pick - 1];
++                else
++                    selected = func(_select_hint, count, field);
++            }
++            else
++            {
++                selected = func(_select_hint, count, field);
++            }
+             _select_hint = 0;
+ 
+             byte[] resp = new byte[Math.Max(1, count) * 3];
+@@ -1681,6 +1815,23 @@
+                 positions.Add(CardPosition.FaceUpDefence);
+             if ((pos & (int)CardPosition.FaceDownDefence) != 0)
+                 positions.Add(CardPosition.FaceDownDefence);
++            if (MaiBotBrain.Enabled && positions.Count >= 2)
++            {
++                List<string> labels = new List<string>();
++                foreach (CardPosition position in positions)
++                {
++                    if (position == CardPosition.FaceUpAttack) labels.Add("表侧攻击表示");
++                    else if (position == CardPosition.FaceDownAttack) labels.Add("里侧攻击表示");
++                    else if (position == CardPosition.FaceUpDefence) labels.Add("表侧守备表示");
++                    else labels.Add("里侧守备表示");
++                }
++                int pick = MaiBotBrain.AskSimpleChoice("select_position", labels, _duel);
++                if (pick > 0 && pick <= positions.Count)
++                {
++                    Connection.Send(CtosMessage.Response, (int)positions[pick - 1]);
++                    return;
++                }
++            }
+             Connection.Send(CtosMessage.Response, (int)_ai.OnSelectPosition(cardId, positions));
+         }
+ 
+@@ -1752,8 +1903,14 @@
+                 }
+             }
+ 
+-            IList<ClientCard> selected = _ai.OnSelectSum(cards, mandatoryCards, sumval, min, max,
+-                _select_hint, exactEqual);
++            IList<ClientCard> selected = null;
++            if (MaiBotBrain.Enabled)
++                selected = MaiBotBrain.AskSumSelection(
++                    cards, mandatoryCards, sumval, min, max, _select_hint, exactEqual, _duel);
++            if (selected == null
++                || !_ai.IsValidSumSelectionForAI(selected, cards, mandatoryCards, sumval, min, max, exactEqual))
++                selected = _ai.OnSelectSum(cards, mandatoryCards, sumval, min, max,
++                    _select_hint, exactEqual);
+             _select_hint = 0;
+ 
+             byte[] result = new byte[mandatoryCards.Count + selected.Count + 1];
+@@ -1785,6 +1942,18 @@
+         {
+             packet.ReadByte(); // player
+             int desc = packet.ReadInt32();
++            if (MaiBotBrain.Enabled)
++            {
++                int pick = MaiBotBrain.AskSimpleChoice(
++                    "select_yesno",
++                    new List<string> { "是", "否" },
++                    _duel);
++                if (pick > 0)
++                {
++                    Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
++                    return;
++                }
++            }
+             int reply;
+             if (desc == 30)
+                 reply = _ai.OnSelectBattleReplay() ? 1 : 0;
+@@ -1807,6 +1976,18 @@
+                 if ((available & filter) != 0)
+                     attributes.Add((CardAttribute) filter);
+                 filter <<= 1;
++            }
++            if (MaiBotBrain.Enabled && count == 1 && attributes.Count >= 2)
++            {
++                List<string> labels = new List<string>();
++                foreach (CardAttribute attribute in attributes)
++                    labels.Add(attribute.ToString());
++                int pick = MaiBotBrain.AskSimpleChoice("announce_attrib", labels, _duel);
++                if (pick > 0 && pick <= attributes.Count)
++                {
++                    Connection.Send(CtosMessage.Response, (int)attributes[pick - 1]);
++                    return;
++                }
+             }
+             attributes = _ai.OnAnnounceAttrib(count, attributes);
+             int reply = 0;
+@@ -1966,6 +2147,27 @@
+             }
+             if (avail.Count == 0)
+                 throw new Exception("No avail card found for announce!");
++            if (MaiBotBrain.Enabled && avail.Count >= 2)
++            {
++                // 卡名宣言的合法卡可能上千张：给模型一个前 200 张的候选清单，
++                // 选中后仍必须是 avail 里的卡；候选被截断但不影响协议合法性。
++                int limit = Math.Min(200, avail.Count);
++                List<int> shortlist = new List<int>();
++                List<string> labels = new List<string>();
++                for (int i = 0; i < limit; ++i)
++                {
++                    int cardId = avail[i];
++                    shortlist.Add(cardId);
++                    NamedCard named = NamedCard.Get(cardId);
++                    labels.Add((named != null ? named.Name : ("卡号 " + cardId)));
++                }
++                int pick = MaiBotBrain.AskSimpleChoice("announce_card", labels, _duel);
++                if (pick > 0 && pick <= shortlist.Count)
++                {
++                    Connection.Send(CtosMessage.Response, shortlist[pick - 1]);
++                    return;
++                }
++            }
+             Connection.Send(CtosMessage.Response, _ai.OnAnnounceCard(avail));
+         }
+ 
+@@ -1976,6 +2178,18 @@
+             int count = packet.ReadByte();
+             for (int i = 0; i < count; ++i)
+                 numbers.Add(packet.ReadInt32());
++            if (MaiBotBrain.Enabled && numbers.Count >= 2)
++            {
++                List<string> labels = new List<string>();
++                foreach (int number in numbers)
++                    labels.Add(number.ToString());
++                int pick = MaiBotBrain.AskSimpleChoice("announce_number", labels, _duel);
++                if (pick > 0 && pick <= numbers.Count)
++                {
++                    Connection.Send(CtosMessage.Response, numbers[pick - 1]);
++                    return;
++                }
++            }
+             Connection.Send(CtosMessage.Response, _ai.OnAnnounceNumber(numbers));
+         }
+ 
+@@ -1991,6 +2205,18 @@
+                 if ((available & filter) != 0)
+                     races.Add((CardRace)filter);
+                 filter <<= 1;
++            }
++            if (MaiBotBrain.Enabled && count == 1 && races.Count >= 2)
++            {
++                List<string> labels = new List<string>();
++                foreach (CardRace race in races)
++                    labels.Add(race.ToString());
++                int pick = MaiBotBrain.AskSimpleChoice("announce_race", labels, _duel);
++                if (pick > 0 && pick <= races.Count)
++                {
++                    Connection.Send(CtosMessage.Response, (int)races[pick - 1]);
++                    return;
++                }
+             }
+             races = _ai.OnAnnounceRace(count, races);
+             int reply = 0;
+diff --git a/Program.cs b/Program.cs
+--- a/Program.cs
++++ b/Program.cs
+@@ -1,8 +1,7 @@
+-﻿using System;
++using System;
+ using System.IO;
+ using System.Threading;
+ using System.Net;
+-using System.Web;
+ using System.Diagnostics;
+ using WindBot.Game;
+ using WindBot.Game.AI;
+@@ -29,21 +28,17 @@
+ 
+             if (ServerMode)
+             {
+-                // Run in server mode, provide a http interface to create bot.
+-                int serverPort = Config.GetInt("ServerPort", 2399);
+-                RunAsServer(serverPort);
++                Logger.WriteErrorLine("ServerMode is not supported in the Linux build.", null);
++                Environment.Exit(2);
+             }
+-            else
++            // Join the host specified on the command line.
++            if (args.Length == 0)
+             {
+-                // Join the host specified on the command line.
+-                if (args.Length == 0)
+-                {
+-                    Logger.WriteErrorLine("=== WARN ===", null);
+-                    Logger.WriteLine("No input found, trying to connect to localhost YGOPro host.");
+-                    Logger.WriteLine("If it fails, the program will quit silently.");
+-                }
+-                RunFromArgs();
++                Logger.WriteErrorLine("=== WARN ===", null);
++                Logger.WriteLine("No input found, trying to connect to localhost YGOPro host.");
++                Logger.WriteLine("If it fails, the program will quit silently.");
+             }
++            RunFromArgs();
+         }
+ 
+         public static void InitDatas(string databasePath)
+@@ -83,87 +78,6 @@
+             Info.Debug = Config.GetBool("Debug", Info.Debug);
+             Info.Chat = Config.GetBool("Chat", Info.Chat);
+             Run(Info);
+-        }
+-
+-        private static void RunAsServer(int ServerPort)
+-        {
+-            using (HttpListener MainServer = new HttpListener())
+-            {
+-                MainServer.AuthenticationSchemes = AuthenticationSchemes.Anonymous;
+-                MainServer.Prefixes.Add("http://+:" + ServerPort + "/");
+-                MainServer.Start();
+-                Logger.WriteLine("WindBot server start successed.");
+-                Logger.WriteLine("HTTP GET http://127.0.0.1:" + ServerPort + "/?name=WindBot&host=127.0.0.1&port=7911 to call the bot.");
+-                while (true)
+-                {
+-                    try
+-                    {
+-                    HttpListenerContext ctx = MainServer.GetContext();
+-                    var queryParams = HttpUtility.ParseQueryString(ctx.Request.Url.Query);
+-
+-                    WindBotInfo Info = new WindBotInfo();
+-                    Info.Name = queryParams.Get("name");
+-                    Info.Deck = queryParams.Get("deck");
+-                    Info.Host = queryParams.Get("host");
+-                    string port = queryParams.Get("port");
+-                    if (port != null)
+-                        Info.Port = Int32.Parse(port);
+-                    string deckfile = queryParams.Get("deckfile"); // Obsoleted
+-                    string dialog = queryParams.Get("dialog");
+-                    if (dialog != null)
+-                        Info.Dialog = dialog;
+-                    string version = queryParams.Get("version");
+-                    if (version != null)
+-                        Info.Version = Int16.Parse(version);
+-                    string password = queryParams.Get("password");
+-                    if (password != null)
+-                        Info.HostInfo = password;
+-                    string hand = queryParams.Get("hand");
+-                    if (hand != null)
+-                        Info.Hand = Int32.Parse(hand);
+-                    string debug = queryParams.Get("debug");
+-                    if (debug != null)
+-                        Info.Debug= bool.Parse(debug);
+-                    string chat = queryParams.Get("chat");
+-                    if (chat != null)
+-                        Info.Chat = bool.Parse(chat);
+-
+-                    if (Info.Name == null || Info.Host == null || port == null || deckfile != null)
+-                    {
+-                        ctx.Response.StatusCode = 400;
+-                        ctx.Response.Close();
+-                    }
+-                    else if (Info.Deck != null && !DecksManager.HasDeck(Info.Deck))
+-                    {
+-                        ctx.Response.StatusCode = 404;
+-                        ctx.Response.Close();
+-                    }
+-                    else
+-                    {
+-                        ctx.Response.StatusCode = 200;
+-                        try
+-                        {
+-                            Thread workThread = new Thread(new ParameterizedThreadStart(Run));
+-                            workThread.Start(Info);
+-                        }
+-                        catch (Exception ex)
+-                        {
+-                            if (Debugger.IsAttached)
+-                                throw;
+-                            Logger.WriteErrorLine("Start Thread Error", ex);
+-                            ctx.Response.StatusCode = 500;
+-                        }
+-                        ctx.Response.Close();
+-                    }
+-                    }
+-                    catch (Exception ex)
+-                    {
+-                        if (Debugger.IsAttached)
+-                            throw;
+-                        Logger.WriteErrorLine("Parse Http Request Error", ex);
+-                    }
+-                }
+-            }
+         }
+ 
+         private static void Run(object o)
+diff --git a/WindBot.csproj b/WindBot.csproj
+--- a/WindBot.csproj
++++ b/WindBot.csproj
+@@ -1,207 +1,23 @@
+-﻿<?xml version="1.0" encoding="utf-8"?>
+-<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
++<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+-    <ProjectGuid>{3E7FAF67-A27D-4A61-B161-93AD4414183E}</ProjectGuid>
+     <OutputType>Exe</OutputType>
+-    <AppDesignerFolder>Properties</AppDesignerFolder>
++    <TargetFramework>net8.0</TargetFramework>
++    <AssemblyName>WindBot</AssemblyName>
+     <RootNamespace>WindBot</RootNamespace>
+-    <AssemblyName>WindBot</AssemblyName>
+-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+-    <FileAlignment>512</FileAlignment>
+-    <TargetFrameworkProfile />
+-  </PropertyGroup>
+-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
+-    <DebugSymbols>true</DebugSymbols>
+-    <OutputPath>bin\Debug\</OutputPath>
+-    <DefineConstants>DEBUG;TRACE</DefineConstants>
+-    <DebugType>full</DebugType>
+-    <PlatformTarget>x86</PlatformTarget>
+-    <ErrorReport>prompt</ErrorReport>
+-    <Prefer32Bit>false</Prefer32Bit>
+-  </PropertyGroup>
+-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
+-    <OutputPath>bin\Release\</OutputPath>
+-    <DefineConstants>TRACE</DefineConstants>
+-    <Optimize>true</Optimize>
+-    <DebugType>none</DebugType>
+-    <PlatformTarget>x86</PlatformTarget>
+-    <ErrorReport>prompt</ErrorReport>
+-    <Prefer32Bit>false</Prefer32Bit>
+-  </PropertyGroup>
+-  <PropertyGroup>
++    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
++    <DefineConstants>$(DefineConstants);SQLITE_STANDARD</DefineConstants>
++    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
++    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
++    <Nullable>disable</Nullable>
++    <ImplicitUsings>disable</ImplicitUsings>
++    <InvariantGlobalization>true</InvariantGlobalization>
+     <StartupObject>WindBot.Program</StartupObject>
+   </PropertyGroup>
+-  <PropertyGroup>
+-    <ApplicationIcon>WindBot.ico</ApplicationIcon>
+-  </PropertyGroup>
+-  <PropertyGroup>
+-    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+-  </PropertyGroup>
+-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
+-    <DebugSymbols>true</DebugSymbols>
+-    <OutputPath>bin\Debug\</OutputPath>
+-    <DefineConstants>DEBUG;TRACE</DefineConstants>
+-    <DebugType>full</DebugType>
+-    <PlatformTarget>AnyCPU</PlatformTarget>
+-    <ErrorReport>prompt</ErrorReport>
+-    <Prefer32Bit>false</Prefer32Bit>
+-  </PropertyGroup>
+-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
+-    <OutputPath>bin\Release\</OutputPath>
+-    <DefineConstants>TRACE</DefineConstants>
+-    <Optimize>true</Optimize>
+-    <DebugType>none</DebugType>
+-    <PlatformTarget>AnyCPU</PlatformTarget>
+-    <ErrorReport>prompt</ErrorReport>
+-    <Prefer32Bit>false</Prefer32Bit>
+-  </PropertyGroup>
+-  <PropertyGroup>
+-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+-    <DefineConstants>$(DefineConstants);SQLITE_STANDARD</DefineConstants>
+-  </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="System" />
+-    <Reference Include="System.Configuration" />
+-    <Reference Include="System.Core" />
+-    <Reference Include="System.Data" />
+-    <Reference Include="System.Runtime.Serialization" />
+-    <Reference Include="System.Transactions" />
+-    <Reference Include="System.Web" />
+-    <Reference Include="System.Xml" />
++    <Compile Include="**/*.cs" Exclude="BotWrapper/**;obj/**;bin/**" />
+   </ItemGroup>
+   <ItemGroup>
+-    <Compile Include="Config.cs" />
+-    <Compile Include="Game\AI\AIUtil.cs" />
+-    <Compile Include="Game\AI\CardContainer.cs" />
+-    <Compile Include="Game\AI\CardExecutor.cs" />
+-    <Compile Include="Game\AI\CardExtension.cs" />
+-    <Compile Include="Game\AI\CardSelector.cs" />
+-    <Compile Include="Game\AI\DeckAttribute.cs" />
+-    <Compile Include="Game\AI\DecksManager.cs" />
+-    <Compile Include="Game\AI\Decks\*.cs" />
+-    <Compile Include="Game\AI\DefaultExecutor.cs" />
+-    <Compile Include="Game\AI\Dialogs.cs" />
+-    <Compile Include="Game\AI\Enums\*.cs" />
+-    <Compile Include="Game\AI\Executor.cs" />
+-    <Compile Include="Game\AI\HintMsg.cs" />
+-    <Compile Include="Game\AI\Opcodes.cs" />
+-    <Compile Include="Game\AI\Zones.cs" />
+-    <Compile Include="Game\AI\ExecutorType.cs" />
+-    <Compile Include="Game\BattlePhase.cs" />
+-    <Compile Include="Game\BattlePhaseAction.cs" />
+-    <Compile Include="Game\ChainInfo.cs" />
+-    <Compile Include="Game\ClientCard.cs" />
+-    <Compile Include="Game\ClientField.cs" />
+-    <Compile Include="Game\Deck.cs" />
+-    <Compile Include="Game\Duel.cs" />
+-    <Compile Include="Game\GameAI.cs" />
+-    <Compile Include="Game\GameBehavior.cs" />
+-    <Compile Include="Game\GameClient.cs" />
+-    <Compile Include="Game\GamePacketFactory.cs" />
+-    <Compile Include="Game\MainPhase.cs" />
+-    <Compile Include="Game\MainPhaseAction.cs" />
+-    <Compile Include="Game\Room.cs" />
+-    <Compile Include="Logger.cs" />
+-    <Compile Include="Program.cs" />
+-    <Compile Include="Properties\AssemblyInfo.cs" />
+-    <Compile Include="WindBotInfo.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLite3.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLite3_UTF16.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteBase.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteCommand.cs">
+-      <SubType>Component</SubType>
+-    </Compile>
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteCommandBuilder.cs">
+-      <SubType>Component</SubType>
+-    </Compile>
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteConnection.cs">
+-      <SubType>Component</SubType>
+-    </Compile>
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteConnectionPool.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteConnectionStringBuilder.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteConvert.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteDataAdapter.cs">
+-      <SubType>Component</SubType>
+-    </Compile>
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteDataReader.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SqliteDataSourceEnumerator.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteEnlistment.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteException.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteFactory.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteFunction.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteFunctionAttribute.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteKeyReader.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteMetaDataCollectionNames.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteParameter.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteParameterCollection.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteStatement.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SQLiteTransaction.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\SR.Designer.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\UnsafeNativeMethods.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\LINQ\SQLiteConnection_Linq.cs">
+-      <SubType>Component</SubType>
+-    </Compile>
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\Mono.Data.Sqlite_2.0\LINQ\SQLiteFactory_Linq.cs" />
+-    <Compile Include="ThirdParty\Mono.Data.Sqlite\MonoPInvokeCallbackAttribute.cs" />
+-    <Compile Include="YGOSharp.Network\BinaryClient.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\CtosMessage.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\GameState.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\PlayerChange.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\PlayerState.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\PlayerType.cs" />
+-    <Compile Include="YGOSharp.Network\Enums\StocMessage.cs" />
+-    <Compile Include="YGOSharp.Network\NetworkClient.cs" />
+-    <Compile Include="YGOSharp.Network\Utils\BinaryExtensions.cs" />
+-    <Compile Include="YGOSharp.Network\YGOClient.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardAttribute.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardLinkMarker.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardLocation.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardPosition.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardRace.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\CardType.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\DuelPhase.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\GameMessage.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\PlayerHintType.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper.Enums\Query.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper\Card.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper\CardsManager.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper\NamedCard.cs" />
+-    <Compile Include="YGOSharp.OCGWrapper\NamedCardsManager.cs" />
++    <PackageReference Include="System.Configuration.ConfigurationManager" Version="8.0.0" />
++    <PackageReference Include="System.Security.Permissions" Version="8.0.0" />
+   </ItemGroup>
+-  <ItemGroup>
+-    <None Include="App.config" />
+-    <Content Include="ThirdParty\sqlite\x86\sqlite3.dll">
+-      <TargetPath>x86\sqlite3.dll</TargetPath>
+-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+-    </Content>
+-    <Content Include="ThirdParty\sqlite\x64\sqlite3.dll">
+-      <TargetPath>x64\sqlite3.dll</TargetPath>
+-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+-    </Content>
+-    <EmbeddedResource Include="ThirdParty\Mono.Data.Sqlite\resources\SR.resx">
+-      <LogicalName>SR.resources</LogicalName>
+-    </EmbeddedResource>
+-  </ItemGroup>
+-  <ItemGroup>
+-    <None Include="Decks\*.ydk">
+-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+-    </None>
+-    <None Include="Dialogs\*.json">
+-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+-    </None>
+-  </ItemGroup>
+-  <ItemGroup>
+-    <Content Include="WindBot.ico" />
+-  </ItemGroup>
+-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+-  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+-       Other similar extension points exist, see Microsoft.Common.targets.
+-  <Target Name="BeforeBuild">
+-  </Target>
+-  <Target Name="AfterBuild">
+-  </Target>
+-  -->
+-</Project>
+\ No newline at end of file
++</Project>
