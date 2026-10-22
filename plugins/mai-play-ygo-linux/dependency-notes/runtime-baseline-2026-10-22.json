@@ -1,0 +1,308 @@
+{
+  "format_version": 1,
+  "read_only": true,
+  "platform": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "python": "3.13.14"
+  },
+  "plugin": {
+    "id": "mai-play-ygo-linux",
+    "version": "1.1.0",
+    "host_range": {
+      "min_version": "1.0.0",
+      "max_version": "1.99.0"
+    },
+    "sdk_range": {
+      "min_version": "2.5.0",
+      "max_version": "2.99.99"
+    }
+  },
+  "host": {
+    "project_version": "1.1.4",
+    "requires_python": ">=3.12"
+  },
+  "packages": {
+    "maibot-plugin-sdk": "2.7.1",
+    "Pillow": "12.2.0",
+    "pytest": null,
+    "pytest-asyncio": null,
+    "playwright": "1.58.0"
+  },
+  "configuration": {
+    "source": "config.toml",
+    "production_file_observed": true,
+    "mode": "public_0x1362",
+    "training_enabled": false,
+    "webui_enabled": true
+  },
+  "selected_executable": {
+    "exists": true,
+    "bytes": 72504,
+    "sha256": "5d165a18883fbe021e8fa947a8db4ec1e38e5193e16d3307bb1c33ff2c8b493a",
+    "location": "clients/windbot-0x1362/WindBot"
+  },
+  "client_metadata": {
+    "windbot": {
+      "tfm": "net8.0",
+      "framework": null,
+      "included_frameworks": [
+        {
+          "name": "Microsoft.NETCore.App",
+          "version": "8.0.32"
+        }
+      ]
+    },
+    "windbot-0x1362": {
+      "tfm": "net8.0",
+      "framework": null,
+      "included_frameworks": [
+        {
+          "name": "Microsoft.NETCore.App",
+          "version": "8.0.32"
+        }
+      ]
+    }
+  },
+  "files": {
+    "clients/ygopro/libygoserver.so": {
+      "exists": true,
+      "bytes": 8964432,
+      "sha256": "258bfbf4fb7f3c6bb6df014b87e8097340017b86c0b7f664bae6627ddc93f45d"
+    },
+    "clients/ygopro/libocgcore.so": {
+      "exists": true,
+      "bytes": 19395024,
+      "sha256": "8b4a985976a6ba29e041b6ec2fc31032462beffb512242ee34cd17bfd8b95c0c"
+    },
+    "clients/ygopro/libsqlite3.so": {
+      "exists": true,
+      "bytes": 6275520,
+      "sha256": "50689c48f6fe9a9b1f399789b7fdeb54cadd3c0bab6023cdf2b10cd33f460c8e"
+    },
+    "clients/ygopro/cards.cdb": {
+      "exists": true,
+      "bytes": 7177216,
+      "sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12"
+    },
+    "clients/ygopro/strings.conf": {
+      "exists": true,
+      "bytes": 46806,
+      "sha256": "14cbca662e851faf2dfe027d68f1788ef4ead14d9a15f47dfe755389fca440dd"
+    },
+    "clients/ygopro/Data/lflist.conf": {
+      "exists": true,
+      "bytes": 602736,
+      "sha256": "e3295124690c1f3076d9742077f19f622a904407a9f730ba1a9ecb004fe8ee12"
+    },
+    "clients/ygopro/Data/script.zip": {
+      "exists": true,
+      "bytes": 13105908,
+      "sha256": "3bca32629a2f9db5ce4969ddfcce3bb62db4c765e07d8a56e86b52c6dd68b628"
+    },
+    "clients/ygopro/Data/locales/zh-CN/cards.cdb": {
+      "exists": true,
+      "bytes": 7177216,
+      "sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12"
+    },
+    "clients/windbot/WindBot": {
+      "exists": true,
+      "bytes": 72504,
+      "sha256": "5d165a18883fbe021e8fa947a8db4ec1e38e5193e16d3307bb1c33ff2c8b493a"
+    },
+    "clients/windbot/WindBot.dll": {
+      "exists": true,
+      "bytes": 1181696,
+      "sha256": "69c710e5c01a676baa10a9e2ec853a465fc9c585cbfe8bc192fc087905c7c5b4"
+    },
+    "clients/windbot/WindBot.runtimeconfig.json": {
+      "exists": true,
+      "bytes": 463,
+      "sha256": "978e66342e35560fad7f1401067a42ca24a2538b0b2b8e0bc0c3254da174fcdd"
+    },
+    "clients/windbot/WindBot.deps.json": {
+      "exists": true,
+      "bytes": 30154,
+      "sha256": "f2b0ab66f39685e10aa7c4a92f8be9d6f5748df4a3f65f5ba7cb079aa5982957"
+    },
+    "clients/windbot/cards.cdb": {
+      "exists": true,
+      "bytes": 7177216,
+      "sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12"
+    },
+    "clients/windbot/libsqlite3.so": {
+      "exists": true,
+      "bytes": 6275520,
+      "sha256": "50689c48f6fe9a9b1f399789b7fdeb54cadd3c0bab6023cdf2b10cd33f460c8e"
+    },
+    "clients/windbot/libcoreclr.so": {
+      "exists": true,
+      "bytes": 6916456,
+      "sha256": "a8a81fc0cbed0c3c3cc94b4daa3a4435c8e37eb579df64bd5afc333e626dfa46"
+    },
+    "clients/windbot/LICENSE": {
+      "exists": true,
+      "bytes": 1078,
+      "sha256": "2ef84e3620c50ba8affc96ad56ec1f2d1e3a5b1d4cf622cccd72e04cc818de38"
+    },
+    "clients/windbot/BUILD.md": {
+      "exists": true,
+      "bytes": 4064,
+      "sha256": "01aaf856ad1037a330c4a31b529869e43eefbb7bd97c499b2db41b17efa321ae"
+    },
+    "clients/windbot/README.md": {
+      "exists": true,
+      "bytes": 2436,
+      "sha256": "0bdad404fe999c2fee1ad945b90f12f5c7a43a27681f710eb8f890c8aedf9de4"
+    },
+    "clients/windbot-0x1362/WindBot": {
+      "exists": true,
+      "bytes": 72504,
+      "sha256": "5d165a18883fbe021e8fa947a8db4ec1e38e5193e16d3307bb1c33ff2c8b493a"
+    },
+    "clients/windbot-0x1362/WindBot.dll": {
+      "exists": true,
+      "bytes": 2547200,
+      "sha256": "703476260a7f10c7844b6097facc082b7a0845d606dbb717d211c5bdce7e1543"
+    },
+    "clients/windbot-0x1362/WindBot.runtimeconfig.json": {
+      "exists": true,
+      "bytes": 463,
+      "sha256": "978e66342e35560fad7f1401067a42ca24a2538b0b2b8e0bc0c3254da174fcdd"
+    },
+    "clients/windbot-0x1362/WindBot.deps.json": {
+      "exists": true,
+      "bytes": 30154,
+      "sha256": "f2b0ab66f39685e10aa7c4a92f8be9d6f5748df4a3f65f5ba7cb079aa5982957"
+    },
+    "clients/windbot-0x1362/cards.cdb": {
+      "exists": true,
+      "bytes": 7177216,
+      "sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12"
+    },
+    "clients/windbot-0x1362/libsqlite3.so": {
+      "exists": true,
+      "bytes": 6275520,
+      "sha256": "50689c48f6fe9a9b1f399789b7fdeb54cadd3c0bab6023cdf2b10cd33f460c8e"
+    },
+    "clients/windbot-0x1362/libcoreclr.so": {
+      "exists": true,
+      "bytes": 6916456,
+      "sha256": "a8a81fc0cbed0c3c3cc94b4daa3a4435c8e37eb579df64bd5afc333e626dfa46"
+    },
+    "clients/windbot-0x1362/LICENSE": {
+      "exists": true,
+      "bytes": 1078,
+      "sha256": "2ef84e3620c50ba8affc96ad56ec1f2d1e3a5b1d4cf622cccd72e04cc818de38"
+    },
+    "clients/windbot-0x1362/BUILD.md": {
+      "exists": false
+    },
+    "clients/windbot-0x1362/README.md": {
+      "exists": true,
+      "bytes": 3116,
+      "sha256": "ec44389328c7c54369cdab81aa5e2912c6ecbe00aa69cbc6e7a6f27fa85f2aa2"
+    },
+    "executors/DefaultExecutor-targeting.patch": {
+      "exists": true,
+      "bytes": 8398,
+      "sha256": "c607b2a9afb261f902d50ec776325e95814e7f82eb33d1e4d92bd2666220c416"
+    },
+    "executors/DefaultExecutor.patch": {
+      "exists": true,
+      "bytes": 5276,
+      "sha256": "9c04cda4f765d274cc9d5b210859a644035dec9013dfc5a3bf110d8094044610"
+    },
+    "executors/DoEveryThingExecutor.patch": {
+      "exists": true,
+      "bytes": 6741,
+      "sha256": "5f762dfd31c33ee8eab1e31adb742b45068a1eaab3ed46e83052513010d9fd55"
+    },
+    "executors/EnemyTargeting.cs": {
+      "exists": true,
+      "bytes": 7518,
+      "sha256": "55f53b9935ce1d3ac5ca32c7cb1fd28664c041c49c5034b82a99ac1141d91555"
+    },
+    "executors/KashtiraExecutor.cs": {
+      "exists": true,
+      "bytes": 94010,
+      "sha256": "4c9eef3ced932ae411fb4479f16f564727caaa14eceb9583b2f2723a8a701097"
+    },
+    "executors/KezmoYixiangmingExecutor.cs": {
+      "exists": true,
+      "bytes": 106584,
+      "sha256": "07fd3cd0447a519beb0f2200b08397cb3a0166b0a219114156d29e1f3eaf62dc"
+    },
+    "executors/KillerTuneExecutor.cs": {
+      "exists": true,
+      "bytes": 143587,
+      "sha256": "bd8c46db162ebcb6ca01588704ae4d4aee7a60da717a16a5e9ba80cdc14680cb"
+    },
+    "executors/MaiBotBrain.cs": {
+      "exists": true,
+      "bytes": 47594,
+      "sha256": "7385962227d9c4ca37d2f24c141fc2255c84386fcfabf379e28b7406a150bf87"
+    },
+    "executors/NegateDecision.cs": {
+      "exists": true,
+      "bytes": 7931,
+      "sha256": "879e8733ab04b79170dba5bf388d8a0ca31e8c036692c8c403de5ecacd138aa1"
+    },
+    "executors/README.md": {
+      "exists": true,
+      "bytes": 32826,
+      "sha256": "de8d2e78ad0964579d8a3170ffd909c6c30bc8d5b09a7d9ffedfa8243d8a62d8"
+    },
+    "executors/RaiseMoonExecutor.cs": {
+      "exists": true,
+      "bytes": 112810,
+      "sha256": "5923153f130ead66d0a5b8a25cdcc3b68131f33701a2d0f7ce4d30f8564a3438"
+    },
+    "executors/SkyStrikerShopExecutor.cs": {
+      "exists": true,
+      "bytes": 104171,
+      "sha256": "f8fa5b77ec44d76a8f5e2bdbaca659ff9a2759b8c397d73566c05c67e8eb6832"
+    },
+    "executors/TearlamentsExecutor.cs": {
+      "exists": true,
+      "bytes": 180004,
+      "sha256": "eea5fbd1481459d890b9081177fa7b956b04476a0649e3a3d04662d6aecaf7d1"
+    },
+    "executors/ToonShopExecutor.cs": {
+      "exists": true,
+      "bytes": 127956,
+      "sha256": "f2469333f4e2ba0e0dca18683642054801e8af5408545ff296b96f9eb4f0d920"
+    },
+    "executors/TraptrixRagnaraikaExecutor.cs": {
+      "exists": true,
+      "bytes": 102110,
+      "sha256": "dd19152a129b839632740cd5db2cb3f3a85f44a69d92ccfad12893266a8922f6"
+    },
+    "executors/WitchcraftShopExecutor.cs": {
+      "exists": true,
+      "bytes": 164165,
+      "sha256": "1e3803d71858450991a622f523f8c39da336dd0e97055cc8b1e8edb2e2ce7bb3"
+    },
+    "executors/YaoshengExecutor.cs": {
+      "exists": true,
+      "bytes": 85808,
+      "sha256": "25b6ea1df925b096b5a34477d1b788e8ed5c07341516456fb39566257a05ee65"
+    },
+    "executors/host-integration.patch": {
+      "exists": true,
+      "bytes": 18370,
+      "sha256": "6d6b58c962560358c102d9a5b7a77f1dc66d1eb6346c19f736fa01636f1d43c8"
+    },
+    "executors/sources.json": {
+      "exists": true,
+      "bytes": 1496,
+      "sha256": "fb8e953668cfc2d61a9ef34934e7800cdad65015f9ec51bd5828e9e80b3ae525"
+    }
+  },
+  "card_databases_equal": true,
+  "limits": [
+    "配置为磁盘快照，不证明进程已加载该配置。",
+    "协议与补丁能力仍需受控对局验证；哈希只标识文件。",
+    "未采集密码、模型 Key、面板密钥、聊天记录或运行期数据库。"
+  ]
+}
