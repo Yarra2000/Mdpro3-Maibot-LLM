@@ -1,0 +1,361 @@
+{
+  "schema_version": "1.0.0",
+  "id": "dragonmaid-basic",
+  "enabled": true,
+  "mode": "advisory",
+  "revision": 1,
+  "card_database_sha256": "a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12",
+  "cards": {
+    "chamber": {
+      "code": 32600024,
+      "name": "半龙女仆·寝室龙女",
+      "fingerprint": "ebe751b061ca741c66beef5c6e2acb71cfc3611af65a5626075441c9ee00ae27"
+    },
+    "parlor": {
+      "code": 88453933,
+      "name": "半龙女仆·客厅龙女",
+      "fingerprint": "fc1a006a41d9a867f297cc482a9a7ef7fd5e68d1276e5c47778325791ae66a1a"
+    },
+    "laundry": {
+      "code": 13171876,
+      "name": "半龙女仆·洗衣龙女",
+      "fingerprint": "06a7aacfb8c8011c768e1d4128630fa45ec5fbd07276e2044fb3239ccbf2531c"
+    },
+    "lorpar": {
+      "code": 15848542,
+      "name": "半龙女仆·天风龙女",
+      "fingerprint": "08363fc430b7e223c369eed0ed9cbeb696f28931b29598be8f541944e8b20961"
+    },
+    "ernus": {
+      "code": 76782778,
+      "name": "半龙女仆·地慈龙女",
+      "fingerprint": "21d42b33ed51a68c56ffb001801b6d77e80495d2c3d8589f357f093fc3237527"
+    },
+    "nudyarl": {
+      "code": 49575521,
+      "name": "半龙女仆·苍河龙女",
+      "fingerprint": "2aa1ef7e26c2ffa6469d9a3140f23e0975e3d97da0e46a19bc43585459c371d0"
+    },
+    "tinkhec": {
+      "code": 42055234,
+      "name": "半龙女仆·赤焰龙女",
+      "fingerprint": "7b5fb63b383e54c218881998f9d5a645248dddbaf714c5e89131036571d4df99"
+    },
+    "cehrmba": {
+      "code": 12163590,
+      "name": "半龙女仆·星夜龙女",
+      "fingerprint": "aecc3d73064d72de12e75e97ceb9201979cf76669655574824fe2c1501cda324"
+    },
+    "changeover": {
+      "code": 40110009,
+      "name": "半龙女仆的更衣",
+      "fingerprint": "a5b11ffe60ce490b32f08902a22a85c5f2a9c765bcba3ad91afdc9dee0bc2dde"
+    },
+    "tidying": {
+      "code": 57416183,
+      "name": "半龙女仆的整理",
+      "fingerprint": "70679089c4170a520541483d4192d67dac6bf915c0abfaebfeb7b11e5d32c974"
+    },
+    "sheou": {
+      "code": 24799107,
+      "name": "半龙女仆·耀光龙女",
+      "fingerprint": "ec08739f7a2705110a224deb959bc80de87424e53ba267e95b6d25ae7f0afa17"
+    },
+    "house": {
+      "code": 41232647,
+      "name": "半龙女仆·龙女管家",
+      "fingerprint": "cba4f4697d288ab307ab6ff7c99d087cddca5e069e75667dc4cc95a6f6061dbc"
+    }
+  },
+  "rules": [
+    "下列路线是人工策略资料，不是已执行事件；只有实际结算后才能认为资源到手。",
+    "只使用自己已知手牌、场面和服务器合法候选；不猜对方手牌、牌序或自方随机堆墓结果。"
+  ],
+  "recipes": [
+    {
+      "id": "chamber-sheou",
+      "title": "寝室与大龙：更衣融合耀光",
+      "priority": 150,
+      "kinds": [
+        "idle_action",
+        "select_card",
+        "select_option",
+        "select_effectyn",
+        "select_yesno"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "chamber"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "lorpar",
+            "ernus",
+            "nudyarl",
+            "tinkhec",
+            "cehrmba"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "chamber",
+        "changeover",
+        "sheou",
+        "house",
+        "lorpar",
+        "ernus",
+        "nudyarl",
+        "tinkhec",
+        "cehrmba"
+      ],
+      "steps": [
+        "仅在寝室仍在手卡且本题提供合法通召时通常召唤；已在场则不要重复通召。",
+        "寝室的召唤检索效果可以合法发动且未使用时，优先检索卡组中的更衣。",
+        "更衣进入手卡后，再从合法候选中发动融合；素材选可用的半龙女仆和另一只5星以上龙族，优先保留后续资源。",
+        "只有耀光在实际可选额外怪兽中、且素材合法时才选择耀光；完成后保留其干扰和下次准备阶段的续航。"
+      ],
+      "guards": [
+        "仅检索成功并拿到更衣后才能继续；被无效时重新规划。",
+        "大龙不要为了无收益的手卡效果先丢掉；耀光需要两只合法素材。",
+        "准备阶段复活与本回合融合是不同窗口；耀光换管家的可用性以服务器候选为准。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14768&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15027&request_locale=en"
+      ]
+    },
+    {
+      "id": "parlor-sheou",
+      "title": "客厅与大龙：堆更衣后回收融合",
+      "priority": 140,
+      "kinds": [
+        "idle_action",
+        "select_card",
+        "select_option",
+        "select_effectyn",
+        "select_yesno"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "parlor"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "lorpar",
+            "ernus",
+            "nudyarl",
+            "tinkhec",
+            "cehrmba"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "parlor",
+        "changeover",
+        "sheou",
+        "lorpar",
+        "ernus",
+        "nudyarl",
+        "tinkhec",
+        "cehrmba"
+      ],
+      "steps": [
+        "客厅在手且有合法通召时召唤；合法的召唤效果从卡组把更衣送墓。",
+        "确认更衣已经实际在墓地并有合法回收候选，再发动其墓地效果，以自己场上的半龙女仆为对象；回收更衣并使对象回手。",
+        "之后从手卡合法发动更衣，使用手卡或场上合格的两只素材融合耀光；客厅回手后仍可用作融合素材。"
+      ],
+      "guards": [
+        "墓地只有数量信息时不能假设更衣在那里；必须等待实际发动候选。",
+        "回收效果每回合次数、对象是否仍在场与素材是否足够都要重新检查。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14763&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14768&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15027&request_locale=en"
+      ]
+    },
+    {
+      "id": "chamber-tidying",
+      "title": "无法融合时：寝室检索整理建立干扰",
+      "priority": 70,
+      "kinds": [
+        "idle_action",
+        "select_card",
+        "select_option",
+        "select_effectyn",
+        "select_yesno"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "chamber"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "chamber",
+        "tidying"
+      ],
+      "steps": [
+        "只在融合等更高收益路线无法成立时考虑此路线。寝室合法召唤后检索整理。",
+        "整理进入手卡且可盖放时将其盖放；不要把盖放当作已能立刻发动。",
+        "下个合法窗口用整理选择自己场上的龙族与对方场上或墓地的卡，比较回手收益；寝室回手后可为后续回合保留资源。"
+      ],
+      "guards": [
+        "通常陷阱不能因为刚盖下就当回合发动，除非实际规则与候选另有允许。",
+        "整理的场上效果与墓地效果一回合合计只能选择使用其中一个一次；没有合法双目标时不强行发动。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15311&request_locale=en"
+      ]
+    },
+    {
+      "id": "laundry-battle",
+      "title": "洗衣与已知7星龙：随机堆墓后战阶变身",
+      "priority": 90,
+      "kinds": [
+        "idle_action",
+        "select_card",
+        "select_option",
+        "select_effectyn",
+        "select_yesno",
+        "battle_action"
+      ],
+      "turn_player": "either",
+      "phases": [
+        4,
+        8,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "laundry"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "ernus",
+            "nudyarl"
+          ],
+          "zones": [
+            "hand"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "laundry",
+        "ernus",
+        "nudyarl"
+      ],
+      "steps": [
+        "主要阶段有合法通召时召唤洗衣；其堆墓是牌组顶端三张，无法指定命中哪张卡。是否发动需比较剩余牌组与资源收益。",
+        "到自己或对手战斗阶段开始的实际窗口，若洗衣可发动且仍有合格7星龙的合法候选，才考虑回手并特殊召唤。",
+        "根据当前可见场面决定是否进入战斗和攻击；无需为遵循路线而强行进入不利战斗。"
+      ],
+      "guards": [
+        "不能假设随机堆墓必定命中更衣、整理或某只怪兽。",
+        "洗衣的变身对象要求7星；8星天风或赤焰不符合。己方首回合能否进入战斗以实际候选为准。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14759&request_locale=en"
+      ]
+    },
+    {
+      "id": "sheou-standby",
+      "title": "耀光准备阶段续航：优先合法复活寝室",
+      "priority": 130,
+      "kinds": [
+        "idle_action",
+        "select_card",
+        "select_option",
+        "select_effectyn",
+        "select_yesno"
+      ],
+      "turn_player": "either",
+      "phases": [
+        2
+      ],
+      "entry": [
+        {
+          "cards": [
+            "sheou"
+          ],
+          "zones": [
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "sheou",
+        "chamber"
+      ],
+      "steps": [
+        "只在准备阶段、耀光的该效果仍可合法使用时考虑复活。",
+        "若寝室出现在实际可特殊召唤候选中，优先比较复活寝室并检索后续魔陷的收益；否则从当前合法的9星以下半龙女仆中比较。",
+        "复活寝室后，等待其召唤效果真实触发且合法发动，再根据手牌选择更衣、整理等资源。"
+      ],
+      "guards": [
+        "不能仅凭墓地数量假设寝室在墓地；只能使用本题实际候选。",
+        "耀光是10星，不能被自身这个9星以下复活效果选中；每个效果的每回合次数分别检查。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15027&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en"
+      ]
+    }
+  ]
+}
