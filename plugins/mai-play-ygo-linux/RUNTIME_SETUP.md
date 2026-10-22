@@ -1,0 +1,73 @@
+# Linux 运行环境与验证
+
+本仓库提供插件源码。MaiBot 宿主、YGOPro 内核、WindBot 运行包和游戏数据需要另外准备。原始 README 和 `executors/README.md` 保留了部署历史；其中“随包”、Windows `.exe` 构建、旧版 LLM 不可用等描述不能直接当作本源码仓库的 Linux 安装步骤。
+
+## 先选择运行模式
+
+| 模式 | 配置 | WindBot | 其他依赖 |
+| --- | --- | --- | --- |
+| 公共服 | `[remote] enabled = true` | `clients/windbot-0x1362/`，协议 `0x1362`；LLM 全权模式需要带 Brain 钩子的构建 | 可访问的兼容公共服、卡库、禁限卡表、卡组和 WindBot 配套资源 |
+| 本地开房 | `[remote] enabled = false` | `clients/windbot/`，协议 `0x1361` | `clients/ygopro/` 内核、卡片脚本、数据库与房间网络配置 |
+
+`config.toml.example` 默认同时关闭 `[plugin].enabled` 和 `[remote].enabled`，训练台默认关闭。模板不能说明当前服务器使用哪种模式。实际路径以安装目录的 `config.toml` 为准，相对路径基于插件目录解析。
+
+公共服分支使用 `[remote].windbot_executable` 和 `windbot_dir`；`[paths].windbot_src_dir` 下的本地构建优先逻辑只用于本地分支。不要用本地 `0x1361` 构建替换公共服程序。
+
+## 版本与来源如何记录
+
+已采集的实际部署版本与文件哈希见 [2026-10-22 环境基线](dependency-notes/README.md)，其中包含部署包原有 Linux 构建说明。
+
+`_manifest.json` 声明插件版本 `1.1.0`、MaiBot 范围 `1.0.0–1.99.0`、SDK 范围 `2.5.0–2.99.99`。这些是兼容范围声明，实际安装版本需要另外采集。
+
+客户端版本不能只写“最新 WindBot”。每份运行包需要记录上游仓库、准确提交、补丁列表、构建命令、目标架构、.NET 目标框架以及产物 SHA-256。现有 `executors/` 保留了补丁与执行器源码，但还没有证据表明按旧 Windows 构建说明能完整复现部署中的 Linux 公共服程序。没有经过验证的源码提交和构建步骤时，应将这项标为待补齐。
+
+LLM 全权模式要求 WindBot 能处理 `BrainFile`、`BrainFullControl` 等参数并通过 `.q/.a` 通道和 `duel/brain_bridge.py` 交互。文件名、存在补丁文件或哈希一致，都不能单独证明这些钩子已编译并工作。现有部署说明也不代表十个自定义执行器全部进入当前二进制。
+
+## 准备依赖
+
+在单独的 Linux 测试环境中，先安装与插件兼容的 MaiBot 和 SDK，并使用宿主的 Python 环境。宿主 Python 与第三方依赖以该 MaiBot 版本的 `pyproject.toml`、锁文件及官方安装说明为准；根目录 `requirements-dev.txt` 只用于本仓库的 JSON 校验。
+
+将 `plugins/mai-play-ygo-linux/` 放到宿主的插件目录。Docker 环境要使用实际挂载对应的目录，容器路径和宿主机路径不是同一个地址。
+
+由运行包维护者提供两份各自完整的 Linux WindBot 运行目录，包括可执行文件、运行库、`Decks/`、`Dialogs/`、`cards.cdb` 及其他配套文件。保留执行权限和相对布局；只复制名为 `WindBot` 的单个文件不能完成安装。如果运行包包含自带 .NET 运行时，按其 `runtimeconfig.json` 和构建记录核对，不能直接套用 Windows 安装方法。
+
+本地模式还需要与 `server_launcher.py` 匹配的 `libygoserver.so`、`libocgcore.so`、`libsqlite3.so`、`cards.cdb`、`strings.conf`、`Data/lflist.conf`、`Data/script.zip` 及对应扩展数据。公共服模式不启动这份本地内核，但查卡与卡表处理仍会读取配置指向的本地数据。
+
+三份 `cards.cdb` 分别位于 `clients/ygopro/`、`clients/windbot/` 和 `clients/windbot-0x1362/`。更新游戏客户端不会自动更新插件副本；更新时同时记录卡库、脚本和禁限卡表版本。三份哈希不同需要查明原因，哈希相同也不代表与公共服版本相同。
+
+仅在新测试安装中，从 `config.toml.example` 创建 `config.toml`，填写路径和所选模式，最后启用插件。已有服务器保留自己的配置。模型通过 MaiBot 的模型服务配置；真实密钥、面板密钥和房间密码不进入 Git。WebUI 默认绑定回环地址，远程查看可通过 SSH 隧道。
+
+`tools/setup_clients.py` 面向 Windows 的 `ygopro.exe`、`WindBot.exe` 布局；`tools/check_windbot_build.py` 也检查旧的 `bin/Release/WindBot.exe`。它们不是已验证的 Linux 安装或公共服构建流程。
+
+## 生成只读环境清单
+
+工具仅依赖 Python 标准库，要求 Python 3.11 以上。在插件目录执行，尽量使用宿主实际运行的解释器：
+
+```bash
+python tools/runtime_inventory.py --host-root /MaiMBot --output /tmp/ygo-runtime-inventory.json
+```
+
+宿主不在 `/MaiMBot` 时替换 `--host-root`。清单记录解释器、宿主项目声明、已安装 SDK 等包版本、磁盘配置选择的模式、客户端元数据与文件哈希。缺少文件标记为 `exists: false`；配置缺失时读取模板并明确标记。`files` 列出默认目录，自定义路径只额外采集所选 WindBot 可执行文件。
+
+工具不启动房间、不调用模型、不更改配置；只有指定 `--output` 时才写本地结果文件。它不输出模型 Key、密码、面板密钥或运行数据库。清单反映采集时的磁盘和解释器环境，不证明当前服务进程已加载相同配置。
+
+## 测试分层
+
+不安装 MaiBot 或游戏数据也能运行：
+
+```bash
+python tests/test_protocol.py
+python tests/test_runtime_inventory.py
+```
+
+本仓库 CI 在 Python 3.12 和 3.14 上运行上述测试、插件语法编译和根目录 JSON 校验。它不启动 WindBot，不验证模型出牌效果。
+
+完整插件测试需要宿主 SDK、pytest 等依赖，部分案例还读取真实卡表与卡组。例如 `tests/test_remote.py` 依赖 `clients/ygopro/Data/lflist.conf` 和 `clients/windbot/Decks/AI_BlueEyes.ydk`。源码导入时没有重新验证“293 项全部通过”，不要将历史数字当作当前 CI 结果。
+
+完成依赖准备后，在隔离的测试实例中验证公共服入房、合法卡组、完整对局、Brain 问答和超时处理、赛后复盘。`tools/brain_channel_check.py` 等工具会真正启动对局或调用模型，执行前应阅读参数和测试目标。用固定卡库、禁限卡表、牌组与局面保存结果，之后再比较 Combo 接入前后的变化。
+
+## 协作与发布
+
+代码通过 GitHub 分支和 PR 协作，CI 验证通过后由维护者发布到测试实例。Windows 管理 Linux 运行状态使用 SSH；Git 负责代码版本，不承担实时控制或同步数据库。生产更新应先备份并记录版本，再按明确文件范围发布，检查通过后切换，失败时回退。
+
+运行期目录中的 `deck_pool.db`、`lessons.db`、`brain/`、录像、卡图和训练记录独立于插件源码。二进制和游戏数据继续排除在本仓库之外；以后需要分发运行包时，单独核对来源、许可证与构建记录。
