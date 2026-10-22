@@ -272,7 +272,53 @@ new file mode 100644
 diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 --- a/Game/AI/MaiBotBrain.cs
 +++ b/Game/AI/MaiBotBrain.cs
-@@ -189,7 +189,7 @@
+@@ -105,6 +105,45 @@
+         /// <summary>`AskChainChoice` 的"我不发表意见，交给脚本"返回值。</summary>
+         public static readonly int NoOpinion = int.MinValue;
+
++        // Full control owns the whole activation window, including a single optional
++        // trigger and an open chain. A deliberate pass must never fall through to scripts.
++        public static int AskFullChainChoice(IList<ClientCard> cards, IList<int> descs,
++            IList<bool> forces, int timing, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled || duel == null
++                || cards == null || cards.Count == 0 || descs == null || forces == null
++                || cards.Count != descs.Count || cards.Count != forces.Count)
++                return NoOpinion;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return NoOpinion;
++            bool mandatory = false;
++            for (int i = 0; i < forces.Count; ++i)
++                mandatory |= forces[i];
++            _seq++;
++            List<string> lines = new List<string> { "id=" + _seq, "kind=chain_action",
++                "cancelable=" + (mandatory ? "0" : "1"), "timing=" + timing };
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name + ";"
++                    + card.Attack + ";" + card.Defense + ";desc=" + descs[i]
++                    + ";controller=" + card.Controller + ";location=" + (int)card.Location
++                    + ";sequence=" + card.Sequence + ";forced=" + (forces[i] ? "1" : "0"));
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
++            int pick;
++            if (!int.TryParse(answer, out pick))
++                return NoOpinion;
++            if (pick == 0 && !mandatory)
++                return -1;
++            if (pick < 1 || pick > cards.Count || (mandatory && !forces[pick - 1]))
++                return NoOpinion;
++            return pick - 1;
++        }
++
+         /// <summary>这一卡号是不是被决策层在**当前这次链上提问**里否决了。</summary>
+         private static readonly List<int> _chainVetoedIds = new List<int>();
+
+@@ -189,7 +228,7 @@
 
              _seq++;
              string answer = AskRaw(
@@ -281,7 +327,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return NoOpinion;
              int split = answer.IndexOf(';');
-@@ -327,7 +327,7 @@
+@@ -327,7 +366,7 @@
              if (budgetLeft <= 0)
                  return "";
              _seq++;
@@ -290,7 +336,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          }
 
          /// <summary>
-@@ -366,7 +366,7 @@
+@@ -366,7 +405,7 @@
 
              _seq++;
              string answer = AskRaw(
@@ -299,17 +345,17 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int choice;
              if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
                  return null;
-@@ -465,7 +465,8 @@
+@@ -465,7 +504,8 @@
          /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
          /// 返回 0 表示不干预；1..N 对应 labels。
          /// </summary>
 -        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel)
 +        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel,
-+            ClientCard sourceCard = null, int effectDescription = -1)
++            ClientCard sourceCard = null, int effectDescription = -1, IList<int> descriptions = null)
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -481,9 +482,18 @@
+@@ -481,9 +521,22 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
              AppendContext(lines, null, duel);
@@ -323,13 +369,17 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 +                lines.Add("effect_description=" + effectDescription);
 +            }
              for (int i = 0; i < labels.Count; ++i)
++            {
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
 -            string answer = AskRaw(_seq, lines, budgetLeft);
++                if (descriptions != null && i < descriptions.Count)
++                    lines.Add("option_description=" + (i + 1) + ";" + descriptions[i]);
++            }
 +            string answer = AskRaw(_seq, lines, budgetLeft, duel);
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -520,7 +530,7 @@
+@@ -520,7 +573,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
              }
@@ -338,7 +388,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              int[] used = new int[cards.Count];
-@@ -583,7 +593,7 @@
+@@ -583,7 +636,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.OpParam1 + ";" + card.OpParam2);
              }
@@ -347,7 +397,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -625,7 +635,7 @@
+@@ -625,7 +678,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -356,7 +406,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +678,7 @@
+@@ -668,7 +721,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -365,7 +415,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -684,7 +694,7 @@
+@@ -684,7 +737,7 @@
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
@@ -374,7 +424,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
                  return null;
              if (duel == null)
                  return null;
-@@ -701,15 +711,28 @@
+@@ -701,15 +754,28 @@
              lines.Add("hint=" + hint);
              lines.Add("tribute=" + (isTribute ? "1" : "0"));
              AppendContext(lines, null, duel);
@@ -406,8 +456,22 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -763,7 +786,7 @@
+@@ -732,7 +798,7 @@
+             return selected;
+         }
+
+-        public static int AskIdleChoice(IList<string> labels, bool hasCardOption)
++        public static int AskIdleChoice(IList<string> labels, bool hasCardOption, IList<string> actionCards = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_idleChoiceEnabled
+@@ -761,9 +827,12 @@
+             lines.Add("id=" + _seq);
+             lines.Add("kind=idle_action");
              AppendContext(lines, null, duel);
++            if (actionCards != null)
++                foreach (string action in actionCards)
++                    lines.Add("action_card=" + action);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
 -            string answer = AskRaw(_seq, lines, budgetLeft);
@@ -415,7 +479,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +813,18 @@
+@@ -790,14 +859,18 @@
          }
 
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
@@ -603,6 +667,70 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              ClearSelections();
              Executor.OnChainEnd();
              CheckSurrender();
+@@ -517,6 +533,13 @@
+         /// <returns>Index of the activated card or -1.</returns>
+         public int OnSelectChain(IList<ClientCard> cards, IList<int> descs, IList<bool> forces, int timing = -1)
+         {
++            int fullChoice = MaiBotBrain.AskFullChainChoice(cards, descs, forces, timing, Duel);
++            if (fullChoice != MaiBotBrain.NoOpinion)
++            {
++                if (fullChoice >= 0)
++                    _dialogs.SendChaining(cards[fullChoice].Name);
++                return fullChoice;
++            }
+             Executor.OnSelectChain(cards);
+             // 进入这次链上提问：清空"上一问的否决"并打开作用域开关（见 MaiBotBrain.BeginChainPrompt）。
+             // 必须在 try/finally 里，因为下面有好几处提前 return——否决表绝不能跨提问残留，
+@@ -656,14 +679,18 @@
+                 if (aiOptions.Count >= 2)
+                 {
+                     List<string> labels = new List<string>();
++                    List<string> actionCards = new List<string>();
+                     bool hasCardOption = false;
+                     foreach (IdleOption option in aiOptions)
+                     {
+                         labels.Add(option.Label);
+                         if (option.Card != null)
++                        {
+                             hasCardOption = true;
++                            actionCards.Add(labels.Count + ";" + option.Card.Id + ";" + option.Kind + ";" + option.Desc);
++                        }
+                     }
+-                    int aiPick = MaiBotBrain.AskIdleChoice(labels, hasCardOption);
++                    int aiPick = MaiBotBrain.AskIdleChoice(labels, hasCardOption, actionCards);
+                     if (aiPick > 0 && aiPick <= aiOptions.Count)
+                         return BuildIdleAction(aiOptions[aiPick - 1]);
+                 }
+@@ -770,10 +797,8 @@
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.SetSpell, card, 0, "盖放 " + DescribeCard(card)));
+             foreach (ClientCard card in main.MonsterSetableCards)
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.SetMonster, card, 0, "里侧盖放 " + DescribeCard(card)));
+-
+-            // 卡类选项截断到 10 个：再多对模型没帮助，还会把提示词撑爆
+-            if (options.Count > MaxIdleCardOptions)
+-                options.RemoveRange(MaxIdleCardOptions, options.Count - MaxIdleCardOptions);
++            foreach (ClientCard card in main.ReposableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.Repos, card, 0, "改变表示形式 " + DescribeCard(card)));
+             if (main.CanBattlePhase)
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.ToBattlePhase, null, 0, "进入战斗阶段"));
+             if (main.CanEndPhase)
+@@ -814,6 +839,7 @@
+                     _dialogs.SendSetMonster();
+                     return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
+                 case MainPhaseAction.MainAction.SetSpell:
++                case MainPhaseAction.MainAction.Repos:
+                     return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
+                 case MainPhaseAction.MainAction.ToEndPhase:
+                     _dialogs.SendEndTurn();
+@@ -840,8 +866,6 @@
+             }
+         }
+
+-        /// <summary>菜单里最多列几个"卡类"选项（战斗/结束总是保留）。</summary>
+-        private const int MaxIdleCardOptions = 10;
+
+         /// <summary>
+         /// Called when the AI has to select an option.
 diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 --- a/Game/GameBehavior.cs
 +++ b/Game/GameBehavior.cs
@@ -623,3 +751,12 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0)
                  {
                      Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
+@@ -1709,7 +1710,7 @@
+                 List<string> labels = new List<string>();
+                 for (int i = 0; i < options.Count; ++i)
+                     labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
+-                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel);
++                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel, null, -1, options);
+                 if (pick > 0 && pick <= options.Count)
+                 {
+                     Connection.Send(CtosMessage.Response, pick - 1);

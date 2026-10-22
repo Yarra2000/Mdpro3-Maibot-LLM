@@ -34,6 +34,7 @@ from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
+from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
 
 #: 发起一次模型调用的函数：返回答复文本；返回 None / 抛异常都算"没答上来"。
@@ -45,7 +46,7 @@ GenerateFunc = Callable[[str], Awaitable[Optional[str]]]
 #: * `disable_target`：「这一张无效卡该指向对面哪只怪」——"该去针对谁"（`MaiBotBrain.PickDisableTarget`）；
 #: * `negate_gate`：「要不要交这张阻抗」——单张卡的闸门（`MaiBotBrain.Guard`）。
 #: 名字务必与 C# 里写下的 `kind=` 一致。
-SUPPORTED_KINDS = ("chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "select_sum", "announce_number", "select_counter", "announce_card")
+SUPPORTED_KINDS = ("chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "select_sum", "announce_number", "select_counter", "announce_card")
 
 #: 卡文塞进提示词的每张上限；太长的卡文（十几行的复合效果）截断即可，判断威胁够用了。
 _CARD_TEXT_LIMIT = 320
@@ -551,6 +552,19 @@ class BrainBridge:
         parts.append(f"答复={answer}")
         if self._logger is not None:
             self._logger.info("【决策层】%s", "｜".join(parts))
+            if kind == 'chain_action':
+                values = activation_options(question)
+                self._logger.info('【发动窗口】%s', json.dumps({
+                    'id':question.get('id'), 'cancelable':question.get('cancelable') == '1',
+                    'candidates':values, 'answer':answer,
+                    'selected':[card for card in values if card['index'] == answer],
+                }, ensure_ascii=False))
+            if kind == 'select_option':
+                labels, _codes = menu_descriptions(question, self._card_db)
+                self._logger.info('【效果菜单】%s', json.dumps({
+                    'id':question.get('id'), 'descriptions':question.get('option_description', ''),
+                    'labels':labels, 'answer':answer,
+                }, ensure_ascii=False))
             if kind == "select_card":
                 values = candidates(question)
                 chosen = set(answer.split(','))
@@ -573,6 +587,14 @@ class BrainBridge:
         text = " ".join(raw.split()).strip()
         if not text:
             return None
+        if kind == 'chain_action':
+            head, _reason = _split_verdict(text)
+            if head in ('no', '不发', '不发动', '否', '不要'):
+                head = '0'
+            if head == '0':
+                return '0' if question.get('cancelable') == '1' else None
+            return head if any(card['index'] == head and (question.get('cancelable') != '0' or card['forced'])
+                               for card in activation_options(question)) else None
         if kind == "chain_choice":
             # 答复 = 序号（可选理由）或"不发"。
             #
@@ -781,6 +803,10 @@ class BrainBridge:
         """按问题类型组装提示词。"""
 
         kind = question["kind"]
+        if kind == 'chain_action':
+            lines, ids = chain_lines(question, self._card_db)
+            lines.extend(self._card_lines(ids, max_cards=255))
+            return '\n'.join(lines)
         if kind == "chain_choice":
             return self._build_chain_prompt(question)
         if kind == "disable_target":
@@ -1029,6 +1055,18 @@ class BrainBridge:
         for line in options:
             index, _, label = line.partition(";")
             lines.append(f"{index}. {label}")
+        action_ids = []
+        for action in str(question.get('action_card', '')).splitlines():
+            parts = action.split(';')
+            if len(parts) < 4 or not parts[1].isdecimal():
+                continue
+            action_ids.append(int(parts[1]))
+            if parts[2] == 'Activate':
+                raw_desc = int(parts[3]) if parts[3].lstrip('-').isdigit() else -1
+                _code, effect = description_text(self._card_db, raw_desc)
+                lines.append(f'动作 {parts[0]} 的效果：{effect}（描述编号 {raw_desc}）。')
+        if action_ids:
+            lines.extend(self._card_lines(action_ids, max_cards=255))
         lines.append("")
         lines.append("只回复一个序号（0 表示让脚本兜底）。不要输出别的内容。")
         return "\n".join(lines)
@@ -1216,9 +1254,12 @@ class BrainBridge:
             lines.extend(self._card_lines([int(source_id)]))
         lines.append("")
         lines.append("【可选项】")
+        menu_labels, menu_codes = menu_descriptions(question, self._card_db) if kind == 'select_option' else ({}, [])
         for line in options:
             index, _, label = line.partition(";")
-            lines.append(f"{index}. {label}")
+            lines.append(f"{index}. {menu_labels.get(index, label)}")
+        if menu_codes:
+            lines.extend(self._card_lines(menu_codes, max_cards=255))
         lines.append("")
         numbers = "、".join(_field(line.split(";"), 0) for line in options)
         lines.append(f"只回复一个序号（{numbers}）。不要输出别的内容。")

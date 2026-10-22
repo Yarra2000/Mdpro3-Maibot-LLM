@@ -2,7 +2,7 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "a0214061caa9f97d3359580197ef6c233a253025454d785e4ee08d247b4d8fee",
+  "patch_sha256": "2255e70f2c5626b1900ee911227947541745af36ffcd97372ee494262db1632c",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
@@ -12,7 +12,7 @@
     {
       "path": "Game/AI/MaiBotBrain.cs",
       "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
-      "sha256_lf": "9f21cc70f8294d64862b7e9da0afbf116783ea8a98c966fae44c308e8f1ce87d"
+      "sha256_lf": "f57353cb0c8caa81f23c4afcaa454547c790814517591e8f2ad966eb80105f19"
     },
     {
       "path": "Game/ClientCard.cs",
@@ -22,15 +22,15 @@
     {
       "path": "Game/GameAI.cs",
       "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
-      "sha256_lf": "453df5ecb2ec3bb2d8727ff0a433653b2c4516e41fecea6a83836c3dd72059f8"
+      "sha256_lf": "2935f6d6e71230e8442e2e6635ef1ee58075d420e0c05747f9396403b9921d24"
     },
     {
       "path": "Game/GameBehavior.cs",
       "before_sha256_lf": "a2823f3b7db65747503123843152baae6338ab26b0e3433e88c79854365a493a",
-      "sha256_lf": "2f8a333400b361ac5d45fc03703dea207247b4de915b80df0f03f02463cc1de3"
+      "sha256_lf": "0a07a2a79f6547735051c0d7fd50eeda5b934f823e08e9695f667db22c7a0406"
     }
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State export, EffectYn identity and card-selection purpose/source/location overlay; state schema remains version 1."
+  "notes": "State, selection context and full activation-window control; complete idle actions and effect menu descriptions. State schema remains version 1."
 }

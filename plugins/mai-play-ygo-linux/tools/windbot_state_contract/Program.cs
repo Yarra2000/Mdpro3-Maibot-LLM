@@ -20,11 +20,31 @@ using YGOSharp.Network.Enums;
 
 internal sealed class StateProbeExecutor : Executor
 {
+    internal int ScriptCalls;
     internal StateProbeExecutor(Duel duel) : base(null, duel) { }
 }
 
 internal static class Program
 {
+    private static GameAI ProbeAI(Duel duel, out StateProbeExecutor executor)
+    {
+        GameAI ai = (GameAI)RuntimeHelpers.GetUninitializedObject(typeof(GameAI));
+        typeof(GameAI).GetField("<Duel>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ai, duel);
+        typeof(GameAI).GetField("_activatedCards", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ai, new Dictionary<int, int>());
+        Dialogs dialogs = (Dialogs)RuntimeHelpers.GetUninitializedObject(typeof(Dialogs));
+        typeof(Dialogs).GetField("_game", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(dialogs, RuntimeHelpers.GetUninitializedObject(typeof(GameClient)));
+        typeof(GameAI).GetField("_dialogs", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ai, dialogs);
+        StateProbeExecutor rules = new StateProbeExecutor(duel);
+        rules.Executors.Add(new CardExecutor(ExecutorType.Activate, -1, () => { rules.ScriptCalls++; return true; }));
+        ai.Executor = rules; executor = rules;
+        MaiBotBrain.NoteCurrent(rules, null);
+        return ai;
+    }
+
+    private static void BrainSetting(string name, object value)
+    {
+        typeof(MaiBotBrain).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, value);
+    }
     private static void Require(bool condition, string message)
     {
         if (!condition)
@@ -260,8 +280,44 @@ internal static class Program
         IList<ClientCard> largePick = MaiBotBrain.AskCardSelection(deckCandidates, 1, 1, HintMsg.ToGrave, false, false, duel);
         Require(largePick != null && largePick.Count == 1 && largePick[0].Id == 1025, "Candidate after first twenty was not selectable");
         string loaded = typeof(MaiBotBrain).Assembly.Location;
+        duel.CurrentChain.Clear(); duel.CurrentChainInfo.Clear(); duel.SolvingChainIndex = 0;
+        duel.LastChainPlayer = -1; duel.Player = 1; duel.Phase = DuelPhase.Draw;
+        ClientCard activation = Make(1001, 0, CardLocation.MonsterZone, 1);
+        duel.Fields[0].MonsterZone[1] = activation;
+        GameAI ai = ProbeAI(duel, out StateProbeExecutor rules);
+        Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { 1001 << 4 }, new List<bool> { false }) == -1 && rules.ScriptCalls == 0, "Explicit full-control pass reached script activation");
+        Require(ai.OnSelectChain(new List<ClientCard> { activation, activation }, new List<int> { 1001 << 4, (1001 << 4) + 1 }, new List<bool> { false, false }) == 1 && rules.ScriptCalls == 0, "Full-control same-card effect choice lost its index");
+        Require(ai.OnSelectChain(new List<ClientCard> { first, activation }, new List<int> { -1, (1001 << 4) + 1 }, new List<bool> { false, true }) == 1 && rules.ScriptCalls == 0, "Mandatory effect was skipped");
+        BrainSetting("_fullControlEnabled", false);
+        Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { 1001 << 4 }, new List<bool> { false }) == 0 && rules.ScriptCalls == 1, "Disabled full control changed script behavior");
+        BrainSetting("_fullControlEnabled", true);
+        BrainSetting("_timeoutMs", 200);
+        Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { 1001 << 4 }, new List<bool> { false }) == 0 && rules.ScriptCalls == 2, "Model failure did not fall back to script");
+        BrainSetting("_timeoutMs", 5000);
+        duel.Player = 0; duel.Phase = DuelPhase.Main1;
+        MainPhase many = new MainPhase { CanBattlePhase = true, CanEndPhase = true };
+        for (int i = 0; i < 12; ++i)
+        {
+            ClientCard card = Make(1001 + i, 0, CardLocation.Hand, i, 8);
+            card.ActionIndex[(int)MainPhaseAction.MainAction.Summon] = 100 + i;
+            many.SummonableCards.Add(card);
+        }
+        MainPhaseAction afterTen = ai.OnSelectIdleCmd(many);
+        Require(afterTen.Action == MainPhaseAction.MainAction.Summon && afterTen.Index == 111, "Main-phase action after ten was dropped");
+        MainPhase repos = new MainPhase { CanEndPhase = true };
+        activation.ActionIndex[(int)MainPhaseAction.MainAction.Repos] = 37; repos.ReposableCards.Add(activation);
+        MainPhaseAction changed = ai.OnSelectIdleCmd(repos);
+        Require(changed.Action == MainPhaseAction.MainAction.Repos && changed.Index == 37, "Reposition action missing or wrong index");
+        MainPhase effects = new MainPhase { CanEndPhase = true };
+        foreach (int desc in new int[] { 1001 << 4, (1001 << 4) + 1 })
+        {
+            effects.ActivableCards.Add(activation); effects.ActivableDescs.Add(desc);
+            activation.ActionActivateIndex[desc] = desc == (1001 << 4) ? 7 : 9;
+        }
+        MainPhaseAction effectPick = ai.OnSelectIdleCmd(effects);
+        Require(effectPick.Action == MainPhaseAction.MainAction.Activate && effectPick.Index == 9, "Same-card idle effect mapping incorrect");
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 14, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 21, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }
