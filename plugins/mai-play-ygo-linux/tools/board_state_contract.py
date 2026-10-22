@@ -1,0 +1,131 @@
+"""编译并运行真实 WindBot DLL 的局面契约探针；仅使用合成卡库、假模型和本地文件。"""
+
+from pathlib import Path
+
+import argparse
+import asyncio
+import contextlib
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from duel.board_state import parse_board_state  # noqa: E402
+from duel.brain_bridge import BrainBridge, parse_question  # noqa: E402
+from duel.cards import CardDatabase  # noqa: E402
+
+SDK = "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f"
+
+
+def synthetic_database(path: Path) -> None:
+    cache = []
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE datas (id INTEGER PRIMARY KEY,ot INTEGER,alias INTEGER,setcode INTEGER,type INTEGER,atk INTEGER,def INTEGER,level INTEGER,race INTEGER,attribute INTEGER,category INTEGER)")
+        connection.execute("CREATE TABLE texts (id INTEGER PRIMARY KEY,name TEXT,desc TEXT)")
+        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402]
+        private = {203: "SECRET_SET", 205: "SECRET_BANISH", 777: "SECRET_MOVE", 778: "FUTURE_REVEAL", 888: "SECRET_HAND", 889: "SECRET_DECK", 890: "SECRET_MY_DECK"}
+        for code in codes:
+            name = private.get(code, f"公开合成卡{code}")
+            connection.execute("INSERT INTO datas VALUES(?,1,0,0,33,1000,1000,4,1,1,0)", (code,))
+            connection.execute("INSERT INTO texts VALUES(?,?,?)", (code, name, f"合成测试卡文{code}，不代表真实卡片效果。"))
+            cache.append({"id": code, "name": name, "desc": f"合成测试卡文{code}，不代表真实卡片效果。"})
+    path.with_suffix(".json").write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+
+
+async def run(args, work: Path) -> dict:
+    runtime = args.windbot_dir.resolve()
+    if not (runtime / "WindBot.dll").is_file():
+        raise ValueError("找不到待测 WindBot.dll")
+    shutil.copytree(ROOT / "tools/windbot_state_contract", work / "probe")
+    synthetic_database(work / "cards.cdb")
+    name = "xiaolan-state-contract-" + uuid.uuid4().hex[:12]
+    if args.docker:
+        common = ["docker", "run", "--rm", "--pull=never", "--network=none", "--cpus=1", "--memory=1g", "--cap-drop=ALL", "--cap-add=DAC_OVERRIDE", "--security-opt=no-new-privileges", "-e", "HOME=/tmp", "-e", "DOTNET_CLI_HOME=/tmp", "-e", "DOTNET_CLI_TELEMETRY_OPTOUT=1", "-e", "LD_LIBRARY_PATH=/runtime", "-v", f"{runtime}:/runtime:ro", "-v", f"{work}:/work", "-w", "/work"]
+        build = common + ["--name", name + "-build", SDK, "sh", "-c", 'umask 000; exec dotnet "$@"', "dotnet", "build", "probe/Probe.csproj", "-c", "Release", "-o", "out", "-p:WindBotRuntimeDir=/runtime", "--ignore-failed-sources"]
+        command = common + ["--name", name + "-run", SDK, "dotnet", "out/Probe.dll", "/work/brain", "/work/cards.json"]
+    else:
+        build = ["dotnet", "build", str(work / "probe/Probe.csproj"), "-c", "Release", "-o", str(work / "out"), f"-p:WindBotRuntimeDir={runtime}", "--ignore-failed-sources"]
+        command = ["dotnet", str(work / "out/Probe.dll"), str(work / "brain"), str(work / "cards.json")]
+    async def process(arguments, timeout):
+        child = await asyncio.create_subprocess_exec(*arguments, cwd=str(work), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        try:
+            output, _ = await asyncio.wait_for(child.communicate(), timeout=timeout)
+        except BaseException:
+            if child.returncode is None:
+                child.kill()
+                await child.communicate()
+            raise
+        if child.returncode:
+            raise ValueError("探针进程失败：\n" + output.decode("utf-8", errors="replace")[-5000:])
+        return output.decode("utf-8", errors="replace")
+    try:
+        await process(build, 90)
+        samples = []
+        prefix = work / "brain"
+        with CardDatabase(work / "cards.cdb") as database:
+            async def generate(prompt):
+                question = parse_question(Path(f"{prefix}.q").read_text(encoding="utf-8-sig"))
+                if question is None or "state" not in question:
+                    raise ValueError("实际 DLL 没有发送局面快照")
+                state = parse_board_state(question["state"])
+                raw = Path(f"{prefix}.q").read_text(encoding="utf-8-sig")
+                if any(secret in raw or secret in prompt for secret in ("SECRET_", "FUTURE_REVEAL")):
+                    raise ValueError("隐藏身份进入问答或提示")
+                if "【当前实时局面" not in prompt or "合成测试卡文204" not in prompt:
+                    raise ValueError("墓地卡文没有进入模型提示")
+                counts = state.data["players"][1]["counts"]
+                if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
+                    raise ValueError("区域数量没有正确传递")
+                samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                return "1,2" if question["kind"] == "select_card" else "1"
+            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005)
+            task = asyncio.create_task(bridge.run())
+            try:
+                output = await process(command, 40)
+            finally:
+                bridge.stop()
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            marker = next((line.partition("=")[2] for line in output.splitlines() if line.startswith("STATE_CONTRACT_RESULT=")), None)
+            if marker is None:
+                raise ValueError("没有收到探针结果")
+            result = json.loads(marker)
+            expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 5 or bridge.stats.state_snapshots != 5:
+                raise ValueError("DLL 身份或完整问答数量不符")
+            result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
+            return result
+    finally:
+        if args.docker:
+            child = await asyncio.create_subprocess_exec("docker", "rm", "-f", name + "-build", name + "-run", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            await child.wait()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--windbot-dir", type=Path, required=True)
+    parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    try:
+        with tempfile.TemporaryDirectory(prefix="xiaolan-state-contract-") as temporary:
+            result = asyncio.run(run(args, Path(temporary)))
+        text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+        if args.output:
+            args.output.write_text(text, encoding="utf-8")
+        print(text)
+        return 0
+    except (OSError, ValueError, asyncio.TimeoutError) as exc:
+        print("FAIL " + str(exc), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
