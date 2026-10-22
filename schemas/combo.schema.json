@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Xiaolan Dragonmaid Combo draft 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "name", "description", "enabled", "status", "priority", "compatibility", "cards", "entry", "steps", "limits", "replay_cases"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "id": {"$ref": "#/$defs/key"},
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string", "minLength": 1},
+    "enabled": {"type": "boolean"},
+    "status": {"enum": ["draft", "ready"]},
+    "priority": {"type": "integer", "minimum": 0, "maximum": 1000},
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maibot_version", "ygo_adapter", "card_database", "banlist"],
+      "properties": {
+        "maibot_version": {"$ref": "#/$defs/nullableText"},
+        "ygo_adapter": {"$ref": "#/$defs/nullableText"},
+        "card_database": {"$ref": "#/$defs/nullableText"},
+        "banlist": {"$ref": "#/$defs/nullableText"}
+      }
+    },
+    "cards": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/key"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "code"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "code": {"type": ["integer", "null"], "minimum": 1}
+        }
+      }
+    },
+    "entry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["turn_player", "phases", "all"],
+      "properties": {
+        "turn_player": {"enum": ["self", "opponent"]},
+        "phases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["draw", "standby", "main1", "battle", "main2", "end"]}},
+        "all": {"$ref": "#/$defs/conditions"}
+      }
+    },
+    "steps": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "preconditions", "action", "postconditions", "on_unavailable", "on_interrupted"],
+        "properties": {
+          "id": {"$ref": "#/$defs/key"},
+          "preconditions": {"$ref": "#/$defs/conditions"},
+          "action": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "card", "from"],
+            "properties": {
+              "type": {"enum": ["normal_summon", "activate_effect"]},
+              "card": {"$ref": "#/$defs/key"},
+              "from": {"$ref": "#/$defs/zone"},
+              "effect_key": {"type": "string", "minLength": 1}
+            },
+            "allOf": [
+              {"if": {"properties": {"type": {"const": "activate_effect"}}}, "then": {"required": ["effect_key"]}},
+              {"if": {"properties": {"type": {"const": "normal_summon"}}}, "then": {"properties": {"from": {"const": "hand"}}, "not": {"required": ["effect_key"]}}}
+            ]
+          },
+          "postconditions": {"$ref": "#/$defs/conditions"},
+          "on_unavailable": {"const": "replan"},
+          "on_interrupted": {"const": "replan"}
+        }
+      }
+    },
+    "limits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max_actions", "max_replans_per_turn"],
+      "properties": {
+        "max_actions": {"type": "integer", "minimum": 1, "maximum": 100},
+        "max_replans_per_turn": {"type": "integer", "minimum": 0, "maximum": 10}
+      }
+    },
+    "replay_cases": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+  },
+  "allOf": [{
+    "if": {"properties": {"enabled": {"const": true}}},
+    "then": {
+      "properties": {
+        "status": {"const": "ready"},
+        "replay_cases": {"minItems": 1},
+        "compatibility": {"additionalProperties": {"type": "string", "minLength": 1}},
+        "cards": {"additionalProperties": {"properties": {"code": {"type": "integer"}}}}
+      }
+    }
+  }],
+  "$defs": {
+    "key": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+    "nullableText": {"type": ["string", "null"], "minLength": 1},
+    "zone": {"enum": ["hand", "monster", "spell_trap", "graveyard", "banished", "deck", "extra"]},
+    "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "card", "zone", "min"],
+          "properties": {
+            "type": {"const": "card_count"},
+            "card": {"$ref": "#/$defs/key"},
+            "zone": {"$ref": "#/$defs/zone"},
+            "min": {"type": "integer", "minimum": 0},
+            "max": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "key", "equals"],
+          "properties": {
+            "type": {"const": "fact"},
+            "key": {"enum": ["normal_summon_available", "chain_empty"]},
+            "equals": {"type": "boolean"}
+          }
+        }
+      ]
+    }
+  }
+}
