@@ -198,9 +198,47 @@ internal static class Program
                 }
             }
         }
+        // Send actual EffectYn packets; the questioned card must survive into the model prompt.
+        // Cases cover two effects of one monster and a generic trigger in the graveyard.
+        for (int sample = 0; sample < 3; ++sample)
+        {
+            int code = sample < 2 ? 102 : 104;
+            int description = sample < 2 ? (102 << 4) + sample : 221;
+            int expectedResponse = sample == 1 ? 0 : 1;
+            using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
+            {
+                listener.Start();
+                using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+                {
+                    sender.Connect(listener.LocalEndpoint);
+                    using (Socket receiver = listener.AcceptSocket())
+                    using (NetworkStream wire = new NetworkStream(receiver, false))
+                    using (BinaryReader response = new BinaryReader(wire))
+                    {
+                        receiver.ReceiveTimeout = 5000;
+                        YGOClient connection = new YGOClient(new NetworkClient(sender));
+                        GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
+                        typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
+                        typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
+                        using (MemoryStream packet = new MemoryStream())
+                        {
+                            BinaryWriter writer = new BinaryWriter(packet);
+                            writer.Write((byte)0); writer.Write(code); writer.Write((byte)(duel.IsFirst ? 0 : 1));
+                            writer.Write((byte)(sample < 2 ? CardLocation.MonsterZone : CardLocation.Grave));
+                            writer.Write((byte)0); writer.Write((byte)0); writer.Write(description);
+                            packet.Position = 0;
+                            typeof(GameBehavior).GetMethod("OnSelectEffectYn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behavior, new object[] { new BinaryReader(packet) });
+                        }
+                        Require(response.ReadUInt16() == 5 && response.ReadByte() == (byte)CtosMessage.Response, "Invalid effect response framing");
+                        Require(response.ReadInt32() == expectedResponse, "Effect choice was not encoded as yes/no");
+                        connection.Close();
+                    }
+                }
+            }
+        }
         string loaded = typeof(MaiBotBrain).Assembly.Location;
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 8, option_wire_responses = new int[] { 0, 1, 2 }, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 11, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }
