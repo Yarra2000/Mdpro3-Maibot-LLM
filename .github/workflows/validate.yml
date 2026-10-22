@@ -26,3 +26,4 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m compileall -q plugins/mai-play-ygo-linux
       - run: python plugins/mai-play-ygo-linux/tests/test_protocol.py
+      - run: python plugins/mai-play-ygo-linux/tests/test_runtime_inventory.py

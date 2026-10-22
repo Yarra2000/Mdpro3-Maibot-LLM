@@ -11,7 +11,7 @@
 ## 开发和安装
 
 1. 克隆本仓库，将本目录放到已安装的 MaiBot 的 `plugins/mai-play-ygo-linux/`。
-2. 按原有 README 和 `tools/setup_clients.py` 准备外部依赖；本次导入没有执行下载、更新或启动脚本。
+2. 按 [Linux 运行环境与验证](RUNTIME_SETUP.md) 准备外部依赖。`tools/setup_clients.py` 是 Windows `.exe` 布局的旧工具，不适用于 Linux 安装；本次导入没有执行下载、更新或启动脚本。
 3. 按自己的环境填写本地配置。完整游戏运行与部分测试需要宿主 SDK、引擎、WindBot 和卡片数据。
 
 不需要客户端数据的协议测试可在本目录运行：
