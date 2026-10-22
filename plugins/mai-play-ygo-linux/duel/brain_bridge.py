@@ -534,6 +534,9 @@ class BrainBridge:
 
         del prompt
         parts = [f"kind={kind}"]
+        if kind == "select_effectyn":
+            parts.append(f"card={question.get('card', 'unknown')}")
+            parts.append(f"effect_description={question.get('effect_description', 'unknown')}")
         source = question.get("source")
         if source:
             parts.append(f"source={source}")
@@ -1165,6 +1168,27 @@ class BrainBridge:
         lines.extend(self._digest_lines(question))
         lines.extend(self._enemy_card_lines(question))
         source_id = str(question.get("card", ""))
+        if kind == "select_effectyn":
+            lines.extend(["", "【本次询问的效果来源】"])
+            if source_id.isdigit() and int(source_id) > 0:
+                name = " ".join(str(question.get("card_name") or "未知卡").split())
+                player = {"0": "我方", "1": "对方"}.get(question.get("effect_player"), "未知")
+                location = {"2": "手牌", "4": "怪兽区", "8": "魔陷区", "16": "墓地", "32": "除外区", "64": "额外卡组"}.get(question.get("effect_location"), "未知区域")
+                lines.append(f"来源：{name} [卡号 {source_id}]；控制者 {player}；位置 {location}，区域序号 {question.get('effect_sequence', '未知')}。")
+                description = str(question.get("effect_description", ""))
+                hint = None
+                if description.lstrip("-").isdigit() and self._card_db is not None:
+                    resolver = getattr(self._card_db, "effect_description", None)
+                    if resolver is not None:
+                        try:
+                            hint = resolver(int(source_id), int(description))
+                        except (CardDatabaseError, ValueError):
+                            pass
+                lines.append(f"效果描述编号：{description or '未知'}。")
+                lines.append("本次效果提示：" + (hint[:400] if hint else "卡库未解析；结合来源卡全文和当前阶段判断，不能把描述编号当作效果顺序。"))
+                lines.append("这是服务器给出的该卡效果发动确认；比较实际收益、代价和不利影响，不要仅因怪兽攻击力低而拒绝检索、堆墓或展开效果。")
+            else:
+                lines.append("来源卡未提供，无法确定正在询问哪张卡、哪个效果；不要根据场上最新出现的卡擅自补全。")
         if source_id.isdigit() and int(source_id) > 0:
             lines.extend(self._card_lines([int(source_id)]))
         lines.append("")
