@@ -1,0 +1,106 @@
+diff --git a/Game/AI/Decks/DoEveryThingExecutor.cs b/Game/AI/Decks/DoEveryThingExecutor.cs
+index 8699807..7d167a4 100644
+--- a/Game/AI/Decks/DoEveryThingExecutor.cs
++++ b/Game/AI/Decks/DoEveryThingExecutor.cs
+@@ -23,17 +23,99 @@ namespace WindBot.Game.AI.Decks
+             AddExecutor(ExecutorType.SummonOrSet, DefaultMonsterSummon);
+             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
+             AddExecutor(ExecutorType.SpellSet);
++            // 通用"进战阶"闸门（2026-10-08，见 BattlePressureWorthIt）：对面空场时能压血就进。
++            // 各执行器自己的那条只在"能一击斩杀"时才说 yes（说不出 yes 的规则只是被跳过），
++            // 所以把这条放在最后兜底——它一来，所有卡组（含投稿卡组用的通用脚本）都能压血。
++            AddExecutor(ExecutorType.GoToBattlePhase, BattlePressureWorthIt);
+         }
+ 
++        /// <summary>
++        /// 对面**空场**时"能打出伤害就进战斗阶段"（＝压血）。
++        ///
++        /// 为什么要有它（2026-10-08）：各卡组执行器的 `LethalAvailable()` 在对面空场时要求**一击斩杀**
++        /// （`damage >= Enemy.LifePoints`）才进战阶，于是"打不到斩杀就整局不进攻"——本机日志里
++        /// 「杀调 / 虫惑魔蕾祸 / 魔女术 / 耀圣」都出现过**整局 0 次攻击宣言**、一滴伤害没打出去。
++        /// 对面空场时攻击只会白赚伤害，而"打不打某一只"仍由 `OnSelectAttackTarget` 那一步判
++        /// （它会拒绝打不过的），所以这里只负责"进战阶"这一步。
++        ///
++        /// 只在自己回合、内核说这一步能进战阶、且**对面怪兽区为空**时成立；对面有怪时不在这条
++        /// 通用规则里抢（各执行器有自己的"能不能拆掉一只已知怪"判据，那条比通用规则懂得多）。
++        /// 开关：`EnemyTargeting.BattlePressure`（环境变量 `AI_BATTLE_PRESSURE=0` 回到旧口径，A/B 用）。
++        /// </summary>
++        protected bool BattlePressureWorthIt()
++        {
++            if (!EnemyTargeting.BattlePressure)
++                return false;
++            if (Duel.Player != 0 || Duel.MainPhase == null || !Duel.MainPhase.CanBattlePhase)
++                return false;
++            if (Enemy.GetMonsterCount() > 0)
++                return false;
++            int damage = 0;
++            foreach (ClientCard card in Bot.GetMonsters())
++            {
++                if (card == null || !card.IsFaceup() || !card.IsAttack())
++                    continue;
++                damage += card.GetAttackPower();
++            }
++            if (damage <= 0)
++                return false;
++            if (Config.GetBool("Debug", false))
++                Logger.WriteLine("[战斗] 对面空场，能打 " + damage + " → 进战斗阶段（压血）");
++            return true;
++        }
++
++        /// <summary>
++        /// 通用选卡兜底。
++        ///
++        /// ⚠ 2026-10-08 改过（群友反馈"效果点不对对象"是**通用**问题，不只某一副牌）：
++        /// 上游这里只有一句"select the last cards"——**按内核给的候选顺序从尾部取**，
++        /// 等于把目标选择交给报文的排列。实测吃到的两个坑：
++        /// * 「落胤与圣女」的"以场上 1 张表侧卡为对象，那张卡破坏"炸了对面刚拉出来的
++        ///   「黑森林的魔女」（从场上去墓地就检索 ⇒ 白送对面一次检索）；
++        /// * 手坑/无效类的目标也会挑到"没在发效果的那只"。
++        /// 现在：**先把"弄掉对面哪张卡"这类提问按卡文挑好**（见 <see cref="DefaultExecutor.PickEnemyRemovalTarget"/>），
++        /// 手坑/无效系选目标（`HintMsg.Disable`）也接上基类那条判据（含阻抗决策层，见 ①bis），
++        /// 其余保持上游口径，只补上越界保护（原来 `max` 大于候选数时 `cards[cards.Count-i]` 会直接抛异常）。
++        /// 这条兜底是"投稿卡组用通用脚本"时的唯一选择逻辑，所以通用层的收益最大。
++        /// </summary>
+         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+         {
+             if (Duel.Phase == DuelPhase.BattleStart)
+                 return null;
++            if (cards == null || cards.Count == 0)
++                return null;
++
++            // ① "把对面场上的卡弄掉一张"：按卡文挑（排除"炸了反而帮对面"和"根本弄不动"的目标）
++            if (min >= 1 && max >= 1
++                && (hint == HintMsg.Destroy || hint == HintMsg.Remove
++                    || hint == HintMsg.ReturnToHand || hint == HintMsg.ToDeck))
++            {
++                IList<ClientCard> enemy = PickEnemyRemovalTarget(cards, hint, max);
++                if (enemy != null)
++                    return enemy;
++            }
++
++            // ①bis 手坑/无效系"选一只怪来无效"（`HintMsg.Disable`）。
++            //
++            // 2026-10-08 补：上游这里**没有这个分支**，于是手坑选目标直接掉进 ② 的"取候选尾部"——
++            // 等于把"无效哪只"交给内核报文的排列。而这条路径（投稿卡组用通用脚本）恰恰是
++            // 群友报"手坑点错对象"的地方，也是决策层收益最大的一条：`DefaultGetDisableMonsterTarget`
++            // 里"刚发效果的那只"（2026-10-08 修过）与决策层选的目标，都在这里第一次接上。
++            //
++            // 只认 min/max 都是 1 的单选提问；选出来的目标**必须在 `cards` 里**（不同卡文本要的
++            // 目标类型不同，例如要"魔陷"的场合我们给不出怪，这时不抢，退回上游口径）。
++            if (hint == HintMsg.Disable && min == 1 && max == 1)
++            {
++                ClientCard target = DefaultGetDisableMonsterTarget();
++                if (target != null && cards.Contains(target))
++                    return new List<ClientCard> { target };
++            }
+ 
+             IList<ClientCard> selected = new List<ClientCard>();
+ 
+-            // select the last cards
+-            for (int i = 1; i <= max; ++i)
++            // ② 兜底：沿用上游的"取候选尾部"（顺序对绝大多数提问（检索/选素材/送墓）都无所谓），
++            //    但把越界修掉：`i <= max` 同时要 `i <= cards.Count`。
++            for (int i = 1; i <= max && i <= cards.Count; ++i)
+                 selected.Add(cards[cards.Count-i]);
+ 
+             return selected;
