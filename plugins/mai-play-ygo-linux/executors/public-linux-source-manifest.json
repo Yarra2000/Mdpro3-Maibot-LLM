@@ -1,0 +1,952 @@
+{
+  "format_version": 1,
+  "upstream_repository": "https://github.com/IceYGO/windbot",
+  "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",
+  "original_tarball_commit_known": false,
+  "comparison": "183 recovered source/build inputs, compared with CRLF normalized to LF (181 initial files plus 2 referenced XML resources)",
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "sdk_version_observed": "8.0.426",
+  "target_framework": "net8.0",
+  "runtime_version_observed": "8.0.32",
+  "runtime_identifier": "linux-x64",
+  "files": [
+    {
+      "path": "App.config",
+      "sha256_raw_recovered": "f2b0e9c946279441691dcaae212bdb0fe3781defff01333b4be8edf44bf289e6",
+      "sha256_lf": "f2b0e9c946279441691dcaae212bdb0fe3781defff01333b4be8edf44bf289e6"
+    },
+    {
+      "path": "Config.cs",
+      "sha256_raw_recovered": "66a7d56d388b779684e90e3328484923b3afd45141d80297ddc945098a199c0c",
+      "sha256_lf": "66a7d56d388b779684e90e3328484923b3afd45141d80297ddc945098a199c0c"
+    },
+    {
+      "path": "Game/AI/AIUtil.cs",
+      "sha256_raw_recovered": "7e21855491e459a495797b26c523b929d061a5a7e66ab566fafe03a182014f38",
+      "sha256_lf": "7e21855491e459a495797b26c523b929d061a5a7e66ab566fafe03a182014f38"
+    },
+    {
+      "path": "Game/AI/CardContainer.cs",
+      "sha256_raw_recovered": "de72d6fff5764c5bc2382568bfb6678f13d63117675d7166392fe7c68d4a49d3",
+      "sha256_lf": "de72d6fff5764c5bc2382568bfb6678f13d63117675d7166392fe7c68d4a49d3"
+    },
+    {
+      "path": "Game/AI/CardExecutor.cs",
+      "sha256_raw_recovered": "6982b55df5829901d4dd12bf3b74796dc4a05b6b21e419b7273e7e7b7edde40d",
+      "sha256_lf": "6982b55df5829901d4dd12bf3b74796dc4a05b6b21e419b7273e7e7b7edde40d"
+    },
+    {
+      "path": "Game/AI/CardExtension.cs",
+      "sha256_raw_recovered": "c44fb06d9f6dbea65db43d040a9cfc7be7c0f53b5bcf441a5146c3cb1126d09a",
+      "sha256_lf": "c44fb06d9f6dbea65db43d040a9cfc7be7c0f53b5bcf441a5146c3cb1126d09a"
+    },
+    {
+      "path": "Game/AI/CardSelector.cs",
+      "sha256_raw_recovered": "cb67c2e2396764b607c2d92dad57866d8667273c5be3363ad0b8708396616ed1",
+      "sha256_lf": "cb67c2e2396764b607c2d92dad57866d8667273c5be3363ad0b8708396616ed1"
+    },
+    {
+      "path": "Game/AI/DeckAttribute.cs",
+      "sha256_raw_recovered": "716d69491158d1e56ae855b6caa27ec0d6efdfb4ed38773a4f4edb92bfda1cab",
+      "sha256_lf": "716d69491158d1e56ae855b6caa27ec0d6efdfb4ed38773a4f4edb92bfda1cab"
+    },
+    {
+      "path": "Game/AI/Decks/AlbazExecutor.cs",
+      "sha256_raw_recovered": "ff31bedeea6540c07e60203f050e84208dc9ac43f3812c8ae552e052055e0275",
+      "sha256_lf": "ff31bedeea6540c07e60203f050e84208dc9ac43f3812c8ae552e052055e0275"
+    },
+    {
+      "path": "Game/AI/Decks/AltergeistExecutor.cs",
+      "sha256_raw_recovered": "0905cbcb702f1be6e12f580e2d3be7187739cb78e049196012d5fe956b41cdbd",
+      "sha256_lf": "0905cbcb702f1be6e12f580e2d3be7187739cb78e049196012d5fe956b41cdbd"
+    },
+    {
+      "path": "Game/AI/Decks/ApophisExecutor.cs",
+      "sha256_raw_recovered": "b4b55002af32e66c511cfd6263b2c5ce7905e4889a3ace64a7ce78db0a6c4798",
+      "sha256_lf": "b4b55002af32e66c511cfd6263b2c5ce7905e4889a3ace64a7ce78db0a6c4798"
+    },
+    {
+      "path": "Game/AI/Decks/ArchfiendExecutor.cs",
+      "sha256_raw_recovered": "5d51a0be34b418460cf84cda876134d8c3821506c5e0115e01cb62c2a9b7cccf",
+      "sha256_lf": "5d51a0be34b418460cf84cda876134d8c3821506c5e0115e01cb62c2a9b7cccf"
+    },
+    {
+      "path": "Game/AI/Decks/BE2025Executor.cs",
+      "sha256_raw_recovered": "155c5ff7aba0ac605ad32ee12daf7dbfd11152fdc3c750cc20134e928df04211",
+      "sha256_lf": "155c5ff7aba0ac605ad32ee12daf7dbfd11152fdc3c750cc20134e928df04211"
+    },
+    {
+      "path": "Game/AI/Decks/BlackwingExecutor.cs",
+      "sha256_raw_recovered": "8e93031363f909d38fa78ff06d4e7efddb8a2b9b8a3a7d33da082c2c6458c1e3",
+      "sha256_lf": "8e93031363f909d38fa78ff06d4e7efddb8a2b9b8a3a7d33da082c2c6458c1e3"
+    },
+    {
+      "path": "Game/AI/Decks/BlueEyesExecutor.cs",
+      "sha256_raw_recovered": "a77562bed28144f1f9f437a813978247047cb508b6a403ca7a5d0aa8cf8622bb",
+      "sha256_lf": "a77562bed28144f1f9f437a813978247047cb508b6a403ca7a5d0aa8cf8622bb"
+    },
+    {
+      "path": "Game/AI/Decks/BlueEyesMaxDragonExecutor.cs",
+      "sha256_raw_recovered": "b00c39e90cedab0a267638546c48eb7947ef426f9d2dcdc496e633127a7e2e2e",
+      "sha256_lf": "b00c39e90cedab0a267638546c48eb7947ef426f9d2dcdc496e633127a7e2e2e"
+    },
+    {
+      "path": "Game/AI/Decks/BraveExecutor.cs",
+      "sha256_raw_recovered": "500b45fa4d6058b4476a6cc9ec6e3ea5aadba5e60e00443b06ab7e3fde5db8e6",
+      "sha256_lf": "500b45fa4d6058b4476a6cc9ec6e3ea5aadba5e60e00443b06ab7e3fde5db8e6"
+    },
+    {
+      "path": "Game/AI/Decks/BurnExecutor.cs",
+      "sha256_raw_recovered": "dae2e5d9578c72c4a060b501f7b9c28a9839a6b056f4a5349f8d3229949ea04d",
+      "sha256_lf": "dae2e5d9578c72c4a060b501f7b9c28a9839a6b056f4a5349f8d3229949ea04d"
+    },
+    {
+      "path": "Game/AI/Decks/ChainBurnExecutor.cs",
+      "sha256_raw_recovered": "f33ab523a5aa39b3dac8fce391d63e372c48efd66178451e8a7fd979d376ce99",
+      "sha256_lf": "f33ab523a5aa39b3dac8fce391d63e372c48efd66178451e8a7fd979d376ce99"
+    },
+    {
+      "path": "Game/AI/Decks/Chaos408Executor.cs",
+      "sha256_raw_recovered": "c7f88027d550f4f45bfcbc251db63e8c1a297d0a32f794de5140ceb27044a1ca",
+      "sha256_lf": "c7f88027d550f4f45bfcbc251db63e8c1a297d0a32f794de5140ceb27044a1ca"
+    },
+    {
+      "path": "Game/AI/Decks/ChaosRitualExecutor.cs",
+      "sha256_raw_recovered": "64f1b441185fdc8bcc93c2eaf73c1d0fbd54b379fd3cba0bfc5e79f8d78b253e",
+      "sha256_lf": "64f1b441185fdc8bcc93c2eaf73c1d0fbd54b379fd3cba0bfc5e79f8d78b253e"
+    },
+    {
+      "path": "Game/AI/Decks/CyberDragonExecutor.cs",
+      "sha256_raw_recovered": "d73f145861a07ddd793313c937ab50dd433def717b3285257287e67c0add7917",
+      "sha256_lf": "d73f145861a07ddd793313c937ab50dd433def717b3285257287e67c0add7917"
+    },
+    {
+      "path": "Game/AI/Decks/DarkMagicianExecutor.cs",
+      "sha256_raw_recovered": "1ec1937e7a46110a4267a4bf2271759d877f263aa2061d4364b2387e630220b3",
+      "sha256_lf": "1ec1937e7a46110a4267a4bf2271759d877f263aa2061d4364b2387e630220b3"
+    },
+    {
+      "path": "Game/AI/Decks/DoEveryThingExecutor.cs",
+      "sha256_raw_recovered": "a91d01f70993ec7e08f561cb34731c1ffc5f78e1db2bdac6285cc94049f4241b",
+      "sha256_lf": "a91d01f70993ec7e08f561cb34731c1ffc5f78e1db2bdac6285cc94049f4241b"
+    },
+    {
+      "path": "Game/AI/Decks/DogmatikaExecutor.cs",
+      "sha256_raw_recovered": "36d3045e3eabef7e87fb4cac6a73f424842b8d1c81e52ba693548f1907133378",
+      "sha256_lf": "36d3045e3eabef7e87fb4cac6a73f424842b8d1c81e52ba693548f1907133378"
+    },
+    {
+      "path": "Game/AI/Decks/DragunExecutor.cs",
+      "sha256_raw_recovered": "6ad678c23f5f94bddff7d3579edf9318e12ae1e8ce16397ad87394da2b3b4643",
+      "sha256_lf": "6ad678c23f5f94bddff7d3579edf9318e12ae1e8ce16397ad87394da2b3b4643"
+    },
+    {
+      "path": "Game/AI/Decks/DragunityExecutor.cs",
+      "sha256_raw_recovered": "f313fa3283c4c31456fbfe50b2726115f887c1d9e7d93540beb5290c708173b6",
+      "sha256_lf": "f313fa3283c4c31456fbfe50b2726115f887c1d9e7d93540beb5290c708173b6"
+    },
+    {
+      "path": "Game/AI/Decks/ElfnoteExecutor.cs",
+      "sha256_raw_recovered": "5ee9819185d8addd25c7470bba3ca7c314c06a6b75c013c9a25be1cd2e6ec626",
+      "sha256_lf": "5ee9819185d8addd25c7470bba3ca7c314c06a6b75c013c9a25be1cd2e6ec626"
+    },
+    {
+      "path": "Game/AI/Decks/EnneacraftExecutor.cs",
+      "sha256_raw_recovered": "cf502ddca11b92b08116310facece8c80035203de21a4c8fccee4ba07a2c7725",
+      "sha256_lf": "cf502ddca11b92b08116310facece8c80035203de21a4c8fccee4ba07a2c7725"
+    },
+    {
+      "path": "Game/AI/Decks/EvilswarmExecutor.cs",
+      "sha256_raw_recovered": "0ab600e6182ffce9b881f25f477ec54176e5e7f1408e48e7649c01da792189b6",
+      "sha256_lf": "0ab600e6182ffce9b881f25f477ec54176e5e7f1408e48e7649c01da792189b6"
+    },
+    {
+      "path": "Game/AI/Decks/ExosisterExecutor.cs",
+      "sha256_raw_recovered": "37fd992b78f98e503145a3c4e4abcab6fc4249273eee73735a43e7909d8d4b14",
+      "sha256_lf": "37fd992b78f98e503145a3c4e4abcab6fc4249273eee73735a43e7909d8d4b14"
+    },
+    {
+      "path": "Game/AI/Decks/FamiliarPossessedExecutor.cs",
+      "sha256_raw_recovered": "21504bb153b3c487942eca485268c81e9602e6e29506b866ec8a08115f37b543",
+      "sha256_lf": "21504bb153b3c487942eca485268c81e9602e6e29506b866ec8a08115f37b543"
+    },
+    {
+      "path": "Game/AI/Decks/FrogExecutor.cs",
+      "sha256_raw_recovered": "33f4107ff705eb10051ebd5bad425019fda1343d9039ba92f964d2fdb1543d00",
+      "sha256_lf": "33f4107ff705eb10051ebd5bad425019fda1343d9039ba92f964d2fdb1543d00"
+    },
+    {
+      "path": "Game/AI/Decks/GravekeeperExecutor.cs",
+      "sha256_raw_recovered": "e2c91510f6260bdf1c0509dac48cd7f6652e748735c049d2cf86c26c1b7f5bdb",
+      "sha256_lf": "e2c91510f6260bdf1c0509dac48cd7f6652e748735c049d2cf86c26c1b7f5bdb"
+    },
+    {
+      "path": "Game/AI/Decks/GraydleExecutor.cs",
+      "sha256_raw_recovered": "01a9dd38de69e1130274ae2104689e2173600491297ce60fe16b687d90a375dd",
+      "sha256_lf": "01a9dd38de69e1130274ae2104689e2173600491297ce60fe16b687d90a375dd"
+    },
+    {
+      "path": "Game/AI/Decks/GrenMajuThunderBoarderExecutor.cs",
+      "sha256_raw_recovered": "094465eb5a2f3c7e6b28c8f9bb1ac101101a45dc1a49e8f077a6475bc61b1d96",
+      "sha256_lf": "094465eb5a2f3c7e6b28c8f9bb1ac101101a45dc1a49e8f077a6475bc61b1d96"
+    },
+    {
+      "path": "Game/AI/Decks/HeroBeat1103Executor.cs",
+      "sha256_raw_recovered": "482716a54bb76f08ac6fa5d805969c25c7fb51605b928534f6cc88966c760996",
+      "sha256_lf": "482716a54bb76f08ac6fa5d805969c25c7fb51605b928534f6cc88966c760996"
+    },
+    {
+      "path": "Game/AI/Decks/HorusExecutor.cs",
+      "sha256_raw_recovered": "843d7b6e932b8a847757795bf2acec3aa404ca21aaf68de2b5c0839d2b783968",
+      "sha256_lf": "843d7b6e932b8a847757795bf2acec3aa404ca21aaf68de2b5c0839d2b783968"
+    },
+    {
+      "path": "Game/AI/Decks/KashtiraExecutor.cs",
+      "sha256_raw_recovered": "3e80e982b3b6f3b796c5e1c0ec7071f26572558940dcf47555ab6122e6c055cf",
+      "sha256_lf": "3e80e982b3b6f3b796c5e1c0ec7071f26572558940dcf47555ab6122e6c055cf"
+    },
+    {
+      "path": "Game/AI/Decks/LabrynthExecutor.cs",
+      "sha256_raw_recovered": "6d599db0d2bf8a9e77fbc74838f2888bbc474fe99776145389fa45c31782b2a9",
+      "sha256_lf": "6d599db0d2bf8a9e77fbc74838f2888bbc474fe99776145389fa45c31782b2a9"
+    },
+    {
+      "path": "Game/AI/Decks/Level8Executor.cs",
+      "sha256_raw_recovered": "61210d1815a5ae41781ff2596d2a0c192bd0a7f9d903c6e00115f85613f01618",
+      "sha256_lf": "61210d1815a5ae41781ff2596d2a0c192bd0a7f9d903c6e00115f85613f01618"
+    },
+    {
+      "path": "Game/AI/Decks/LightswornExecutor.cs",
+      "sha256_raw_recovered": "f69dea9ebea7edc7dc89acc3b04d4599f5bc691abf6b01533269a151db10b629",
+      "sha256_lf": "f69dea9ebea7edc7dc89acc3b04d4599f5bc691abf6b01533269a151db10b629"
+    },
+    {
+      "path": "Game/AI/Decks/LightswornShaddoldinosourExecutor.cs",
+      "sha256_raw_recovered": "56039c85dddf340a0b3ce0bb3a12691b717610bddff8f209bcbf75d94c3062e3",
+      "sha256_lf": "56039c85dddf340a0b3ce0bb3a12691b717610bddff8f209bcbf75d94c3062e3"
+    },
+    {
+      "path": "Game/AI/Decks/LuckyExecutor.cs",
+      "sha256_raw_recovered": "f38a78450ec9cdd40bfa4281183e38c1ecdbceb0e9f9d5a00728a9fbf2914d1c",
+      "sha256_lf": "f38a78450ec9cdd40bfa4281183e38c1ecdbceb0e9f9d5a00728a9fbf2914d1c"
+    },
+    {
+      "path": "Game/AI/Decks/MalissExecutor.cs",
+      "sha256_raw_recovered": "3b8f60842a455e151185bb6764979062d1d34ac89c0838849f5207a86cfc2c98",
+      "sha256_lf": "3b8f60842a455e151185bb6764979062d1d34ac89c0838849f5207a86cfc2c98"
+    },
+    {
+      "path": "Game/AI/Decks/MalissOCGExecutor.cs",
+      "sha256_raw_recovered": "707617a0a988bf37625ec6d418a83a6fba71ccbb507f9c849f7c5923589a023a",
+      "sha256_lf": "707617a0a988bf37625ec6d418a83a6fba71ccbb507f9c849f7c5923589a023a"
+    },
+    {
+      "path": "Game/AI/Decks/MathMechExecutor.cs",
+      "sha256_raw_recovered": "819dca503a80297c8074ed629d94deb3074e824fb8385fd752d04da413921ac0",
+      "sha256_lf": "819dca503a80297c8074ed629d94deb3074e824fb8385fd752d04da413921ac0"
+    },
+    {
+      "path": "Game/AI/Decks/MokeyMokeyExecutor.cs",
+      "sha256_raw_recovered": "b64932a3f5066f1f40ffb3929d91b00c1529744e33cadb4784e1dd2722eedba0",
+      "sha256_lf": "b64932a3f5066f1f40ffb3929d91b00c1529744e33cadb4784e1dd2722eedba0"
+    },
+    {
+      "path": "Game/AI/Decks/MokeyMokeyKingExecutor.cs",
+      "sha256_raw_recovered": "ec9d239ac4a12c864c6f65625c0a6bcd4c2085ed584478eb166b105043c7cc41",
+      "sha256_lf": "ec9d239ac4a12c864c6f65625c0a6bcd4c2085ed584478eb166b105043c7cc41"
+    },
+    {
+      "path": "Game/AI/Decks/Monarch506Executor.cs",
+      "sha256_raw_recovered": "857668d52324d20009dcf33fd42a89c88585ebb6f043590d392c9d331928f4e9",
+      "sha256_lf": "857668d52324d20009dcf33fd42a89c88585ebb6f043590d392c9d331928f4e9"
+    },
+    {
+      "path": "Game/AI/Decks/NekoExecutor.cs",
+      "sha256_raw_recovered": "bab2f6e6aab6a99e7af4ea44b0dfb29fc05c64b4f9f59862b40e116281a413f1",
+      "sha256_lf": "bab2f6e6aab6a99e7af4ea44b0dfb29fc05c64b4f9f59862b40e116281a413f1"
+    },
+    {
+      "path": "Game/AI/Decks/NekrozExecutor.cs",
+      "sha256_raw_recovered": "6ddb59b60e7c0a1e0b323ab67e230f4db5ad01a173e484e1dfe6d7714061e1f2",
+      "sha256_lf": "6ddb59b60e7c0a1e0b323ab67e230f4db5ad01a173e484e1dfe6d7714061e1f2"
+    },
+    {
+      "path": "Game/AI/Decks/OldSchoolExecutor.cs",
+      "sha256_raw_recovered": "1dc70f3b35b2b9a85b34bcebe953991f70ef5c2201d75bf92e7a9fea5871bd3f",
+      "sha256_lf": "1dc70f3b35b2b9a85b34bcebe953991f70ef5c2201d75bf92e7a9fea5871bd3f"
+    },
+    {
+      "path": "Game/AI/Decks/OrcustExecutor.cs",
+      "sha256_raw_recovered": "5e27b25d86933251675aaa3e11cdd972a6bf25c72b43a992cc4cf65a780480c4",
+      "sha256_lf": "5e27b25d86933251675aaa3e11cdd972a6bf25c72b43a992cc4cf65a780480c4"
+    },
+    {
+      "path": "Game/AI/Decks/PhantasmExecutor.cs",
+      "sha256_raw_recovered": "537e36a8c70fe572fd0af6f700f3155fc06a6c9b27485fe2a6440a184307fcdc",
+      "sha256_lf": "537e36a8c70fe572fd0af6f700f3155fc06a6c9b27485fe2a6440a184307fcdc"
+    },
+    {
+      "path": "Game/AI/Decks/PumpkingExecutor.cs",
+      "sha256_raw_recovered": "296246d7d76ffb4252fc624036685cb60dc009e7d5e096878308a032f37d1515",
+      "sha256_lf": "296246d7d76ffb4252fc624036685cb60dc009e7d5e096878308a032f37d1515"
+    },
+    {
+      "path": "Game/AI/Decks/PureWindsExecutor.cs",
+      "sha256_raw_recovered": "d53ee703c131b0e4b8da13eff69f4d162b00debd4585acf9a3a66b05607a8777",
+      "sha256_lf": "d53ee703c131b0e4b8da13eff69f4d162b00debd4585acf9a3a66b05607a8777"
+    },
+    {
+      "path": "Game/AI/Decks/QliphortExecutor.cs",
+      "sha256_raw_recovered": "17068773b1815d9f351f8cebe145f1f769c2dfa70c18595a4ba3591e9dde1932",
+      "sha256_lf": "17068773b1815d9f351f8cebe145f1f769c2dfa70c18595a4ba3591e9dde1932"
+    },
+    {
+      "path": "Game/AI/Decks/RadiantTyphoonExecutor.cs",
+      "sha256_raw_recovered": "4c7f41572d1f8ee00c9aa81232b6345f0d2efd912bd9a555bcead257befc897f",
+      "sha256_lf": "4c7f41572d1f8ee00c9aa81232b6345f0d2efd912bd9a555bcead257befc897f"
+    },
+    {
+      "path": "Game/AI/Decks/RainbowExecutor.cs",
+      "sha256_raw_recovered": "c040e2e6c490ddc19531bb3c5881f3b84084f939d895ce7b0430cae91905c7b9",
+      "sha256_lf": "c040e2e6c490ddc19531bb3c5881f3b84084f939d895ce7b0430cae91905c7b9"
+    },
+    {
+      "path": "Game/AI/Decks/Rank5Executor.cs",
+      "sha256_raw_recovered": "2cda5bd7428ba7f38ad7e4fd8feac655dd24fdf3a8935df23a67c99b9f4fdd3b",
+      "sha256_lf": "2cda5bd7428ba7f38ad7e4fd8feac655dd24fdf3a8935df23a67c99b9f4fdd3b"
+    },
+    {
+      "path": "Game/AI/Decks/Rank8Executor.cs",
+      "sha256_raw_recovered": "ea0f59ad37864bbb0710e51ba7a572cb18236115d9b5b6a16ab77c74de9a896b",
+      "sha256_lf": "ea0f59ad37864bbb0710e51ba7a572cb18236115d9b5b6a16ab77c74de9a896b"
+    },
+    {
+      "path": "Game/AI/Decks/RyzealExecutor.cs",
+      "sha256_raw_recovered": "57a5b9cb85e998d97bf47df6d2c7f4422803478df25718c3d598b925d3f9af20",
+      "sha256_lf": "57a5b9cb85e998d97bf47df6d2c7f4422803478df25718c3d598b925d3f9af20"
+    },
+    {
+      "path": "Game/AI/Decks/ST1732Executor.cs",
+      "sha256_raw_recovered": "a8bde4ea6ba45b7e3ecec757f7b55e50de741add2738463ad7465a8177a9207c",
+      "sha256_lf": "a8bde4ea6ba45b7e3ecec757f7b55e50de741add2738463ad7465a8177a9207c"
+    },
+    {
+      "path": "Game/AI/Decks/SacredBeastExecutor.cs",
+      "sha256_raw_recovered": "f4cee7c7ddb32d5fd07e538351938d888b78d8c61affb800c5c2911493ffc3ba",
+      "sha256_lf": "f4cee7c7ddb32d5fd07e538351938d888b78d8c61affb800c5c2911493ffc3ba"
+    },
+    {
+      "path": "Game/AI/Decks/SalamangreatExecutor.cs",
+      "sha256_raw_recovered": "834261a23ddf9e788961d71cc99986a934513c6f2fcf8612f5e4de24f86ab33c",
+      "sha256_lf": "834261a23ddf9e788961d71cc99986a934513c6f2fcf8612f5e4de24f86ab33c"
+    },
+    {
+      "path": "Game/AI/Decks/SkyStrikerExecutor.cs",
+      "sha256_raw_recovered": "a2612568de8d5f384b0201dc68d6c01ea4dc481f21540eab2ff67f216eeceb99",
+      "sha256_lf": "a2612568de8d5f384b0201dc68d6c01ea4dc481f21540eab2ff67f216eeceb99"
+    },
+    {
+      "path": "Game/AI/Decks/SuperheavySamuraiExecutor.cs",
+      "sha256_raw_recovered": "912d566d50b32eee91eee6a1f5b9cde7d7414b8a8e7b423f9941dba1f5bc4a41",
+      "sha256_lf": "912d566d50b32eee91eee6a1f5b9cde7d7414b8a8e7b423f9941dba1f5bc4a41"
+    },
+    {
+      "path": "Game/AI/Decks/SwordsoulExecutor.cs",
+      "sha256_raw_recovered": "70c942017726e63170d6f017a1ad7e2475a9f1a1ec1767630f8d3efd0d4d6d0a",
+      "sha256_lf": "70c942017726e63170d6f017a1ad7e2475a9f1a1ec1767630f8d3efd0d4d6d0a"
+    },
+    {
+      "path": "Game/AI/Decks/TearlamentsExecutor.cs",
+      "sha256_raw_recovered": "36dd43a1859b907e8cba8baf7a5a2904ad7cccaf4f81730725aa6fe0cafa711d",
+      "sha256_lf": "36dd43a1859b907e8cba8baf7a5a2904ad7cccaf4f81730725aa6fe0cafa711d"
+    },
+    {
+      "path": "Game/AI/Decks/ThunderDragonExecutor.cs",
+      "sha256_raw_recovered": "2fa6172b558ecbd8e463e473d1e778a6363209c466f8a8599d27dcbabb4c55e1",
+      "sha256_lf": "2fa6172b558ecbd8e463e473d1e778a6363209c466f8a8599d27dcbabb4c55e1"
+    },
+    {
+      "path": "Game/AI/Decks/TimeThiefExecutor.cs",
+      "sha256_raw_recovered": "45071590683393345d8b6553eb8417b2052231330a41f4bd5541d5ad558b1f2d",
+      "sha256_lf": "45071590683393345d8b6553eb8417b2052231330a41f4bd5541d5ad558b1f2d"
+    },
+    {
+      "path": "Game/AI/Decks/ToadallyAwesomeExecutor.cs",
+      "sha256_raw_recovered": "a279bb939666509dbb1d7909cd641830ec743cc0df215be67bc0e65d0a021c76",
+      "sha256_lf": "a279bb939666509dbb1d7909cd641830ec743cc0df215be67bc0e65d0a021c76"
+    },
+    {
+      "path": "Game/AI/Decks/TrickstarExecutor.cs",
+      "sha256_raw_recovered": "f3596c76b816e3c34afa38104638efe6d01492e95d0b17183f5f8f42776f2bf2",
+      "sha256_lf": "f3596c76b816e3c34afa38104638efe6d01492e95d0b17183f5f8f42776f2bf2"
+    },
+    {
+      "path": "Game/AI/Decks/VoicelessExecutor.cs",
+      "sha256_raw_recovered": "7b92aabd8c9fe9d9316118a3cd8352771fe7382af0edfb935f5c795a0571946c",
+      "sha256_lf": "7b92aabd8c9fe9d9316118a3cd8352771fe7382af0edfb935f5c795a0571946c"
+    },
+    {
+      "path": "Game/AI/Decks/WitchcraftExecutor.cs",
+      "sha256_raw_recovered": "35ee381692db6fa3d4d59c388a00d375a0aa59ed479616bd58a7bf7addde765d",
+      "sha256_lf": "35ee381692db6fa3d4d59c388a00d375a0aa59ed479616bd58a7bf7addde765d"
+    },
+    {
+      "path": "Game/AI/Decks/YosenjuExecutor.cs",
+      "sha256_raw_recovered": "3959bc04db20d6b6b1ae30c38f1e59b89b87c176db7cefa322ac2d48992642fd",
+      "sha256_lf": "3959bc04db20d6b6b1ae30c38f1e59b89b87c176db7cefa322ac2d48992642fd"
+    },
+    {
+      "path": "Game/AI/Decks/YubelExecutor.cs",
+      "sha256_raw_recovered": "5679f67d8d6ab34087f4e197ac06700253785ef75072d8d821b24ab1a3a46369",
+      "sha256_lf": "5679f67d8d6ab34087f4e197ac06700253785ef75072d8d821b24ab1a3a46369"
+    },
+    {
+      "path": "Game/AI/Decks/ZefraExecutor.cs",
+      "sha256_raw_recovered": "c2df318a2fdebf8e66d6a1df7082e96692f18e0b72012d2b457d9e0823f5628c",
+      "sha256_lf": "c2df318a2fdebf8e66d6a1df7082e96692f18e0b72012d2b457d9e0823f5628c"
+    },
+    {
+      "path": "Game/AI/Decks/ZexalWeaponsExecutor.cs",
+      "sha256_raw_recovered": "8cc12590a66b6331e10b70afe2df39f8158884760520e436b202fad195ae73b1",
+      "sha256_lf": "8cc12590a66b6331e10b70afe2df39f8158884760520e436b202fad195ae73b1"
+    },
+    {
+      "path": "Game/AI/Decks/ZoodiacExecutor.cs",
+      "sha256_raw_recovered": "ad0b96ed867558a5254a93b0949b99e092c5cc38a29c9d50b10864e7d8d11ca5",
+      "sha256_lf": "ad0b96ed867558a5254a93b0949b99e092c5cc38a29c9d50b10864e7d8d11ca5"
+    },
+    {
+      "path": "Game/AI/DecksManager.cs",
+      "sha256_raw_recovered": "3718c13139958ac4328124a645dcbdde9c3ac1d042ee5cffa8c1b95b4a69ad5e",
+      "sha256_lf": "3718c13139958ac4328124a645dcbdde9c3ac1d042ee5cffa8c1b95b4a69ad5e"
+    },
+    {
+      "path": "Game/AI/DefaultExecutor.cs",
+      "sha256_raw_recovered": "ba130903c447e9dcbb197ec88f1674d177b447afd5358970b093d1e4ad994b3c",
+      "sha256_lf": "ba130903c447e9dcbb197ec88f1674d177b447afd5358970b093d1e4ad994b3c"
+    },
+    {
+      "path": "Game/AI/Dialogs.cs",
+      "sha256_raw_recovered": "aa27de4dd5399627718e81f6f6cc41ce1845c7daf38612245d098ce5514bed5b",
+      "sha256_lf": "aa27de4dd5399627718e81f6f6cc41ce1845c7daf38612245d098ce5514bed5b"
+    },
+    {
+      "path": "Game/AI/EnemyTargeting.cs",
+      "sha256_raw_recovered": "55f53b9935ce1d3ac5ca32c7cb1fd28664c041c49c5034b82a99ac1141d91555",
+      "sha256_lf": "55f53b9935ce1d3ac5ca32c7cb1fd28664c041c49c5034b82a99ac1141d91555"
+    },
+    {
+      "path": "Game/AI/Enums/DangerousMonster.cs",
+      "sha256_raw_recovered": "96b8218d4aed099694a3958913dd2fb1536688dc2a8e719c79efcc7aca6f3aee",
+      "sha256_lf": "96b8218d4aed099694a3958913dd2fb1536688dc2a8e719c79efcc7aca6f3aee"
+    },
+    {
+      "path": "Game/AI/Enums/DefenseAttackMonster.cs",
+      "sha256_raw_recovered": "da50fe2d756cd423815b78cdcbeb26ba5e28647e17ee5d519fc2b9a58e168540",
+      "sha256_lf": "da50fe2d756cd423815b78cdcbeb26ba5e28647e17ee5d519fc2b9a58e168540"
+    },
+    {
+      "path": "Game/AI/Enums/Floodgate.cs",
+      "sha256_raw_recovered": "04abfe714726f5384fc04fed44d21902c6534ff281b22e13baa5bf5f7f7151f1",
+      "sha256_lf": "04abfe714726f5384fc04fed44d21902c6534ff281b22e13baa5bf5f7f7151f1"
+    },
+    {
+      "path": "Game/AI/Enums/FusionSpell.cs",
+      "sha256_raw_recovered": "5cc375bbf19a2e0e857c83a71cb28b730a389912174fcfffed8c2232f7bf9b07",
+      "sha256_lf": "5cc375bbf19a2e0e857c83a71cb28b730a389912174fcfffed8c2232f7bf9b07"
+    },
+    {
+      "path": "Game/AI/Enums/InvincibleMonster.cs",
+      "sha256_raw_recovered": "78d1961fe3353051e6b9a4d76c0fdf7c13a8842e993da60e2054549d1589c873",
+      "sha256_lf": "78d1961fe3353051e6b9a4d76c0fdf7c13a8842e993da60e2054549d1589c873"
+    },
+    {
+      "path": "Game/AI/Enums/NotBeSummonTributeMonster.cs",
+      "sha256_raw_recovered": "11c944f2186a59aef1f2752932d8579ac941d927821dbd2a94ccb85fb603e3ad",
+      "sha256_lf": "11c944f2186a59aef1f2752932d8579ac941d927821dbd2a94ccb85fb603e3ad"
+    },
+    {
+      "path": "Game/AI/Enums/NotBeSynchroMaterialMonster.cs",
+      "sha256_raw_recovered": "7a4c230711f5b48e5cbd74bb0db2da12976ff747d881238a2f3bb71f7c98d86a",
+      "sha256_lf": "7a4c230711f5b48e5cbd74bb0db2da12976ff747d881238a2f3bb71f7c98d86a"
+    },
+    {
+      "path": "Game/AI/Enums/NotBeXyzMaterialMonster.cs",
+      "sha256_raw_recovered": "d7c423e2db3e759ab46045441ccf6027dade854a45211764af568c39e60cd2fc",
+      "sha256_lf": "d7c423e2db3e759ab46045441ccf6027dade854a45211764af568c39e60cd2fc"
+    },
+    {
+      "path": "Game/AI/Enums/OneForXyz.cs",
+      "sha256_raw_recovered": "b8fa9251156b379a48309464b06b766d6a6d29fe36098be8d2a2aff9f7f904a4",
+      "sha256_lf": "b8fa9251156b379a48309464b06b766d6a6d29fe36098be8d2a2aff9f7f904a4"
+    },
+    {
+      "path": "Game/AI/Enums/PreventActivationEffectInBattle.cs",
+      "sha256_raw_recovered": "b78fca73db1af76d55600fcb75266d49c421ea53e793fed3b0ef664a0c1f1625",
+      "sha256_lf": "b78fca73db1af76d55600fcb75266d49c421ea53e793fed3b0ef664a0c1f1625"
+    },
+    {
+      "path": "Game/AI/Enums/ShouldBeDisabledBeforeItUseEffectMonster.cs",
+      "sha256_raw_recovered": "a3ef30027d781ed956b1d9e4ad8f88612c659319413ed94992cb0e1c2c871c92",
+      "sha256_lf": "a3ef30027d781ed956b1d9e4ad8f88612c659319413ed94992cb0e1c2c871c92"
+    },
+    {
+      "path": "Game/AI/Enums/ShouldNotBeMonsterTarget.cs",
+      "sha256_raw_recovered": "65cb7c835f64d4e107c3eb8d4243120c3464787c01f9f9acda23e4e3242d70d2",
+      "sha256_lf": "65cb7c835f64d4e107c3eb8d4243120c3464787c01f9f9acda23e4e3242d70d2"
+    },
+    {
+      "path": "Game/AI/Enums/ShouldNotBeSpellTarget.cs",
+      "sha256_raw_recovered": "8d693464b5e069d9da43c7d0c42a0ada2ec51e3cbf77d25654aaafdd62514c4c",
+      "sha256_lf": "8d693464b5e069d9da43c7d0c42a0ada2ec51e3cbf77d25654aaafdd62514c4c"
+    },
+    {
+      "path": "Game/AI/Enums/ShouldNotBeTarget.cs",
+      "sha256_raw_recovered": "c8de82b22d0667cedad42ab6884876e3cd55799f5cc102790ce2f863742d3c09",
+      "sha256_lf": "c8de82b22d0667cedad42ab6884876e3cd55799f5cc102790ce2f863742d3c09"
+    },
+    {
+      "path": "Game/AI/Executor.cs",
+      "sha256_raw_recovered": "1c14ec9c874290ce3143627b6672d3e630192caab9a08257742eadb7efd99384",
+      "sha256_lf": "1c14ec9c874290ce3143627b6672d3e630192caab9a08257742eadb7efd99384"
+    },
+    {
+      "path": "Game/AI/ExecutorType.cs",
+      "sha256_raw_recovered": "b7ef68ae77c6349abdc435330d38012cecc8c2254a69b9c2be02c844825eb97e",
+      "sha256_lf": "b7ef68ae77c6349abdc435330d38012cecc8c2254a69b9c2be02c844825eb97e"
+    },
+    {
+      "path": "Game/AI/HintMsg.cs",
+      "sha256_raw_recovered": "06ce6caf2897c167d13984974b03327f0288dd49311cd2036760af14d055da86",
+      "sha256_lf": "06ce6caf2897c167d13984974b03327f0288dd49311cd2036760af14d055da86"
+    },
+    {
+      "path": "Game/AI/MaiBotBrain.cs",
+      "sha256_raw_recovered": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
+      "sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90"
+    },
+    {
+      "path": "Game/AI/NegateDecision.cs",
+      "sha256_raw_recovered": "879e8733ab04b79170dba5bf388d8a0ca31e8c036692c8c403de5ecacd138aa1",
+      "sha256_lf": "879e8733ab04b79170dba5bf388d8a0ca31e8c036692c8c403de5ecacd138aa1"
+    },
+    {
+      "path": "Game/AI/Opcodes.cs",
+      "sha256_raw_recovered": "49c80472b776dcab5cc0e37724012ce8fdea5d11e3f302fc09d9366704d9faf7",
+      "sha256_lf": "49c80472b776dcab5cc0e37724012ce8fdea5d11e3f302fc09d9366704d9faf7"
+    },
+    {
+      "path": "Game/AI/Zones.cs",
+      "sha256_raw_recovered": "0a55c9dfb7026c59d2f10eb66f66eaa71beef4b656f993c9ff24b68454af242c",
+      "sha256_lf": "0a55c9dfb7026c59d2f10eb66f66eaa71beef4b656f993c9ff24b68454af242c"
+    },
+    {
+      "path": "Game/BattlePhase.cs",
+      "sha256_raw_recovered": "0d41dd97d77fec4440723736b6d5bfd0214cc351fa380a721043d4b7b5c0206b",
+      "sha256_lf": "0d41dd97d77fec4440723736b6d5bfd0214cc351fa380a721043d4b7b5c0206b"
+    },
+    {
+      "path": "Game/BattlePhaseAction.cs",
+      "sha256_raw_recovered": "35e45272d82ce77df0dec6bd2bf8a0a56e2a7a576cdec3bee094252acc8cf0b9",
+      "sha256_lf": "35e45272d82ce77df0dec6bd2bf8a0a56e2a7a576cdec3bee094252acc8cf0b9"
+    },
+    {
+      "path": "Game/ChainInfo.cs",
+      "sha256_raw_recovered": "4457a868fecaa65e00dfdd5953dfcd8cd5ab9819987fb5e3f2b12da23960e17b",
+      "sha256_lf": "4457a868fecaa65e00dfdd5953dfcd8cd5ab9819987fb5e3f2b12da23960e17b"
+    },
+    {
+      "path": "Game/ClientCard.cs",
+      "sha256_raw_recovered": "4ee3a25f96f0e3b817f1d041506bc08654798787d6ebcf1aeef9e17aad4a03fe",
+      "sha256_lf": "4ee3a25f96f0e3b817f1d041506bc08654798787d6ebcf1aeef9e17aad4a03fe"
+    },
+    {
+      "path": "Game/ClientField.cs",
+      "sha256_raw_recovered": "c919e28ecf73dcfa1ac6d9e543ce161542a237e4574141146a1a43f4278d3196",
+      "sha256_lf": "c919e28ecf73dcfa1ac6d9e543ce161542a237e4574141146a1a43f4278d3196"
+    },
+    {
+      "path": "Game/Deck.cs",
+      "sha256_raw_recovered": "e97d3e0d8da3d1355c249071ef1015465e0f53d3ff561cc513e55485f3a2c611",
+      "sha256_lf": "e97d3e0d8da3d1355c249071ef1015465e0f53d3ff561cc513e55485f3a2c611"
+    },
+    {
+      "path": "Game/Duel.cs",
+      "sha256_raw_recovered": "8a4c184ff8f104da714811df4ab722dfb247aa7f1d27061acaf0d71e17681c9a",
+      "sha256_lf": "8a4c184ff8f104da714811df4ab722dfb247aa7f1d27061acaf0d71e17681c9a"
+    },
+    {
+      "path": "Game/GameAI.cs",
+      "sha256_raw_recovered": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
+      "sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e"
+    },
+    {
+      "path": "Game/GameBehavior.cs",
+      "sha256_raw_recovered": "c061b8cb60dd8b4fa713039d201850ab45a4d029cb625acd313cf7f3ea34ec80",
+      "sha256_lf": "c061b8cb60dd8b4fa713039d201850ab45a4d029cb625acd313cf7f3ea34ec80"
+    },
+    {
+      "path": "Game/GameClient.cs",
+      "sha256_raw_recovered": "f5590768f7d6f20bd2c263f83f8643303cda23d824dd8ecdd2df39706ba89af8",
+      "sha256_lf": "f5590768f7d6f20bd2c263f83f8643303cda23d824dd8ecdd2df39706ba89af8"
+    },
+    {
+      "path": "Game/GamePacketFactory.cs",
+      "sha256_raw_recovered": "ce60ecf3201d2980a6deefd5ecc8b884dfeaa6e7e06c60b8228d90be8b00b7ff",
+      "sha256_lf": "ce60ecf3201d2980a6deefd5ecc8b884dfeaa6e7e06c60b8228d90be8b00b7ff"
+    },
+    {
+      "path": "Game/MainPhase.cs",
+      "sha256_raw_recovered": "93abaf289f990efe1e22bb2313139cf8c4e589d6c12ba5c58bf84f9c3e6cb6be",
+      "sha256_lf": "93abaf289f990efe1e22bb2313139cf8c4e589d6c12ba5c58bf84f9c3e6cb6be"
+    },
+    {
+      "path": "Game/MainPhaseAction.cs",
+      "sha256_raw_recovered": "280b199ba5ed1521198079a1d82e1fa96f4e4abee956d9266456e60c9b2dbe2a",
+      "sha256_lf": "280b199ba5ed1521198079a1d82e1fa96f4e4abee956d9266456e60c9b2dbe2a"
+    },
+    {
+      "path": "Game/Room.cs",
+      "sha256_raw_recovered": "3c9d3f2c28b7cebafb81f74bf4910c1a6a9520ed5ec68e2adb67b893e3c138bb",
+      "sha256_lf": "3c9d3f2c28b7cebafb81f74bf4910c1a6a9520ed5ec68e2adb67b893e3c138bb"
+    },
+    {
+      "path": "LICENSE",
+      "sha256_raw_recovered": "2ef84e3620c50ba8affc96ad56ec1f2d1e3a5b1d4cf622cccd72e04cc818de38",
+      "sha256_lf": "2ef84e3620c50ba8affc96ad56ec1f2d1e3a5b1d4cf622cccd72e04cc818de38"
+    },
+    {
+      "path": "Logger.cs",
+      "sha256_raw_recovered": "dc393547e1e3471e439d832208c9b1803453fad5aa557b324e2f4bafa70f534b",
+      "sha256_lf": "dc393547e1e3471e439d832208c9b1803453fad5aa557b324e2f4bafa70f534b"
+    },
+    {
+      "path": "Program.cs",
+      "sha256_raw_recovered": "6bfa3d6be18a7e0587cbfe410e5c57df5c8a0fce9af9046e76d9c5e1a4cb5a0b",
+      "sha256_lf": "6bfa3d6be18a7e0587cbfe410e5c57df5c8a0fce9af9046e76d9c5e1a4cb5a0b"
+    },
+    {
+      "path": "Properties/AssemblyInfo.cs",
+      "sha256_raw_recovered": "ae6773d0143b514bce5b51418878d094f1ffb15d019285deeee62d705497f0a7",
+      "sha256_lf": "ae6773d0143b514bce5b51418878d094f1ffb15d019285deeee62d705497f0a7"
+    },
+    {
+      "path": "README.md",
+      "sha256_raw_recovered": "207dccf57cdd99736560e42c547a4f6a9be6a271ef7a6d12d7139c2e775e322c",
+      "sha256_lf": "207dccf57cdd99736560e42c547a4f6a9be6a271ef7a6d12d7139c2e775e322c"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/LINQ/SQLiteConnection_Linq.cs",
+      "sha256_raw_recovered": "aa9735c46e92d900edfbd4e0914da9e6c5d227b1167bf9995789be9d14254b5e",
+      "sha256_lf": "aa9735c46e92d900edfbd4e0914da9e6c5d227b1167bf9995789be9d14254b5e"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/LINQ/SQLiteFactory_Linq.cs",
+      "sha256_raw_recovered": "270dfc6f54cee6e11d88af52bfc3652e3a47af7ff80cc368a90194f5ec8c5c24",
+      "sha256_lf": "270dfc6f54cee6e11d88af52bfc3652e3a47af7ff80cc368a90194f5ec8c5c24"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLite3.cs",
+      "sha256_raw_recovered": "2a44e3b92f9c64c70d1264f0afbe4449b26ad75039df598e9cca989f4e160c93",
+      "sha256_lf": "2a44e3b92f9c64c70d1264f0afbe4449b26ad75039df598e9cca989f4e160c93"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLite3_UTF16.cs",
+      "sha256_raw_recovered": "7b465bdcd7c8e51df61ea577bb43ade35b6873a4bf8d927780bf021efecdc14e",
+      "sha256_lf": "7b465bdcd7c8e51df61ea577bb43ade35b6873a4bf8d927780bf021efecdc14e"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteBase.cs",
+      "sha256_raw_recovered": "8c04d1267afbb9d4e9bceb5af0766a63e1efef16226313f0afac79580b149b04",
+      "sha256_lf": "8c04d1267afbb9d4e9bceb5af0766a63e1efef16226313f0afac79580b149b04"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteCommand.cs",
+      "sha256_raw_recovered": "2fd149ab641e4a91cbc61f974606fe6d52a6d9d36ba863e9edffa16c6058eee5",
+      "sha256_lf": "2fd149ab641e4a91cbc61f974606fe6d52a6d9d36ba863e9edffa16c6058eee5"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteCommandBuilder.cs",
+      "sha256_raw_recovered": "b23c0b14e5e9ddc8215245327e7dc5bec71247021f714ffd834ca891391bf66c",
+      "sha256_lf": "b23c0b14e5e9ddc8215245327e7dc5bec71247021f714ffd834ca891391bf66c"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteConnection.cs",
+      "sha256_raw_recovered": "d7196339f116ca61d71fb57af19af58edabd8f8f49ec5b86795a12d0a29fb8fe",
+      "sha256_lf": "d7196339f116ca61d71fb57af19af58edabd8f8f49ec5b86795a12d0a29fb8fe"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteConnectionPool.cs",
+      "sha256_raw_recovered": "46c6fd8f166266ad2f9e5dd0ec04e954c74ee9ea1a4605343742692509e52c6c",
+      "sha256_lf": "46c6fd8f166266ad2f9e5dd0ec04e954c74ee9ea1a4605343742692509e52c6c"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteConnectionStringBuilder.cs",
+      "sha256_raw_recovered": "55f429aee2ec868088cdea69a849fc938a4bea67b820675bc8304bd828bfbdee",
+      "sha256_lf": "55f429aee2ec868088cdea69a849fc938a4bea67b820675bc8304bd828bfbdee"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteConvert.cs",
+      "sha256_raw_recovered": "fe6a25f7b904a950a0b5f43c1bc8de7118ee2929775d9a0cb59be6e420bdf370",
+      "sha256_lf": "fe6a25f7b904a950a0b5f43c1bc8de7118ee2929775d9a0cb59be6e420bdf370"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteDataAdapter.cs",
+      "sha256_raw_recovered": "012b6f3eccbaee15aa9aa0273d08cff92a6d7d4c0a0b5f1c7d926bf4e134ad3b",
+      "sha256_lf": "012b6f3eccbaee15aa9aa0273d08cff92a6d7d4c0a0b5f1c7d926bf4e134ad3b"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteDataReader.cs",
+      "sha256_raw_recovered": "408870908d06086082a70a250788a3d59a0ecdcf952cc9eb5be8a2fce243f7c3",
+      "sha256_lf": "408870908d06086082a70a250788a3d59a0ecdcf952cc9eb5be8a2fce243f7c3"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteEnlistment.cs",
+      "sha256_raw_recovered": "cb849d3cc5f05e8d9cf0275571695b59be5bd66c6d469633748d6f3800b7ef6b",
+      "sha256_lf": "cb849d3cc5f05e8d9cf0275571695b59be5bd66c6d469633748d6f3800b7ef6b"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteException.cs",
+      "sha256_raw_recovered": "0c950489a7f76fc81739590c30f245648e0e4f5f29d92e97d1efcbcf06e900a5",
+      "sha256_lf": "0c950489a7f76fc81739590c30f245648e0e4f5f29d92e97d1efcbcf06e900a5"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteFactory.cs",
+      "sha256_raw_recovered": "0ae7a84b2551e136191b624612a7ef346f5ef5cb8855df7899d988fb747290c0",
+      "sha256_lf": "0ae7a84b2551e136191b624612a7ef346f5ef5cb8855df7899d988fb747290c0"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteFunction.cs",
+      "sha256_raw_recovered": "e49ba87936909fd8b42c708ae7e6ebf0cd17c5c9b03c077e91f43b99123f0d65",
+      "sha256_lf": "e49ba87936909fd8b42c708ae7e6ebf0cd17c5c9b03c077e91f43b99123f0d65"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteFunctionAttribute.cs",
+      "sha256_raw_recovered": "d3f3b856e8558523e7164214e679d240591a09da489c9c724b2b3bfffc0aeb83",
+      "sha256_lf": "d3f3b856e8558523e7164214e679d240591a09da489c9c724b2b3bfffc0aeb83"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteKeyReader.cs",
+      "sha256_raw_recovered": "5eab7dae7ac7fe719c69df440f1a5ab2329bc1ea273ef8288d5330f603e431aa",
+      "sha256_lf": "5eab7dae7ac7fe719c69df440f1a5ab2329bc1ea273ef8288d5330f603e431aa"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteMetaDataCollectionNames.cs",
+      "sha256_raw_recovered": "9e54e1209c97a18637f7129206886d0f79357007032b3a67e0418e78575982a0",
+      "sha256_lf": "9e54e1209c97a18637f7129206886d0f79357007032b3a67e0418e78575982a0"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteParameter.cs",
+      "sha256_raw_recovered": "e4042c265d06f6bb75ae6f279af910fc551dd198b89f16b92e1c00702619050e",
+      "sha256_lf": "e4042c265d06f6bb75ae6f279af910fc551dd198b89f16b92e1c00702619050e"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteParameterCollection.cs",
+      "sha256_raw_recovered": "7aeaa4194eda9e15457af7fe731add3e979b028f7ed1139c2f4b07bc5e3c13d4",
+      "sha256_lf": "7aeaa4194eda9e15457af7fe731add3e979b028f7ed1139c2f4b07bc5e3c13d4"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteStatement.cs",
+      "sha256_raw_recovered": "7528857db4d2e6339b9ef13e3a6735797dd819dcc76a58dbd8344a5709d6cb44",
+      "sha256_lf": "7528857db4d2e6339b9ef13e3a6735797dd819dcc76a58dbd8344a5709d6cb44"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SQLiteTransaction.cs",
+      "sha256_raw_recovered": "71b8b316f599fe4b175b0781c620ba1430e1de19c0c4141471e33e82223394ba",
+      "sha256_lf": "71b8b316f599fe4b175b0781c620ba1430e1de19c0c4141471e33e82223394ba"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SR.Designer.cs",
+      "sha256_raw_recovered": "f10dfc65f48ba300b4047af1f278117fbc35f421b5ee8738aab73c50d970d9dc",
+      "sha256_lf": "f10dfc65f48ba300b4047af1f278117fbc35f421b5ee8738aab73c50d970d9dc"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/SqliteDataSourceEnumerator.cs",
+      "sha256_raw_recovered": "ee510f2063bafe7ada8d1c3c9a046ad54e25eaf3ba51bef35a7374cf040de0de",
+      "sha256_lf": "ee510f2063bafe7ada8d1c3c9a046ad54e25eaf3ba51bef35a7374cf040de0de"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/Mono.Data.Sqlite_2.0/UnsafeNativeMethods.cs",
+      "sha256_raw_recovered": "cdb5e987cf9ddb0edc9e78516445d6d0903b9bad350a487767102def0c9bd53a",
+      "sha256_lf": "cdb5e987cf9ddb0edc9e78516445d6d0903b9bad350a487767102def0c9bd53a"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/MonoPInvokeCallbackAttribute.cs",
+      "sha256_raw_recovered": "4fdee626052066f564a5104cb20507f182c7308b9b07f8452ea16eae28b2edf3",
+      "sha256_lf": "4fdee626052066f564a5104cb20507f182c7308b9b07f8452ea16eae28b2edf3"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/resources/DataTypes.xml",
+      "sha256_raw_recovered": "d75e8ff4e3050d003c0c48707105ab0f6789d7a52522c1e9ad4e551959f43b7d",
+      "sha256_lf": "7f62dd932cece8d3a573e7f9fd75c09659a19026eb9ea6d0437780a0e0978b82"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/resources/MetaDataCollections.xml",
+      "sha256_raw_recovered": "b04ec9611d5cdc73b5ae4d9a7f80306e3f29d09f2bc1871754f500d8e433dd60",
+      "sha256_lf": "7ff1a99d771ead27e54616284c37f525d45ccbfeb8cb2c43947807f3740bc9e6"
+    },
+    {
+      "path": "ThirdParty/Mono.Data.Sqlite/resources/SR.resx",
+      "sha256_raw_recovered": "82213f3bd35fd4a1ff14d986996dc3016888f0e81ecedb88f1974b0f2e502ba7",
+      "sha256_lf": "4e44a35135c6220e01d04f1f1a69a1d1cbfdb81e455390d2b4f6f1b697f82385"
+    },
+    {
+      "path": "WindBot.csproj",
+      "sha256_raw_recovered": "9ec791a26ead11d7e9c1ee9e53ab4b10829931f9bf5322e14a7b4ba879d1bd7f",
+      "sha256_lf": "9ec791a26ead11d7e9c1ee9e53ab4b10829931f9bf5322e14a7b4ba879d1bd7f"
+    },
+    {
+      "path": "WindBot.sln",
+      "sha256_raw_recovered": "8566fbd269dd6f1c011b12b2e35ad36239d14d2d032dc7bb3b18293d1e1040d8",
+      "sha256_lf": "6126b83e712f208a6514995191193a43b25e2758c632829ad6118983354c8dc8"
+    },
+    {
+      "path": "WindBotInfo.cs",
+      "sha256_raw_recovered": "6d53f2c67d615936994541f2ef63c507b3d70778036403564c6d1609dd87beaa",
+      "sha256_lf": "6d53f2c67d615936994541f2ef63c507b3d70778036403564c6d1609dd87beaa"
+    },
+    {
+      "path": "YGOSharp.Network/BinaryClient.cs",
+      "sha256_raw_recovered": "e4193426af41c5f7f0b478d23e682cc584e6dad5ddbd4c49d4a00e3155a387fe",
+      "sha256_lf": "e4193426af41c5f7f0b478d23e682cc584e6dad5ddbd4c49d4a00e3155a387fe"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/CtosMessage.cs",
+      "sha256_raw_recovered": "099d95fded114531636a39f87706fe7d2ca7c8a6453acdee57f04996326ee814",
+      "sha256_lf": "099d95fded114531636a39f87706fe7d2ca7c8a6453acdee57f04996326ee814"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/GameState.cs",
+      "sha256_raw_recovered": "e734bb06d0df88d456b52230ecbefcdb069450d49368ee400ff55223d7d7f27f",
+      "sha256_lf": "e734bb06d0df88d456b52230ecbefcdb069450d49368ee400ff55223d7d7f27f"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/PlayerChange.cs",
+      "sha256_raw_recovered": "7f0db51425da4f5e284f9a15b816bdcced4d1caaf64b2b828f7ceea6a3cd5505",
+      "sha256_lf": "7f0db51425da4f5e284f9a15b816bdcced4d1caaf64b2b828f7ceea6a3cd5505"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/PlayerState.cs",
+      "sha256_raw_recovered": "f7c6022c4287cd335b3bd2f41bbe15283484c59c50c79d9450cefa9dff5d3378",
+      "sha256_lf": "f7c6022c4287cd335b3bd2f41bbe15283484c59c50c79d9450cefa9dff5d3378"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/PlayerType.cs",
+      "sha256_raw_recovered": "2e6417a3aa1044209c942f37337d0e4e23966ee678283a4ab7f97d464273a45f",
+      "sha256_lf": "2e6417a3aa1044209c942f37337d0e4e23966ee678283a4ab7f97d464273a45f"
+    },
+    {
+      "path": "YGOSharp.Network/Enums/StocMessage.cs",
+      "sha256_raw_recovered": "c55f091783b4d8ed7947ca10d66bbe8859d8911c6e988101d8c2690fed01cb89",
+      "sha256_lf": "c55f091783b4d8ed7947ca10d66bbe8859d8911c6e988101d8c2690fed01cb89"
+    },
+    {
+      "path": "YGOSharp.Network/NetworkClient.cs",
+      "sha256_raw_recovered": "9c09f50f187093f72b9bdaa7bb4c0c7aa3f9615077742bbab64201dc8e866418",
+      "sha256_lf": "9c09f50f187093f72b9bdaa7bb4c0c7aa3f9615077742bbab64201dc8e866418"
+    },
+    {
+      "path": "YGOSharp.Network/Utils/BinaryExtensions.cs",
+      "sha256_raw_recovered": "1ce66c2bd492e6308ffb67da87fac39fdc5734e91807ce5aa7587d205956ec66",
+      "sha256_lf": "1ce66c2bd492e6308ffb67da87fac39fdc5734e91807ce5aa7587d205956ec66"
+    },
+    {
+      "path": "YGOSharp.Network/YGOClient.cs",
+      "sha256_raw_recovered": "120f469b374877d220fd46ee3adcf1e87a2a5e027bc9de8bb6a139109bf18c6a",
+      "sha256_lf": "120f469b374877d220fd46ee3adcf1e87a2a5e027bc9de8bb6a139109bf18c6a"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardAttribute.cs",
+      "sha256_raw_recovered": "2fa7630b96aad378d3272dc5c62d227258a327dae63b3e0cdac3ac9832bbce26",
+      "sha256_lf": "2fa7630b96aad378d3272dc5c62d227258a327dae63b3e0cdac3ac9832bbce26"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardLinkMarker.cs",
+      "sha256_raw_recovered": "4120a680e775ab3ca3550478f4f7020ec16c1e97c3f1fee735a1ea2930d84d07",
+      "sha256_lf": "4120a680e775ab3ca3550478f4f7020ec16c1e97c3f1fee735a1ea2930d84d07"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardLocation.cs",
+      "sha256_raw_recovered": "b346a8406f73e4cfd887dfe3470236cfe92e4278033ed87dc4cdd5d26ec15d67",
+      "sha256_lf": "b346a8406f73e4cfd887dfe3470236cfe92e4278033ed87dc4cdd5d26ec15d67"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardPosition.cs",
+      "sha256_raw_recovered": "af63d5a0ad140318f2ae14ff233628d0eef5a385d8b7df03568b1bbb504f3af7",
+      "sha256_lf": "af63d5a0ad140318f2ae14ff233628d0eef5a385d8b7df03568b1bbb504f3af7"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardRace.cs",
+      "sha256_raw_recovered": "05b6b2d3349f7b597e6a6784def7244512f5ad338a432996bc1c005c8e8e90e8",
+      "sha256_lf": "05b6b2d3349f7b597e6a6784def7244512f5ad338a432996bc1c005c8e8e90e8"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/CardType.cs",
+      "sha256_raw_recovered": "6c53cf9690348731dd1518b0d9bb161bfd7fb3126c5ad53b883a1ec4382f9070",
+      "sha256_lf": "6c53cf9690348731dd1518b0d9bb161bfd7fb3126c5ad53b883a1ec4382f9070"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/DuelPhase.cs",
+      "sha256_raw_recovered": "75c482f23fafaca5bf10538fdfa976528223e01a63822e9d0eca8ef0ecc0b507",
+      "sha256_lf": "75c482f23fafaca5bf10538fdfa976528223e01a63822e9d0eca8ef0ecc0b507"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/GameMessage.cs",
+      "sha256_raw_recovered": "1310eac393538d84a1c2c8784e133d6b57d91d13eb770c82f5ba4ee747930f6c",
+      "sha256_lf": "1310eac393538d84a1c2c8784e133d6b57d91d13eb770c82f5ba4ee747930f6c"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/PlayerHintType.cs",
+      "sha256_raw_recovered": "095755a2ce7fc3c82583b7d6fc8c3964fcd2e7008dc44e4d54d340c86fdbeaa3",
+      "sha256_lf": "095755a2ce7fc3c82583b7d6fc8c3964fcd2e7008dc44e4d54d340c86fdbeaa3"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper.Enums/Query.cs",
+      "sha256_raw_recovered": "c1e49615e64850688b5330c0dbf79620f30f95f8c9bed38354780d3801257035",
+      "sha256_lf": "c1e49615e64850688b5330c0dbf79620f30f95f8c9bed38354780d3801257035"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper/Card.cs",
+      "sha256_raw_recovered": "880b3ab82213d457a7a5b2384f2ca6bb909a781f6b4f2daee36a2bedd1e8fd2f",
+      "sha256_lf": "880b3ab82213d457a7a5b2384f2ca6bb909a781f6b4f2daee36a2bedd1e8fd2f"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper/CardsManager.cs",
+      "sha256_raw_recovered": "673f6f1f34b96449fb4fa1016714a78c5edc1c0a09b13b1da11639fdd46bf937",
+      "sha256_lf": "673f6f1f34b96449fb4fa1016714a78c5edc1c0a09b13b1da11639fdd46bf937"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper/NamedCard.cs",
+      "sha256_raw_recovered": "b40205f1ed33ea8f28675c066314fb0c69228d11af4e5e0efa0c32ebff377bfa",
+      "sha256_lf": "b40205f1ed33ea8f28675c066314fb0c69228d11af4e5e0efa0c32ebff377bfa"
+    },
+    {
+      "path": "YGOSharp.OCGWrapper/NamedCardsManager.cs",
+      "sha256_raw_recovered": "23786212cb70a8633dfa8be6788fe704a39b3af07930b6f3a1a818da0c791b63",
+      "sha256_lf": "23786212cb70a8633dfa8be6788fe704a39b3af07930b6f3a1a818da0c791b63"
+    }
+  ],
+  "patch_sha256": "3a70cc5b07571251a7ae223fe0c9fd8aac1e26230515a563d082b5aa0560ab13",
+  "packages_observed": {
+    "System.Configuration.ConfigurationManager/8.0.0": {
+      "type": "package",
+      "sha512": "JlYi9XVvIREURRUlGMr1F6vOFLk7YSY4p1vHo4kX3tQ0AGrjqlRWHDi66ImHhy6qwXBG3BJ6Y1QlYQ+Qz6Xgww=="
+    },
+    "System.Diagnostics.EventLog/8.0.0": {
+      "type": "package",
+      "sha512": "fdYxcRjQqTTacKId/2IECojlDSFvp7LP5N78+0z/xH7v/Tuw5ZAxu23Y6PTCRinqyu2ePx+Gn1098NC6jM6d+A=="
+    },
+    "System.Security.Cryptography.ProtectedData/8.0.0": {
+      "type": "package",
+      "sha512": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+    },
+    "System.Security.Permissions/8.0.0": {
+      "type": "package",
+      "sha512": "v/BBylw7XevuAsHXoX9dDUUfmBIcUf7Lkz8K3ZXIKz3YRKpw8YftpSir4n4e/jDTKFoaK37AsC3xnk+GNFI1Ow=="
+    },
+    "System.Windows.Extensions/8.0.0": {
+      "type": "package",
+      "sha512": "Obg3a90MkOw9mYKxrardLpY2u0axDMrSmy4JCdq2cYbelM2cUwmUir5Bomvd1yxmPL9h5LVHU1tuKBZpUjfASg=="
+    }
+  }
+}

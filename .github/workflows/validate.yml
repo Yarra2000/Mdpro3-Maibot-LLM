@@ -27,3 +27,4 @@ jobs:
       - run: python -m compileall -q plugins/mai-play-ygo-linux
       - run: python plugins/mai-play-ygo-linux/tests/test_protocol.py
       - run: python plugins/mai-play-ygo-linux/tests/test_runtime_inventory.py
+      - run: python plugins/mai-play-ygo-linux/tests/test_public_windbot_source.py

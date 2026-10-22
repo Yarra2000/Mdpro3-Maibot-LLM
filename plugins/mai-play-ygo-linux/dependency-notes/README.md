@@ -26,12 +26,66 @@
 cards.cdb  a873286f37264908d57b4b5495d7113daa4d01ad88a6cee0970c98ac6b404a12
 ```
 
-下列原始文件从部署目录逐字复制，保留构建历史，未重新执行其下载、构建或覆盖步骤：
+下列原始文件从部署目录逐字复制，保留构建历史。它们的旧下载或覆盖步骤不属于下节经过验证的重建流程：
 
 - [本地 WindBot 说明](windbot-local.original.md)：来源为 `clients/windbot/README.md`。
 - [本地 Linux 构建说明](windbot-local-build.original.md)：来源为 `clients/windbot/BUILD.md`。
 - [公共服 WindBot 说明](windbot-public.original.md)：来源为 `clients/windbot-0x1362/README.md`。
 
-原始文档中的相对链接对应原部署目录。公共服说明记录了 Brain 补丁及额外兼容修复，但没有完整固定源码提交和构建清单；本地构建说明还从浮动 master 获取 SQLite 源码、使用浮动 SDK 镜像。因此这些文档目前不能保证重建出相同 DLL。下一步需找回源码树、全部修改及固定版本，再在独立环境重建并验证。
+后续用户另提供了 [公共服构建记录](windbot-public-build.original.md)，原文件为 `BUILD.md`。其产物哈希与本次线上快照一致，补充了补丁顺序、行尾处理、编译参数以及手工修改清单。原文件按提供内容保存，后续独立重建见下节；未执行生产覆盖步骤。
+
+该记录指出完整工作副本在 `/tmp/windbot-full`，上游准确 commit 未记录；若干全动作 Hook 是手工修改。仓库旧的 `executors/MaiBotBrain.cs` 也缺少文档列出的 `BrainFullControl`、`AskBattleChoice`、`AskCardSelection` 等入口。下节记录了工作副本恢复结果；旧文件继续保留供原执行器流程参考，公共服请使用新的完整补丁。
+
+原始文档中的相对链接对应原部署目录。本地构建说明仍从浮动 master 获取 SQLite 源码、使用浮动 SDK 镜像；下列公共服重建步骤已固定这两项。最初获取 tarball 的准确提交仍未知，新指定的是经文件比对验证的重建基线，不冒充原始获取记录。
 
 本次没有启动测试对局、验证 Brain 通道或执行完整插件测试。pytest 在采集解释器中未安装，历史“293 passed”没有在本次复核。该快照不能证明服务进程正在使用相同磁盘配置。
+
+## 公共服源码恢复与重建
+
+从服务器宿主机 `/tmp/windbot-full` 恢复了 181 个源码及构建文件，另补齐 `SR.resx` 引用的两个 XML 资源，共 183 个输入。完整源码快照已保存到维护者 Windows 的本地恢复目录；仓库只保存插件修改形成的完整补丁和文件清单，不上传运行二进制。
+
+对照上游 `IceYGO/windbot` 的固定提交 `dec0535f8669dca01457a898890a968139711b19`，8 个文件有内容修改，另新增 3 个 Brain 源文件；原先 181 个文件中的其余 170 个文件在统一 CRLF/LF 后一致。两个 XML 资源也已与实际工作副本比对。
+
+- [`public-linux-full-control.patch`](../executors/public-linux-full-control.patch)：一次性完整补丁，包含旧补丁、全动作手工修改、兼容修复和 Linux SDK 工程转换。
+- [`public-linux-source-manifest.json`](../executors/public-linux-source-manifest.json)：183 个输入的原始与 LF 规范化 SHA-256、完整补丁哈希、固定上游提交、SDK 镜像 digest、SDK 8.0.426 和五个 NuGet 包的版本及哈希。
+- [`public-rebuild-2026-10-22.json`](public-rebuild-2026-10-22.json)：独立临时目录重建与 DLL 静态比较结果。
+
+在新的 Linux 工作目录中重建，先设置插件的绝对路径（不是正在运行的客户端目录）：
+
+```bash
+PLUGIN=/absolute/path/to/mai-play-ygo-linux
+git clone --filter=blob:none --no-checkout https://github.com/IceYGO/windbot.git upstream
+mkdir rebuilt
+git -C upstream archive dec0535f8669dca01457a898890a968139711b19 | tar -x -C rebuilt
+
+# 原构建使用 LF；在应用完整补丁前规范化这些文本文件。
+python3 - <<'PY'
+from pathlib import Path
+for path in Path('rebuilt').rglob('*'):
+    if path.is_file() and path.suffix.lower() in {'.cs', '.csproj', '.config'}:
+        path.write_bytes(path.read_bytes().replace(b'\r\n', b'\n'))
+PY
+
+git -C rebuilt apply --check "$PLUGIN/executors/public-linux-full-control.patch"
+git -C rebuilt apply "$PLUGIN/executors/public-linux-full-control.patch"
+python3 "$PLUGIN/tools/check_public_windbot_source.py" rebuilt
+
+docker run --rm -v "$PWD/rebuilt:/src" -w /src \
+  mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f \
+  dotnet publish WindBot.csproj -c Release -r linux-x64 --self-contained true -o publish
+```
+
+源码检查应报告 `expected_files: 183`，其余三项列表为空。它还会拒绝清单之外的额外编译输入，忽略工程明确排除的 `BotWrapper/` 和构建输出目录。不要叠加旧四个补丁，不要用旧 `executors/MaiBotBrain.cs` 覆盖完整补丁产生的文件。
+
+本次 SDK 发布成功，五个 NuGet 包的版本与哈希均与原工作副本的 `project.assets.json` 一致。新 DLL 与线上 DLL 均为 2,547,200 字节，但原始 SHA-256 不同：
+
+```text
+线上   703476260a7f10c7844b6097facc082b7a0845d606dbb717d211c5bdce7e1543
+重建   6689080fd4706ea4553da88fe95e98c35ce3a2efb42cf4da0cb6d2f696771acf
+```
+
+通过解析 PE/CLR 元数据位置逐字节比较，72 个差异字节全部位于 COFF 时间戳、模块 GUID、CodeView 调试标识、调试目录时间戳及 PDB 校验和。仅屏蔽这些字段后，DLL 其余所有字节一致，比较过程没有加载或执行程序集。此结果证明本次重建的代码区域一致，不宣称原始二进制哈希完全复现，也不替代受控对局测试。
+
+`/tmp/windbot-full/publish/WindBot.dll` 与线上 DLL 哈希一致。重建发生在单独的临时目录，没有替换生产客户端、改动插件配置或重启服务。构建有旧 SQLite API 的弃用警告，无编译错误。
+
+下一步在测试实例验证 Brain 问答、选卡和超时行为，再接入龙女仆 Combo。发布时保留独立的 Decks、Dialogs、卡库、SQLite 库和许可证；不要直接把测试产物覆盖到生产目录。
