@@ -258,6 +258,23 @@ class CardDatabase:
             )
         return details
 
+    def effect_description(self, card_id: int, description: int) -> Optional[str]:
+        """读取客户端描述编号对应的 str1..str16；不猜系统提示或其他卡的效果。"""
+        if not self.available or card_id <= 0 or description == -1 or not -(2**31) <= description <= 0xFFFFFFFF:
+            return None
+        # 协议使用 32 位有符号数；负的卡片描述编号要先恢复无符号值。
+        code = description & 0xFFFFFFFF
+        if code >> 4 != card_id:
+            return None
+        column = "str" + str((code & 15) + 1)
+        connection = self._ensure_connection()
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(texts)")}
+        if column not in columns:
+            return None
+        row = connection.execute(f"SELECT {column} FROM texts WHERE id = ?", (card_id,)).fetchone()
+        text = str(row[0] or "").strip() if row else ""
+        return " ".join(text.split()) if text else None
+
     def unknown_ids(self, card_ids: List[int]) -> List[int]:
         """找出本地卡库里查不到的卡 ID（去重、保持出现顺序）。
 

@@ -2,7 +2,7 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "a53db453a32237002155ae7668f9cfe1c0757f14c3a019a278457b35a250e8fd",
+  "patch_sha256": "29281dc6a16303910628bd1f33a86f3789b1122bb32ecc9f31ae38427894a764",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
@@ -12,7 +12,7 @@
     {
       "path": "Game/AI/MaiBotBrain.cs",
       "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
-      "sha256_lf": "e7f95c7662a781297d057f6102dfb9ed6b1d0e822dc6eb789ae95bb34d717a54"
+      "sha256_lf": "50a363267900033242c7fc095473eb0a4e84f06606303df2c6cb85952a976061"
     },
     {
       "path": "Game/ClientCard.cs",
@@ -23,9 +23,14 @@
       "path": "Game/GameAI.cs",
       "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
       "sha256_lf": "453df5ecb2ec3bb2d8727ff0a433653b2c4516e41fecea6a83836c3dd72059f8"
+    },
+    {
+      "path": "Game/GameBehavior.cs",
+      "before_sha256_lf": "a2823f3b7db65747503123843152baae6338ab26b0e3433e88c79854365a493a",
+      "sha256_lf": "2f8a333400b361ac5d45fc03703dea207247b4de915b80df0f03f02463cc1de3"
     }
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "Incremental plugin-owned state export overlay on the recovered 183-input public Linux source; historical baseline remains unchanged."
+  "notes": "State export and EffectYn source/description overlay on the recovered 183-input public Linux source; state schema remains version 1."
 }

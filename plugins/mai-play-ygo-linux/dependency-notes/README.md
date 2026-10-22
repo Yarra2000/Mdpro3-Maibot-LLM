@@ -120,3 +120,9 @@ python3 "$PLUGIN/tools/board_state_contract.py" \
 Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及五类 `.q/.a` 问答和Python提示，不替代真实网络包重放、真实卡片规则结算或胜率评估。
 
 本次结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。没有替换线上客户端、运行配置或重启服务。CI另从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
+
+### EffectYn 来源修复（1.2.6）
+
+上述记录是历史基线。当前局面增量补丁另包含效果确认来源修复：`GameBehavior.OnSelectEffectYn` 传递来源卡与未经兼容转换的描述编号，`AskSimpleChoice` 将控制者、区域与序号一并写入问题。Python 从卡库提示列解析效果，无法解析时保留编号与来源卡文，不猜效果顺序。清单扩展为5个变更文件，合并后仍是184个构建输入；原完整基线不改动，重建命令保持不变。
+
+最新测试记录见 [效果来源修复](effect-context-fix-2026-10-22.json)。实际 DLL 探针共11次问答，新增同一卡的两个效果和墓地触发，验证真实报文的“发动/不发动”值为1/0；原选项下标0/1/2与隐藏身份遮挡检查继续执行。旧 DLL 能复现缺少来源的问题，新 DLL 全部通过。这里只验证信息传递与响应契约，不据此声称棋力或胜率提升。

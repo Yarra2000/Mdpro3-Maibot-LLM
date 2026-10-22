@@ -1,0 +1,241 @@
+{
+  "date": "2026-10-22",
+  "issue": "EffectYn omitted source card and effect description.",
+  "fixed_dll_sha256": "d3f39068cecbf6cf68331fd657ee55435a4ce8d418b0c304b902382fb36278bf",
+  "previous_dll_sha256": "c3f3d1268d95673aeea91835e3f60164fb598447eee4c10fd77a97c1c18a9d17",
+  "debug_build": true,
+  "release_build": true,
+  "old_dll_reproduced_missing_source": true,
+  "contract": {
+    "success": true,
+    "windbot_sha256": "d3f39068cecbf6cf68331fd657ee55435a4ce8d418b0c304b902382fb36278bf",
+    "questions": 11,
+    "option_wire_responses": [
+      0,
+      1,
+      2
+    ],
+    "effect_wire_responses": [
+      1,
+      0,
+      1
+    ],
+    "snapshot_version": 1,
+    "synthetic_card_cache": true,
+    "redaction": true,
+    "dynamic_queries": true,
+    "counters": true,
+    "history_bounded": true,
+    "history_isolated": true,
+    "history_reset": true,
+    "no_retroactive_reveal": true,
+    "lp_delta": true,
+    "stats": {
+      "asked": 11,
+      "answered": 11,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 0,
+      "unsupported": 0,
+      "knowledge_injected": 0,
+      "deck_preview_injected": 0,
+      "state_snapshots": 11,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_idle_action": 1,
+      "kind_select_card": 1,
+      "kind_select_yesno": 1,
+      "kind_disable_target": 1,
+      "kind_chain_choice": 1,
+      "kind_select_option": 3,
+      "kind_select_effectyn": 3
+    },
+    "samples": [
+      {
+        "kind": "idle_action",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_card",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_yesno",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "disable_target",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "chain_choice",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_effectyn",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "source_card": 102,
+        "effect_description": 1632,
+        "source_in_prompt": true
+      },
+      {
+        "kind": "select_effectyn",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "source_card": 102,
+        "effect_description": 1633,
+        "source_in_prompt": true
+      },
+      {
+        "kind": "select_effectyn",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "source_card": 104,
+        "effect_description": 221,
+        "source_in_prompt": true
+      }
+    ],
+    "model_calls": 0,
+    "game_server_connections": 0
+  },
+  "combo_rebinding": {
+    "revision": 2,
+    "cards_reviewed": 12,
+    "unchanged_fingerprints": 11,
+    "updated_card": "laundry",
+    "review": "Laundry retains top-three random milling and Level 7 battle-phase change; five existing routes checked against all 12 current card texts.",
+    "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400"
+  },
+  "scope": "No gameplay strength claim; activation remains a model choice among server options."
+}

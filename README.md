@@ -2,7 +2,7 @@
 
 为已部署的 MaiBot 增加可维护的龙女仆策略数据、对局适配和回归测试。
 
-已从用户指定部署导入 `mai-play-ygo-linux` 1.1.0 源码，位于 `plugins/mai-play-ygo-linux/`，当前开发版为 1.2.5。包含对局、模型桥接、WebUI、训练、执行器扩展及测试；MaiBot 和 MDPro3 主体代码、客户端二进制、生产配置与日志未纳入。导入范围和安装要求见 [源码导入说明](plugins/mai-play-ygo-linux/SOURCE_IMPORT.md)。群内发送 `/打牌帮助` 可查看指令；独立模型接口的配置见[插件说明](plugins/mai-play-ygo-linux/README.md#llm-全权出牌与赛后复盘实验)。
+已从用户指定部署导入 `mai-play-ygo-linux` 1.1.0 源码，位于 `plugins/mai-play-ygo-linux/`，当前开发版为 1.2.6。包含对局、模型桥接、WebUI、训练、执行器扩展及测试；MaiBot 和 MDPro3 主体代码、客户端二进制、生产配置与日志未纳入。导入范围和安装要求见 [源码导入说明](plugins/mai-play-ygo-linux/SOURCE_IMPORT.md)。群内发送 `/打牌帮助` 可查看指令；独立模型接口的配置见[插件说明](plugins/mai-play-ygo-linux/README.md#llm-全权出牌与赛后复盘实验)。
 
 根目录的 Combo JSON 是此前拟定的执行格式草案，目前仍未接入。现已另行实现插件内的 [Combo 知识格式与五条基础路线](plugins/mai-play-ygo-linux/knowledge/README.md)：作为参考资料接入现有 LLM 决策，默认关闭，需要准确卡库绑定；不直接生成游戏动作。
 
