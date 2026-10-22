@@ -63,6 +63,7 @@ from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, p
 # ⚠ 这里原来还导入 `BUILTIN_GROUP`（"按内置卡组解析某副牌"的伪群号）：
 # 它的消费者是已删的 `/优化卡组` `/挑脚本` `/写打法` `/出牌模式`，所以一并去掉。
 from .duel.deckpool import DeckPool, DeckPoolError, StoredDeck
+from .duel.deck_preview import DeckPreview, load_deck_preview
 from .duel.lessons import Lesson, LessonStore
 from .duel.remote import RemoteDeckError, filter_deck
 from .duel.field_image import (
@@ -77,6 +78,7 @@ from .duel.windbot_decks import (
     AUTO_DECK_STYLE,
     GENERIC_DECK_STYLE,
     GENERIC_STYLE_NAME,
+    WIND_BOT_DECK_NAMES,
     load_available_decks,
     pick_best_match,
 )
@@ -174,7 +176,7 @@ class PluginSectionConfig(PluginConfigBase):
     __ui_order__ = 0
 
     enabled: bool = Field(default=False, description="是否启用插件")
-    config_version: str = Field(default="1.8.0", description="配置版本")
+    config_version: str = Field(default="1.9.0", description="配置版本")
     # 版本号提升是有意的：1.2.0 起新增 `[llm]`（三个用途的模型与超时）、`[training]`（训练功能）、
     # `[webui]`（插件自带面板）三节，并把 `duel.brain_model` / `duel.brain_timeout_ms`
     # 移成 `llm.decision_model` / `llm.decision_timeout_ms`（老键会被静默忽略）。
@@ -392,6 +394,16 @@ class LlmConfig(PluginConfigBase):
             "实测模型答复 0.6~0.9 秒，所以 2500 是「够用且不会拖住对局」的余量；"
             "调大之前想清楚：对手回合的等待预算一共只有 15 秒"
         ),
+    )
+    deck_preview_enabled: bool = Field(
+        default=True,
+        description="【开局卡组预览】开房前让决策模型阅读本局整副实际卡表和卡文，生成简短打法提要。每局增加一次模型调用；后续每步决策携带全卡表计数与提要。",
+    )
+    deck_preview_timeout_seconds: float = Field(
+        default=20.0,
+        ge=0.1,
+        le=25.0,
+        description="【开局卡组预览】最多等待秒数（默认20，上限25）。预览超时或失败仍保留全卡表供后续判断，不阻止开房。",
     )
     decision_style: str = Field(
         default="aggressive",
@@ -1657,8 +1669,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                             exe,
                         )
                 # 决策层要在 session.start() 之前起：BrainFile 是 WindBot 的启动参数。
-                brain_prefix = await self._start_room_brain(stream_id, deck)
-                config = self._build_session_config(stream_id, brain_prefix, deck)
+                # 先确定公共服过滤后的实际卡表，预览与 WindBot 必须读同一份。
+                config = self._build_session_config(stream_id, None, deck)
+                brain_prefix = await self._start_room_brain(stream_id, deck, session_config=config)
+                config.brain_file = brain_prefix
                 candidate = DuelSession(
                     config,
                     group_id=group_id,
@@ -3454,12 +3468,13 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             return False
         return bool(self.config.duel.brain_idle_choice)
 
-    async def _start_room_brain(self, stream_id: str, deck: Optional[StoredDeck] = None) -> Optional[Path]:
+    async def _start_room_brain(
+        self, stream_id: str, deck: Optional[StoredDeck] = None, *, session_config: Optional[SessionConfig] = None
+    ) -> Optional[Path]:
         """起这一局的答复任务，返回问答前缀；不起时返回 None（调用方据此不起决策层）。
 
-        **是 async 的、而且会在开房之前把预热走完**：预热与第一次提问撞在一起时，那条提问会
-        被在途的预热拖过等待上限（实测：走插件真实链路的一局里唯一一次提问就是这个原因超时的）。
-        预热本身最多等 ``_WARMUP_LIMIT_SECONDS``，超时就放弃（正式提问有熔断兜底）。
+        开房前先让模型读全卡组；这次调用同时预热，完成或到达上限后才启动 WindBot。
+        无法取得可靠卡表时只走原有预热，不猜测或沿用其他房间的构筑。
         """
 
         wants_target, wants_gate = self._brain_switches_for(deck)
@@ -3471,6 +3486,24 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             self._stop_room_brain(stream_id)
 
         prefix = self._brain_prefix(stream_id)
+        preview = None
+        if self.config.llm.deck_preview_enabled:
+            actual_file = session_config.bot_deck_file if session_config is not None else None
+            if actual_file is None and deck is not None:
+                actual_file = deck.ydk_path
+            if actual_file is None and session_config is not None:
+                stem = WIND_BOT_DECK_NAMES.get(session_config.windbot_deck)
+                windbot_dir = session_config.remote_windbot_dir or session_config.windbot_dir
+                if stem is not None:
+                    actual_file = windbot_dir / "Decks" / f"{stem}.ydk"
+            if actual_file is not None:
+                snapshot = Path(f"{prefix}.deck.ydk")
+                preview = await self._preview_room_deck(actual_file, snapshot_path=snapshot)
+                if preview is not None and session_config is not None:
+                    # 默认脚本卡组也明确传同一张卡表，不让预览与进房资源走两条路径。
+                    session_config.bot_deck_file = snapshot
+            elif self._logger is not None:
+                self._logger.warning("【开局卡组预览】未确定实际卡表，跳过预览")
         # ⚠ Python 侧的等模型上限要比 WindBot 那边**短 400 毫秒**：超时必须由这一侧先发现
         # 并记账（`timed_out` 计数是排查"决策层是不是在拖时间"的唯一凭据），否则 WindBot
         # 已经放弃、这边还在等，日志里什么都看不见。
@@ -3501,22 +3534,21 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             style=self.config.llm.decision_style,
             extra_context=extra_context,
             combo_knowledge=knowledge,
+            deck_preview=preview,
         )
         task = asyncio.create_task(bridge.run(), name=f"mai-play-ygo-brain-{stream_id}")
         self._brains[stream_id] = (bridge, task)
-        # 预热一次并**等它走完再开房**：首次调用要多付约 1.2 秒（宿主懒加载模型配置 + 建连），
-        # 而 WindBot 一进房就开始打——不预热则一局的第一次提问最容易白等。
-        # ⚠ 但也不能把它挂成"后台任务"就算了：那样它会和第一次正式提问**在途撞车**，
-        # 反而把那次提问拖过等待上限（走插件真实链路的一局里就是这样超时掉的）。
-        # 所以这里 await，并且加一个上限——预热本身不值得让开局等太久。
-        try:
-            await asyncio.wait_for(self._warmup_brain(stream_id), timeout=_WARMUP_LIMIT_SECONDS)
-        except asyncio.TimeoutError:
-            if self._logger is not None:
-                self._logger.warning(
-                    "决策层预热超过 %.0f 秒仍未返回，不再等它（正式提问有自己的超时与熔断）",
-                    _WARMUP_LIMIT_SECONDS,
-                )
+        # 全卡组预览已经走过同一个模型通道，不再重复问“就绪”。无法读到卡表或显式
+        # 关闭预览时才走旧预热；仍须等它走完，避免与第一条正式问题争用模型连接。
+        if preview is None:
+            try:
+                await asyncio.wait_for(self._warmup_brain(stream_id), timeout=_WARMUP_LIMIT_SECONDS)
+            except asyncio.TimeoutError:
+                if self._logger is not None:
+                    self._logger.warning(
+                        "决策层预热超过 %.0f 秒仍未返回，不再等它（正式提问有自己的超时与熔断）",
+                        _WARMUP_LIMIT_SECONDS,
+                    )
         if self._logger is not None:
             self._logger.info(
                 "LLM 决策层已启动：前缀 %s｜全权出牌 %s｜目标选择 %s｜闸门 %s｜模型 %s｜档位 %s｜等答复上限 %.1fs",
@@ -3529,6 +3561,45 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 timeout,
             )
         return prefix
+
+    async def _preview_room_deck(self, path: Path, *, snapshot_path: Optional[Path] = None) -> Optional[DeckPreview]:
+        """开房前读一遍全卡组；失败保留卡表，不能把预览摘要当成固定动作。"""
+
+        try:
+            preview = load_deck_preview(path, self._card_db)
+            if snapshot_path is not None:
+                # 固定读取到的同一份卡表；保留原始顺序给引擎，但不把顺序提供给模型。
+                snapshot_path.write_text(preview.deck_text, encoding="utf-8", newline="\n")
+        except (OSError, UnicodeError, ValueError, DeckCodeError, CardDatabaseError) as exc:
+            if self._logger is not None:
+                self._logger.warning("【开局卡组预览】读取失败：%s", exc)
+            return None
+        started = time.monotonic()
+        try:
+            result = await asyncio.wait_for(
+                self.ctx.llm.generate(
+                    prompt=preview.review_prompt(),
+                    model=self.config.llm.decision_model.strip(),
+                    temperature=0.0,
+                    max_tokens=1000,
+                ),
+                timeout=float(self.config.llm.deck_preview_timeout_seconds),
+            )
+            text = result.get("response") if isinstance(result, dict) and result.get("success") else None
+            preview = preview.with_summary(text, status="completed") if isinstance(text, str) and text.strip() else preview.with_summary("", status="failed")
+        except asyncio.TimeoutError:
+            preview = preview.with_summary("", status="timed_out")
+        except Exception:  # noqa: BLE001  模型不可用不阻断开房，完整卡表仍进入后续决策
+            preview = preview.with_summary("", status="failed")
+            if self._logger is not None:
+                self._logger.warning("【开局卡组预览】模型调用失败", exc_info=True)
+        if self._logger is not None:
+            self._logger.info(
+                "【开局卡组预览】状态 %s｜构筑 %s｜缺卡文 %s｜截断卡文 %s｜%.2fs｜提要 %s",
+                preview.status, preview.fingerprint[:12], len(preview.missing_codes),
+                len(preview.truncated_codes), time.monotonic() - started, preview.summary or "（无，后续仍提供全卡表）",
+            )
+        return preview
 
     async def _warmup_brain(self, stream_id: str) -> None:
         """开局前把模型这条路"走通一次"，免得第一次真正的提问撞上冷启动。
