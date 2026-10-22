@@ -53,6 +53,7 @@ import time
 import uuid
 
 from .duel import card_images
+from .config_ui import improve_config_schema
 from .duel.brain_bridge import BrainBridge
 from .duel.builtin_decks import builtin_decks
 from .duel.cards import CardDatabase, CardDatabaseError
@@ -335,21 +336,11 @@ class WikiConfig(PluginConfigBase):
 
 
 class LlmConfig(PluginConfigBase):
-    """模型配置：这一节**只写模型名**——填宿主 `config/model_config.toml` 里那个模型的 `name`
-    （`[[models]]` 里可以随意命名的那个字段），**不是 `model_identifier`**：
-    后者是发给供应商的标识符；两者常常不一样（`name` 是你自己起的名字，identifier 是发给供应商的那个串）。
-    写错会在调用时被宿主拒掉（`未找到名为 'xxx' 的模型`），插件把原因原样记进日志与训练记录。
+    """模型任务配置：填写宿主 model_task_config 的任务名，如 utils。
 
-    三个用途各管一件事，互不借用：
-
-    * **总结**——打完一局把机读复述写成一段人话（`duel.summarize_with_ai` 打开时才用）；
-    * **决策/出牌**——全权出牌时每一步选动作、阻抗时点选目标；
-    * **复盘**——打完一局分析自己的决策、写进知识库（`llm.review_model`）；
-    * **训练**——训练功能里的 combo 推演、写脚本与写结论。
-
-    模型名一律留空＝跟宿主的默认插件任务走：宿主把插件的默认任务定为 `utils`，
-    也就是 `[model_task_config.utils]` 那一组模型（不是"专门给插件配的一只"）。
-    超时时间由插件自己执行（宿主那侧没有超时参数），超时只影响这一次调用，不影响对局本身。
+    留空使用 utils；实际模型由任务的 model_list 选择。出牌、结果润色、
+    赛后复盘和训练可以分别使用不同任务，不填写 models 条目的模型名称。
+    等待上限同时受宿主和模型接口时限约束；超时不改变对局的合法动作。
     """
 
     __ui_label__ = "模型"
@@ -963,6 +954,11 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     """
 
     config_model = MaiPlayYgoConfig
+
+    @classmethod
+    def build_config_schema(cls, **metadata: Any) -> Dict[str, Any]:
+        """使用宿主支持的标签页与控件展示配置，保持运行配置不变。"""
+        return improve_config_schema(super().build_config_schema(**metadata))
 
     def __init__(self) -> None:
         """初始化插件状态。"""
