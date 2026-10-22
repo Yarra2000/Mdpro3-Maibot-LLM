@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +15,8 @@ using WindBot.Game;
 using WindBot.Game.AI;
 using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
+using YGOSharp.Network;
+using YGOSharp.Network.Enums;
 
 internal sealed class StateProbeExecutor : Executor
 {
@@ -159,9 +164,43 @@ internal static class Program
         ClientCard target = MaiBotBrain.PickDisableTarget(new List<ClientCard> { opponent, duel.Fields[1].MonsterZone[1] }, first, duel);
         int chain = MaiBotBrain.AskChainChoice(new List<ClientCard> { Make(14558127, 0, CardLocation.Hand, 2, 8), Make(97268402, 0, CardLocation.Hand, 3, 8) }, new List<int> { -1, -1 }, duel);
         Require(idle == 1 && yesno == 1 && target == opponent && chain == 0 && selected != null && selected.Select(card => card.Id).SequenceEqual(new int[] { 101, 107 }), "Five real question entry points did not round trip");
+        // Exercise the real packet handler and inspect its wire response. Description IDs
+        // are deliberately large: sending one instead of a zero-based index caused MSG_RETRY.
+        for (int choice = 1; choice <= 3; ++choice)
+        {
+            using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
+            {
+                listener.Start();
+                using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+                {
+                    sender.Connect(listener.LocalEndpoint);
+                    using (Socket receiver = listener.AcceptSocket())
+                    using (NetworkStream wire = new NetworkStream(receiver, false))
+                    using (BinaryReader response = new BinaryReader(wire))
+                    {
+                        receiver.ReceiveTimeout = 5000;
+                        YGOClient connection = new YGOClient(new NetworkClient(sender));
+                        GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
+                        typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
+                        typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
+                        using (MemoryStream packet = new MemoryStream())
+                        {
+                            BinaryWriter writer = new BinaryWriter(packet);
+                            writer.Write((byte)0); writer.Write((byte)3);
+                            writer.Write(404976096); writer.Write(404976097); writer.Write(404976098);
+                            packet.Position = 0;
+                            typeof(GameBehavior).GetMethod("OnSelectOption", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behavior, new object[] { new BinaryReader(packet) });
+                        }
+                        Require(response.ReadUInt16() == 5 && response.ReadByte() == (byte)CtosMessage.Response, "Invalid option response framing");
+                        Require(response.ReadInt32() == choice - 1, "Option response must contain zero-based index, not description ID");
+                        connection.Close();
+                    }
+                }
+            }
+        }
         string loaded = typeof(MaiBotBrain).Assembly.Location;
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 5, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 8, option_wire_responses = new int[] { 0, 1, 2 }, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }
