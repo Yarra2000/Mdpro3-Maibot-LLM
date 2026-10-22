@@ -29,6 +29,7 @@ import os
 import time
 
 from .cards import CardDatabase, CardDatabaseError
+from .combo_knowledge import ComboKnowledge
 
 
 #: 发起一次模型调用的函数：返回答复文本；返回 None / 抛异常都算"没答上来"。
@@ -63,6 +64,7 @@ class BridgeStats:
     timed_out: int = 0
     failed: int = 0
     unsupported: int = 0
+    knowledge_injected: int = 0
     by_kind: Dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> Dict[str, Any]:
@@ -75,6 +77,7 @@ class BridgeStats:
             "timed_out": self.timed_out,
             "failed": self.failed,
             "unsupported": self.unsupported,
+            "knowledge_injected": self.knowledge_injected,
         }
         data.update({f"kind_{key}": value for key, value in self.by_kind.items()})
         return data
@@ -241,6 +244,7 @@ class BrainBridge:
         max_answers: int = 0,
         style: str = "normal",
         extra_context: Sequence[str] = (),
+        combo_knowledge: Optional[ComboKnowledge] = None,
     ) -> None:
         self._prefix = Path(prefix)
         self._generate = generate
@@ -254,6 +258,8 @@ class BrainBridge:
         self._style = normalize_decision_style(style, logger)
         #: 历史教训（由知识库按卡组检索出来）；每次提问前拼在提示词最前面。
         self._extra_context = tuple(str(line).strip() for line in extra_context if str(line).strip())
+        #: 本局固定的 JSON 路线快照；只补充资料，不替代候选校验或直接写动作。
+        self._combo_knowledge = combo_knowledge
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -350,6 +356,15 @@ class BrainBridge:
         if prompt is None:
             return
 
+        recipe_ids = ()
+        if self._combo_knowledge is not None:
+            context, recipe_ids = self._combo_knowledge.render(question)
+            if context:
+                prompt = context + "\n" + prompt
+                self._stats.knowledge_injected += 1
+                if self._logger is not None:
+                    self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
+
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
@@ -363,7 +378,7 @@ class BrainBridge:
                     self._cache.pop(next(iter(self._cache)))
                 self._cache[digest] = answer
 
-        self._write_answer(question, answer, prompt=prompt, kind=kind)
+        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids)
 
     async def _read_question(self) -> Optional[Dict[str, str]]:
         """读问题文件；读到半写状态就等一下重试（C# 是整份重写，存在被读一半的窗口）。"""
@@ -416,7 +431,7 @@ class BrainBridge:
             return None
         return text
 
-    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str) -> None:
+    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
         answer = self._normalize_answer(kind, raw, question)
@@ -451,6 +466,8 @@ class BrainBridge:
                 "answer": answer,
                 "prompt": prompt,
                 "created_at": time.time(),
+                "combo_recipe_ids": list(recipe_ids),
+                "combo_revision": self._combo_knowledge.revision if recipe_ids and self._combo_knowledge is not None else "",
             }
         )
         if len(self._history) > 200:
