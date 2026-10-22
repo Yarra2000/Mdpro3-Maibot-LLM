@@ -1,0 +1,354 @@
+# 麦麦玩游戏王（Linux / MDPro3 / 公共服）
+
+让麦麦在 **Linux** 上和群友打游戏王。支持两种模式：
+
+| 模式 | 对局服务器 | 协议 | 出牌大脑 | 需要端口映射吗 |
+|---|---|---|---|---|
+| **公共服（当前启用）** | `mygo.superpre.pro:888` 这类现成 YGOPro 服 | **0x1362** | `clients/windbot-0x1362/WindBot` | **不需要** |
+| 本地开房（备用） | 插件自己起 MDPro3 的 `libygoserver.so` | 0x1361 | `clients/windbot/WindBot` | 需要把 17920 映射到宿主机 |
+
+当前配置是**公共服模式**：插件不再本地开内核，也不占 17920；麦麦直接连
+`mygo.superpre.pro:888`，用随机房间密码占房主，群友在 MDPro3 里选同一台服务器、
+输同一个密码进来，人齐后麦麦自动开始。
+
+> 这是 [mai-play-ygo](https://github.com/erhan111119/mai-play-ygo) 的 Linux 移植版，
+> 不依赖 Wine / mono / Windows。
+> 公共服模式复用原插件的闸门 / 协议 / 记录器 / 查房 / 卡组池 / 面板，只把「对局内核 +
+> 出牌大脑」换成 Linux 可用的组合。
+
+## 公共服模式怎么用
+
+1. 群里说“想打牌”，或发 `/开房`；
+2. 插件会发：
+
+   ```text
+   服务器 mygo.superpre.pro:888
+   房间密码 xxxx
+   ```
+
+3. 群友在 **MDPro3** 的「联机」里选「超先行服」（或手动填 `mygo.superpre.pro:888`），
+   加入房间时填上面的密码；
+4. 麦麦先连进去占房主；群友进来并点准备后，麦麦会自动点开始；
+   如果群友比麦麦先到、房主是群友，请在房间里点「开始」；
+5. 打完插件把胜负与过程复述发回群里。
+
+**不需要**把 17920 映射到宿主机，也**不需要** `maibot-ygo-gate` 这类旁路容器——
+这是和本地开房模式最大的区别。
+
+## 公共服模式的两个“暗坑”（已经处理）
+
+### 1. 协议必须是 0x1362
+
+公共服（`mygo.superpre.pro`）的版本是 **0x1362**；本地 MDPro3 的
+`libygoserver.so` 是 **0x1361**。混用会分别表现为：
+
+- 0x1361 客户端连公共服：服务器回 `STOC_ERROR_MSG`（版本不兼容）并断开；
+- 0x1362 客户端连本地 `libygoserver.so`：`STOC_CONFIRM_CARDS` 读越界、整局卡死。
+
+所以包里放了两份 WindBot，由模式自动选择，配置里不要手动混。
+
+### 2. 公共服会按它自己的禁限卡表检查卡组
+
+本地内核可以用 `no_check_deck` 跳过检查，公共服不会：带禁卡的卡组会被回
+`STOC_ERROR_MSG`（`msg=2`，附带卡号）然后踢出房间，WindBot 只会静默退出。
+
+插件在开局前会按本机 `lflist.conf` 洗一遍选中的卡组：
+
+- 禁卡（限制 0）剔除；
+- 准限/限制按 1/2 张截断；
+- 主卡组不足 40 张时，用这副牌里仍可用的卡补满，再用常见合法卡兜底；
+- 主卡组 ≤60、额外/副卡组 ≤15；
+- 过滤后的 `.ydk` 写在插件数据目录 `remote_decks/`，**不改原卡表**。
+
+它不是服务器那张表的替代品（服务器可能多禁几张新卡）。所以开房时还会做**服务端检查**：
+
+1. 先起房间，但**先不公告**；
+2. 等 2 秒看公共服有没有回 `DECKERROR`（日志会带卡号）；
+3. 被拒就停掉这副，换下一副再试（最多 3 副，并记住被拒的卡组，后续开房跳过）；
+4. 只有真正被服务器接受后才把地址/密码发到群里；三副都被拒则不公告，直接报错。
+
+这样不会再把“bot 已经被踢的空房间”发给群友。
+
+### QQ 直接发 .ydk 文件
+
+把一个 `.ydk` 文件直接发到群里（不需要配指令），插件会：
+
+- Hook 挂在 `chat.receive.before_process`（这个版本的 Host 把 `ON_MESSAGE` 调用注释掉了，EventHandler 不会触发）；
+- 下载并识别 `.ydk`，导入全局卡组池，文件名作为卡组名；
+- 回一条「已收下…」或具体失败原因；
+- 不是 `.ydk` / `.txt` 的文件会放行，不拦截正常聊天。
+
+限制：文件不超过 2MB；QQ/NapCat 文件消息必须带可用的 `url`（或文件段里带 base64）；
+拿不到链接时会回一条读取失败，改用面板上传或 `/加卡组` 粘贴。
+
+### 面板导入卡组
+
+卡组页顶部有「导入自定义卡组」：
+
+- 选择 `.ydk` 文件，或把 `.ydk` 内容 / `ydke://` / 萌卡链接 / 卡组码粘进文本框；
+- 可填卡组名，留空自动起名；
+- 导入后进入**全局卡组池**，不会自动固定；到列表里用 `/固定卡组 <编号>` 或 `/加入随机 <编号>` 才会被开房使用；
+- 公共服仍会按自己的禁限表检查；开房时被 `DECKERROR` 拒收会自动换下一副。
+
+## 安装
+
+1. 把整个 `mai-play-ygo-linux` 目录放进 `<MaiBot>/plugins/`；
+2. 确认 `config.toml`：
+
+   ```toml
+   [plugin]
+   enabled = true
+
+   [remote]
+   enabled = true
+   host = "mygo.superpre.pro"
+   port = 888
+   password = ""                 # 留空＝每局随机
+   filter_banlist = true
+   windbot_executable = "clients/windbot-0x1362/WindBot"
+   windbot_dir = "clients/windbot-0x1362"
+   ```
+
+3. 在 WebUI 插件页启用/重载；
+4. 群里 `/开房` 试一局。
+
+插件目录自带全部运行时，不需要另外装 ygopro / WindBot：
+
+```
+clients/
+├── ygopro/                  # 本地开房模式用的内核（公共服模式不用）
+│   ├── server_launcher.py   # ctypes 加载 libygoserver.so
+│   ├── libygoserver.so      # MDPro3 Linux 服务端（GPL-3.0）
+│   ├── libocgcore.so        # 规则内核（GPL-2.0）
+│   ├── libsqlite3.so
+│   ├── cards.cdb / strings.conf
+│   ├── Data/lflist.conf     # 洗卡组用
+│   ├── Data/script.zip
+│   └── expansions/
+├── windbot/                 # 本地开房模式：0x1361 WindBot + 51 副卡表
+└── windbot-0x1362/          # 公共服模式：0x1362 WindBot + 73 副卡表
+```
+
+运行期写盘都在插件数据目录，不写插件源码目录（否则会触发 MaiBot 文件监听、重载插件、
+掐断对局）：
+
+- 远程房间的洗后卡表：`<数据目录>/remote_decks/`
+- 本地开房的录像：`<数据目录>/ygopro/replay/`
+- 卡图缓存：`<数据目录>/card_pics/`
+
+## 配置
+
+模板见 `config.toml.example`。公共服模式最常改的：
+
+| 键 | 用途 |
+| --- | --- |
+| `[remote] enabled` | `true`＝公共服模式；`false`＝本地开房 |
+| `[remote] host` / `port` | 公共服地址，默认 `mygo.superpre.pro:888` |
+| `[remote] password` | 固定房间密码；留空＝每局随机 |
+| `[remote] filter_banlist` | 开局前按本机 `lflist.conf` 洗卡组（建议开） |
+| `[remote] windbot_executable` / `windbot_dir` | 0x1362 WindBot |
+| `[duel] windbot_deck` | 出牌思路：`generic`（通用）/ `auto` / 具体名字（如 `Blue-Eyes`） |
+| `[duel] open_message` | 开房公告模板；默认 `【游戏王】房间开好了\n{hint}`，**不含 bot 名字** |
+| `[duel] public_host` / `listen_port` | **只在本地开房模式用**；公共服模式忽略 |
+| `[llm] summary_model` | 对局总结用哪只模型（填宿主 `model_config.toml` 的 `name`） |
+| `[webui] port` | 面板端口，默认 17912 |
+| `[training] enabled` | 默认 `false`（Linux 包不带训练用的源码树） |
+
+模型名填的是宿主 `config/model_config.toml` 里那个模型的 **`name`**，不是 `model_identifier`。
+留空＝跟宿主默认插件任务（`utils`）走。
+
+### 开房播报模板
+
+默认公告是：
+
+```text
+【游戏王】房间开好了
+服务器 mygo.superpre.pro:888
+房间密码 xxxx
+...
+```
+
+它**不会出现“麦麦”**。想改就改 `[duel] open_message`：
+
+```toml
+[duel]
+open_message = "【游戏王】房间开好了\n{hint}"
+```
+
+可用占位符：
+
+| 占位符 | 内容 |
+| --- | --- |
+| `{hint}` | 完整的连接信息（服务器、端口、密码、MDPro3 步骤），通常只需要它 |
+| `{host}` / `{port}` / `{password}` / `{server}` | 地址、端口、房间密码、`host:port` |
+| `{bot_name}` | 机器人当前显示名；**默认模板不写它**，想保留名字才写 |
+| `{mode}` | `公共服务器` / `本地开房` |
+| `{platform}` | `mdpro3` / `ygomobile` / `未指定` |
+
+字面量花括号要写成双花括号。模板写错（占位符拼错/花括号不配对）会记日志并自动回退默认文案。
+
+## 面板
+
+面板跟着公共服模式改了几处，避免把本地开房的参数当成公共服的：
+
+- **总览**新增「对局模式」卡：公共服/本地、服务器地址、协议（0x1362/0x1361）、
+  密码策略（固定/每局随机）、是否洗卡组、WindBot 路径、是否需要端口映射；
+- **对局页**顶部按模式显示横幅：公共服会直接写 `mygo.superpre.pro:888` 和“不需要端口映射”，
+  房间卡片上带「公共服 + 地址 + 房间密码」；空状态也会说明当前是公共服还是本地闸门；
+- **卡组页**在公共服模式下顶部提示“开局前会按 lflist 洗牌”，
+  并把原来的「AI 决策」下拉换成「公共服 · 脚本出牌」：0x1362 上游 WindBot 没有
+  `MaiBotBrain` 钩子，留着下拉只会让人以为改了会生效；
+- 面板仍默认只监听容器内 `127.0.0.1:17912`，每个接口都要密钥。
+
+## LLM 全权出牌与赛后复盘（实验）
+
+公共服的 0x1362 WindBot 已经编入 `executors/` 的 `MaiBotBrain` 钩子，可以让模型参与出牌：
+
+```toml
+[duel]
+brain_enabled = true          # 无效目标问模型
+brain_negate_gate = true      # 连锁发不发/发哪张问模型
+brain_idle_choice = true      # 主要阶段每一步动作都由模型选（全权，慢）
+brain_max_idle_per_turn = 20
+review_after_duel = true      # 打完复盘，写知识库
+
+[llm]
+decision_model = ""           # 出牌/决策模型；留空跟宿主 utils
+decision_timeout_ms = 4000
+review_model = ""             # 复盘模型；建议比出牌模型聪明，留空跟 utils
+review_timeout_ms = 25000
+```
+
+要点：
+
+- `decision_model` 与聊天模型分开；留空就是宿主 `[model_task_config.utils]`。必须用**不思考**的快模型，否则每步都可能超时回退脚本。
+- 当前覆盖：**主要阶段动作、战斗宣言、攻击目标、选卡（丢卡/取对象/素材）、选/取消、表示形式、区域选择、Option、Yes/No、EffectYn、连锁/无效目标、排序、属性/种族宣言**。
+  到这里，**对局内的提示已全部接入**（除赛前猜拳/先后手这类非出牌选择）；卡名宣言给模型的是前 200 张合法候选，选中后仍必须是服务端 `avail` 里的卡。
+- 全权出牌每步约 1~2 秒；一回合十几步会明显慢，公共服虽然给 240 秒，但真人对手要等。超时/非法答复会自动回退脚本。
+- 打完只在 `review_after_duel=true` 且有决策记录时复盘；复盘结果写 `lessons.db`，**不刷群**，会通过 `ygo_lesson_search` 工具给聊天用，并在下一局决策 prompt 里检索最相关的几条。
+- `clients/windbot-0x1362/` 是**打过 `executors/` patch 的构建**，不要拿上游原版覆盖；否则 `BrainFile`/`BrainIdleChoice` 会静默失效（WindBot 只会按脚本打）。
+
+## 本地开房模式（备用）
+
+把 `[remote] enabled` 改成 `false`，就回到原来的方式：
+
+- 插件用 `clients/ygopro/server_launcher.py` 加载 MDPro3 的 `libygoserver.so` 起本地房间；
+- 出牌大脑用 `clients/windbot/WindBot`（0x1361）；
+- 群友连**本机**，需要把闸门端口映射到宿主机：
+
+  ```yaml
+  services:
+    core:
+      ports:
+        - "17920:17920"   # 游戏王闸门（本地开房模式才需要）
+  ```
+
+  然后 `[duel] public_host` 填宿主机局域网/公网地址，`listen_port = 17920`。
+- 不想重建容器时，可以用 `tools/install_gate_proxy.sh` 起一个 `alpine/socat` 旁路容器，
+  把宿主 17920 转到 `maim-bot-core:17920`。
+
+本地模式的完整说明仍适用：[clients/ygopro/README.md](clients/ygopro/README.md)、
+[clients/windbot/BUILD.md](clients/windbot/BUILD.md)。
+
+## 指令
+
+| 指令 | 作用 |
+| --- | --- |
+| `/开房` `/开局` | 开一局并把服务器地址与房间密码发到群里 |
+| `/查房` `/战况` `/局面` | 出棋盘图；其余房间再各报一段文字 |
+| `/加卡组 <卡组码> [名字]` | 投稿卡组（也可以直接发 `.ydk` 文件，或到面板卡组页上传/粘贴） |
+| `/卡组列表` `/卡组详情` `/删卡组` | 看池子 / 看详情 / 删投稿（`/删卡组` 是管理员操作） |
+| `/加入随机` `/移出随机` `/随机池` `/固定卡组` | 随机池与固定卡组 |
+| `/清空卡组` `/对局名字` | 只清本群投稿 / 改对局内名字（都需操作权限） |
+
+模型可调用的工具：`ygo_duel_start`、`ygo_duel_status`、`ygo_duel_stop`、`ygo_deck_list`、
+`ygo_card_search`、`ygo_card_image`。
+
+## 架构
+
+```
+plugin.py / wiki.py           # 插件主体（开房、卡组池、指令与工具）与百科检索
+webui.py                      # 插件自带面板
+duel/
+  session.py                  # 一局的生命周期；remote_host 非空时走公共服分支
+  remote.py                   # 公共服卡表过滤
+  room.py                     # 本地内核（server_launcher.py）与 WindBot 进程
+  gate.py                     # 本地：对外闸门；公共服：只观测 bot 流量的本地代理
+  protocol.py / recorder.py / fieldstate.py / field_image.py / cards.py / deckcode.py
+clients/
+  ygopro/                     # 本地内核（libygoserver.so + 启动器 + 卡库/脚本）
+  windbot/                    # 0x1361（本地）
+  windbot-0x1362/             # 0x1362（公共服）
+```
+
+公共服模式下闸门只监听 `127.0.0.1` 的随机端口，接 WindBot 的连接并原样转发到公共服；
+群友不经过它。这样记录器仍能看到 bot 收到的全部对局报文，胜负/过程/总结照常生成。
+
+## 验证
+
+```bash
+# 1) 公共服卡表过滤（不联网）
+python3 -m pytest tests/test_remote.py -q
+
+# 2) 插件测试（293 项；test_netguard 有 1 项与容器 DNS 有关，可 --ignore）
+python3 -m pytest tests -q --asyncio-mode=auto
+
+# 3) 本地内核单独起（本地模式；端口 0 由内核挑）
+python3 clients/ygopro/server_launcher.py 0 0 0 0 F T F 8000 5 1 180 0
+```
+
+本机实际跑过的完整链路：
+
+- 公共服：插件 `tool_start_duel` 开房 → 公告 `mygo.superpre.pro:888` + 随机密码 →
+  第二个 0x1362 WindBot 用同密码/合法卡组加入 → 麦麦自动开始 → 打完播报（胜负、回合、
+  关键动作都正确）；
+- 本地：`libygoserver.so` + 两个 0x1361 WindBot 整局；插件闸门/记录器整局。
+
+## 常见问题
+
+**连公共服后 bot 不进房间 / 立刻退出**
+看插件日志里的 `DECKERROR`（会带卡号）。现在插件会自动换下一副（最多 3 副）并等服务器
+接受后才公告；如果三副都被拒，会直接报错、不发房间。公共服禁限表和本机不一样时，也可以
+换一副牌或更新 `clients/ygopro/Data/lflist.conf`；`filter_banlist` 必须为 true。
+
+**群友进不来**
+确认 MDPro3 里选的是 `mygo.superpre.pro:888`，密码大小写一致；公共服模式和本地模式
+的“服务器地址”不是同一个，别填成 `192.168.x.x:17920`。
+
+**房间是群友先开的，麦麦不点开始**
+麦麦只有在它是房主时才会自动开始；群友先到成了房主时，请在房间里点「开始」。
+
+**WindBot 报 `Couldn't find a valid ICU package`**
+随包 `WindBot.runtimeconfig.json` 已设 `System.Globalization.Invariant=true`；换自己的
+构建时保留这一项。
+
+**面板打不开**
+面板默认只监听容器内 `127.0.0.1:17912`。要从宿主访问，先把 `[webui] host` 改成
+`0.0.0.0` 并确认密钥足够长，再把端口映射出来。
+
+**公共服临时维护/换域名**
+改 `[remote] host` / `port` 即可，不用动代码；本地模式不受影响。
+
+## 许可与随包内容
+
+- 插件本体 **MIT**（见 `LICENSE`）。
+- `clients/ygopro/libygoserver.so`、`libocgcore.so` 来自 **MDPro3**（GPL-3.0）：
+  https://github.com/SethPDA/MDPro3 ；对局规则来自 ygopro（GPL-2.0）：
+  https://github.com/mycard/ygopro 。本包未修改这两个库。
+- `clients/windbot/` 是上游 **IceYGO/windbot** `v0x1361` 的 .NET 8 交叉编译；
+  `clients/windbot-0x1362/` 是同一上游 **v0x1362 / master** 的构建。两者都是 MIT，
+  `LICENSE` 随包。只裁掉了 `System.Web` 服务端模式，出牌逻辑未改。
+- `cards.cdb`、`strings.conf`、`lflist.conf`、`Data/script.zip` 来自 MDPro3 /
+  ygopro-database / ygopro-scripts，上游未声明许可，作为社区资料原样随包，不主张权利；
+  权利方要求即删。
+- 卡图没有随包（体积大、许可不明）。`/查房` 会优先用数据目录缓存，缺图时走 CDN 自动补；
+  想用 MDPro3 本地卡图，把 `[paths] card_art_dir` 指到 `Picture/Art`。
+
+## 和 Windows 原版的关系
+
+这个目录是独立插件（id `mai-play-ygo-linux`），不会覆盖或干扰原来的 `mai-play-ygo`。
+两边数据目录、面板端口（17912 vs 17911）、插件 id 都分开。
+
+`executors/` 里的十副专属 C# 执行器、`MaiBotBrain` 阻抗决策层、训练台依赖 Windows 原版
+那套 WindBot 源码与补丁；Linux 包没有编进去，`[training] enabled=false`。公共服模式用的是
+上游 0x1362 的 70 副可用内置卡组思路（73 副卡表里映射表认得 70 副）；本地模式用上游 0x1361 的 51 副。
