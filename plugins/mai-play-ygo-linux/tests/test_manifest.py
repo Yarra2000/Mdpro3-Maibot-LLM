@@ -166,7 +166,8 @@ def test_config_model_builds_and_matches_toml() -> None:
     # 1.6.0 起 `[llm]` 多一个 search_model（写脚本前联网查资料用；默认留空＝不联网）；
     # 1.7.0 起再加 search_rounds（>0 时给写作模型一个 web_search 工具，自己多轮检索）。
     # 1.8.0 新增可选 Combo 知识；默认关闭，老配置继续按原流程运行。
-    assert defaults.plugin.config_version == "1.8.0"
+    # 1.9.0 新增开局全卡组预览，沿用已有模型配置。
+    assert defaults.plugin.config_version == "1.9.0"
 
     with (_PLUGIN_ROOT / "config.toml.example").open("rb") as handle:
         toml_data = tomllib.load(handle)

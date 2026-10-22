@@ -11,7 +11,7 @@
 [plugin]
 # 插件：插件基础配置。
 enabled = false  # 是否启用插件（复制成 config.toml 后改成 true）
-config_version = "1.8.0"  # 配置版本（1.8.0 新增可选 [combo_knowledge]；此前模型设置继续沿用）
+config_version = "1.9.0"  # 配置版本：新增开局整体卡组预览；Combo 知识仍默认关闭
 
 [paths]
 # 运行环境：两个虚拟客户端与数据文件的位置（默认都在插件自带的 clients/ 里）
@@ -66,6 +66,9 @@ windbot_dir = "clients/windbot-0x1362"
 
 
 [llm]
+# 开房前阅读实际全卡组，生成简短打法提要；每局增加一次模型调用。
+deck_preview_enabled = true
+deck_preview_timeout_seconds = 20.0  # 到达上限后继续开房，后续仍带完整卡表
 # 模型：这一节**只写模型名**——填宿主 `config/model_config.toml` 里那个模型的 `name`
 # （`[[models]]` 里你可以随意命名的那个字段），**不是 `model_identifier`**：
 # 后者是发给供应商的标识符；两者常常不一样（`name` 是你自己起的名字，identifier 是发给供应商的那个串）。
