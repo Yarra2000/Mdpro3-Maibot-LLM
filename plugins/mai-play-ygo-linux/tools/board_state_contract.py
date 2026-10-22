@@ -83,8 +83,11 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question["kind"] == "select_option":
+                    return str(sum(s["kind"] == "select_option" for s in samples))
                 return "1,2" if question["kind"] == "select_card" else "1"
-            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005)
+            # Repeated option menus deliberately receive different test choices.
+            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0)
             task = asyncio.create_task(bridge.run())
             try:
                 output = await process(command, 40)
@@ -98,7 +101,7 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 5 or bridge.stats.state_snapshots != 5:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 8 or bridge.stats.state_snapshots != 8:
                 raise ValueError("DLL 身份或完整问答数量不符")
             result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result

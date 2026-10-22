@@ -1,0 +1,180 @@
+{
+  "date": "2026-10-22",
+  "issue": "Public server rejected an effect-option response: description ID 404976098 was sent instead of zero-based option index 2.",
+  "fix": "Connection.Send(CtosMessage.Response, pick - 1);",
+  "before_dll_sha256": "15d1123b643af14211a7d87e1b7adfa3095f6c310ab57a99bbbe357c3fb157ed",
+  "after_dll_sha256": "c3f3d1268d95673aeea91835e3f60164fb598447eee4c10fd77a97c1c18a9d17",
+  "old_dll_failed_expected_wire_assertion": true,
+  "new_dll_contract": {
+    "success": true,
+    "windbot_sha256": "c3f3d1268d95673aeea91835e3f60164fb598447eee4c10fd77a97c1c18a9d17",
+    "questions": 8,
+    "option_wire_responses": [
+      0,
+      1,
+      2
+    ],
+    "snapshot_version": 1,
+    "synthetic_card_cache": true,
+    "redaction": true,
+    "dynamic_queries": true,
+    "counters": true,
+    "history_bounded": true,
+    "history_isolated": true,
+    "history_reset": true,
+    "no_retroactive_reveal": true,
+    "lp_delta": true,
+    "stats": {
+      "asked": 8,
+      "answered": 8,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 0,
+      "unsupported": 0,
+      "knowledge_injected": 0,
+      "deck_preview_injected": 0,
+      "state_snapshots": 8,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_idle_action": 1,
+      "kind_select_card": 1,
+      "kind_select_yesno": 1,
+      "kind_disable_target": 1,
+      "kind_chain_choice": 1,
+      "kind_select_option": 3
+    },
+    "samples": [
+      {
+        "kind": "idle_action",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_card",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_yesno",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "disable_target",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "chain_choice",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      },
+      {
+        "kind": "select_option",
+        "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true
+      }
+    ],
+    "model_calls": 0,
+    "game_server_connections": 0
+  },
+  "python_regression_tests_passed": 19,
+  "scope": "Public protocol 0x1362 client; existing model routing and card database preserved.",
+  "deployment_status": "candidate_verified",
+  "patch_before": "3a70cc5b07571251a7ae223fe0c9fd8aac1e26230515a563d082b5aa0560ab13",
+  "patch_after": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
+  "source_before": "c061b8cb60dd8b4fa713039d201850ab45a4d029cb625acd313cf7f3ea34ec80",
+  "source_after": "a2823f3b7db65747503123843152baae6338ab26b0e3433e88c79854365a493a",
+  "github_backup_branch": "backup/pre-select-option-fix-2026-10-22",
+  "github_backup_commit": "15e1df265310d61797cbabc45a47b35115f6a2e2"
+}

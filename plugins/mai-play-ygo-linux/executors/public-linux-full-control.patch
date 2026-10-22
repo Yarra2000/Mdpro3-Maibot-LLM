@@ -2294,7 +2294,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 +                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel);
 +                if (pick > 0 && pick <= options.Count)
 +                {
-+                    Connection.Send(CtosMessage.Response, options[pick - 1]);
++                    Connection.Send(CtosMessage.Response, pick - 1);
 +                    return;
 +                }
 +            }
