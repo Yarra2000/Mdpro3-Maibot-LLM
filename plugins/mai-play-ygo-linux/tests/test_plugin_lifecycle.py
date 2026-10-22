@@ -40,7 +40,7 @@ for extra in (_HOST_ROOT, *_SDK_CANDIDATES):
     if extra.is_dir() and str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
-# 一副合法的测试卡组（40 主卡组 + 3 额外 + 1 副卡组）
+# 满足大小约束的合成测试卡组（40 主卡组 + 3 额外 + 1 副卡组），不是实战构筑。
 MAIN = [89631139, 89631139, 89631139] + [100000000 + index for index in range(37)]
 EXTRA = [100200001, 100200002, 100200002]
 SIDE = [100300001]
@@ -71,6 +71,13 @@ def make_cards_cdb(path: Path, card_ids: List[int]) -> Path:
     connection.commit()
     connection.close()
     return path
+
+
+def make_import_fixture(root: Path) -> Tuple[Path, str]:
+    """导入通路使用自己的卡库和卡表，不读取部署目录的内置牌组。"""
+    database = make_cards_cdb(root / "import-cards.cdb", sorted(set(MAIN) | set(EXTRA) | set(SIDE)))
+    lines = ["#main"] + list(map(str, MAIN)) + ["#extra"] + list(map(str, EXTRA)) + ["!side"] + list(map(str, SIDE))
+    return database, "\n".join(lines) + "\n"
 
 
 def _sdk_available() -> bool:
@@ -1381,7 +1388,10 @@ async def test_config_update_keeps_the_card_db_alive_while_a_room_runs() -> None
         return
 
     with tempfile.TemporaryDirectory() as directory:
-        instance, _context = make_plugin(Path(directory))
+        root = Path(directory)
+        cdb = make_cards_cdb(root / "cards.cdb", [89631139])
+        config = {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}}
+        instance, _context = make_plugin(root, config)
         await instance.on_load()
         try:
             old_db = instance._card_db
@@ -1395,7 +1405,7 @@ async def test_config_update_keeps_the_card_db_alive_while_a_room_runs() -> None
                 deck_name="升鹏月",
             )
 
-            await instance.on_config_update("self", {}, "1.3.0")
+            await instance.on_config_update("self", config, "1.3.0")
             assert instance._card_db is not old_db, "配置热更新要换上新的卡库实例"
             assert instance._retired_card_dbs == [old_db], "旧卡库要挂起来，而不是当场关掉"
 
@@ -2322,12 +2332,13 @@ async def test_qq_deck_file_handler_imports(tmp_path: Path) -> None:
     """ON_MESSAGE 收到 .ydk 文件后导入并回执，且不再交给模型。"""
 
     import base64
-    instance, context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk").read_text(
-            encoding="utf-8"
-        )
         message = {
             "raw_message": [
                 {"type": "file", "data": {"name": "qq蓝眼.ydk", "base64": base64.b64encode(ydk.encode()).decode()}}
@@ -2347,12 +2358,13 @@ async def test_qq_deck_file_hook_aborts_and_imports(tmp_path: Path) -> None:
     """真正生效的 before_process Hook：.ydk 命中后 abort，不再进入模型。"""
 
     import base64
-    instance, context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk").read_text(
-            encoding="utf-8"
-        )
         message = {
             "raw_message": [
                 {"type": "file", "data": {"name": "hook蓝眼.ydk", "base64": base64.b64encode(ydk.encode()).decode()}}
@@ -2373,12 +2385,14 @@ async def test_qq_deck_file_hook_aborts_and_imports(tmp_path: Path) -> None:
 async def test_schedule_deck_import_uses_same_path_as_command(tmp_path: Path) -> None:
     """面板导入走 /加卡组 同一份逻辑：合法 .ydk 能进池，坏文本给出可读错误。"""
 
-    instance, _context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, _context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk")
-        assert ydk.is_file(), ydk
-        message = await instance._deck_import(ydk.read_text(encoding="utf-8"), "面板导入测试")
+        message = await instance._deck_import(ydk, "面板导入测试")
         assert "已收下" in message, message
         assert any(deck.display_name == "面板导入测试" for deck in instance._deck_pool.list_decks(""))
 
