@@ -29,6 +29,7 @@ import os
 import time
 
 from .cards import CardDatabase, CardDatabaseError
+from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
 
@@ -67,6 +68,9 @@ class BridgeStats:
     unsupported: int = 0
     knowledge_injected: int = 0
     deck_preview_injected: int = 0
+    state_snapshots: int = 0
+    state_missing: int = 0
+    state_invalid: int = 0
     by_kind: Dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> Dict[str, Any]:
@@ -81,6 +85,9 @@ class BridgeStats:
             "unsupported": self.unsupported,
             "knowledge_injected": self.knowledge_injected,
             "deck_preview_injected": self.deck_preview_injected,
+            "state_snapshots": self.state_snapshots,
+            "state_missing": self.state_missing,
+            "state_invalid": self.state_invalid,
         }
         data.update({f"kind_{key}": value for key, value in self.by_kind.items()})
         return data
@@ -283,6 +290,7 @@ class BrainBridge:
         self._cache: Dict[str, str] = {}
         self._stats = BridgeStats()
         self._card_text_warned = False
+        self._state_warned = False
 
     # ------------------------------------------------------------------ 对外
 
@@ -363,9 +371,32 @@ class BrainBridge:
                 self._logger.warning("决策层收到不支持的问题类型 %s，不答复（按脚本继续）", kind)
             return
 
+        state = None
+        if "state" in question:
+            try:
+                state = parse_board_state(question["state"])
+                question = state.question(question)
+                self._stats.state_snapshots += 1
+            except (ValueError, TypeError, KeyError, UnicodeError) as exc:
+                self._stats.state_invalid += 1
+                question = {key: value for key, value in question.items() if key not in CONTEXT_KEYS}
+                if self._logger is not None:
+                    self._logger.warning("【实时局面】快照无效，未采用区域资料：%s", exc)
+        else:
+            self._stats.state_missing += 1
+            if not self._state_warned and self._logger is not None:
+                self._logger.warning("【实时局面】WindBot未发送新快照，当前仅有旧版部分局面；需安装实时局面补丁")
+                self._state_warned = True
+
+        # 保留各问题类型原有的回答格式；其中的旧区域行也已从遮挡后的快照重建。
         prompt = self._build_prompt(question)
         if prompt is None:
             return
+
+        if state is not None:
+            prompt = state.render(self._card_db) + "\n\n" + prompt
+        elif "state" not in question:
+            prompt = "【局面资料不完整】未获得有效的完整实时快照。以下旧版资料可能缺少墓地/除外区清单或区域数量，缺失不能当作空；不得凭开局卡表推断当前余量。\n" + prompt
 
         if self._deck_preview is not None:
             prompt = self._deck_preview.decision_context() + "\n" + prompt
@@ -393,10 +424,10 @@ class BrainBridge:
                     self._cache.pop(next(iter(self._cache)))
                 self._cache[digest] = answer
 
-        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids)
+        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "")
 
     async def _read_question(self) -> Optional[Dict[str, str]]:
-        """读问题文件；读到半写状态就等一下重试（C# 是整份重写，存在被读一半的窗口）。"""
+        """读问题文件；旧客户端可能直接覆盖，新客户端用临时文件原子替换。"""
 
         for attempt in range(_PARTIAL_READ_RETRIES):
             try:
@@ -446,7 +477,7 @@ class BrainBridge:
             return None
         return text
 
-    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = ()) -> None:
+    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "") -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
         answer = self._normalize_answer(kind, raw, question)
@@ -485,6 +516,7 @@ class BrainBridge:
                 "combo_revision": self._combo_knowledge.revision if recipe_ids and self._combo_knowledge is not None else "",
                 "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
                 "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
+                "state_snapshot_digest": state_digest,
             }
         )
         if len(self._history) > 200:

@@ -1,0 +1,112 @@
+{
+  "success": true,
+  "windbot_sha256": "15d1123b643af14211a7d87e1b7adfa3095f6c310ab57a99bbbe357c3fb157ed",
+  "questions": 5,
+  "snapshot_version": 1,
+  "synthetic_card_cache": true,
+  "redaction": true,
+  "dynamic_queries": true,
+  "counters": true,
+  "history_bounded": true,
+  "history_isolated": true,
+  "history_reset": true,
+  "no_retroactive_reveal": true,
+  "lp_delta": true,
+  "stats": {
+    "asked": 5,
+    "answered": 5,
+    "cached": 0,
+    "timed_out": 0,
+    "failed": 0,
+    "unsupported": 0,
+    "knowledge_injected": 0,
+    "deck_preview_injected": 0,
+    "state_snapshots": 5,
+    "state_missing": 0,
+    "state_invalid": 0,
+    "kind_idle_action": 1,
+    "kind_select_card": 1,
+    "kind_select_yesno": 1,
+    "kind_disable_target": 1,
+    "kind_chain_choice": 1
+  },
+  "samples": [
+    {
+      "kind": "idle_action",
+      "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+      "opponent_counts": {
+        "hand": 4,
+        "deck": 35,
+        "extra": 14,
+        "monster": 2,
+        "spell": 1,
+        "grave": 1,
+        "banished": 1
+      },
+      "grave_card_text_in_prompt": true,
+      "hidden_identity_absent": true
+    },
+    {
+      "kind": "select_card",
+      "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+      "opponent_counts": {
+        "hand": 4,
+        "deck": 35,
+        "extra": 14,
+        "monster": 2,
+        "spell": 1,
+        "grave": 1,
+        "banished": 1
+      },
+      "grave_card_text_in_prompt": true,
+      "hidden_identity_absent": true
+    },
+    {
+      "kind": "select_yesno",
+      "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+      "opponent_counts": {
+        "hand": 4,
+        "deck": 35,
+        "extra": 14,
+        "monster": 2,
+        "spell": 1,
+        "grave": 1,
+        "banished": 1
+      },
+      "grave_card_text_in_prompt": true,
+      "hidden_identity_absent": true
+    },
+    {
+      "kind": "disable_target",
+      "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+      "opponent_counts": {
+        "hand": 4,
+        "deck": 35,
+        "extra": 14,
+        "monster": 2,
+        "spell": 1,
+        "grave": 1,
+        "banished": 1
+      },
+      "grave_card_text_in_prompt": true,
+      "hidden_identity_absent": true
+    },
+    {
+      "kind": "chain_choice",
+      "snapshot_digest": "91a51542d60fa2db3308afcb4a4ccf80a2294a9028e298330380f7edf7c9903a",
+      "opponent_counts": {
+        "hand": 4,
+        "deck": 35,
+        "extra": 14,
+        "monster": 2,
+        "spell": 1,
+        "grave": 1,
+        "banished": 1
+      },
+      "grave_card_text_in_prompt": true,
+      "hidden_identity_absent": true
+    }
+  ],
+  "model_calls": 0,
+  "game_server_connections": 0
+}

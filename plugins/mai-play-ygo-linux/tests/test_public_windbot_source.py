@@ -43,6 +43,29 @@ class PublicSourceTests(unittest.TestCase):
         result = checker.check_source(self.root, self.manifest)
         self.assertEqual(result["unexpected_build_inputs"], ["Directory.Build.targets"])
 
+    def test_board_overlay_binds_old_and_new_files(self):
+        self.manifest["patch_sha256"] = "a" * 64
+        overlay = {"format_version": 1, "base_patch_sha256": "a" * 64, "files": [
+            {"path": "Test.cs", "before_sha256_lf": self.manifest["files"][0]["sha256_lf"], "sha256_lf": "b" * 64},
+            {"path": "State.cs", "before_sha256_lf": None, "sha256_lf": "c" * 64},
+        ]}
+        merged = checker.with_board_snapshot(self.manifest, overlay)
+        self.assertEqual(len(merged["files"]), 2)
+        self.assertEqual(merged["files"][0]["sha256_lf"], "b" * 64)
+        self.assertNotEqual(self.manifest["files"][0]["sha256_lf"], "b" * 64)
+        overlay["files"][0]["before_sha256_lf"] = "d" * 64
+        with self.assertRaises(ValueError):
+            checker.with_board_snapshot(self.manifest, overlay)
+
+    def test_board_overlay_rejects_wrong_baseline_and_path(self):
+        self.manifest["patch_sha256"] = "a" * 64
+        overlay = {"format_version": 1, "base_patch_sha256": "x" * 64, "files": []}
+        with self.assertRaises(ValueError):
+            checker.with_board_snapshot(self.manifest, overlay)
+        overlay.update(base_patch_sha256="a" * 64, files=[{"path": "../outside.cs", "before_sha256_lf": None, "sha256_lf": "c" * 64}])
+        with self.assertRaises(ValueError):
+            checker.with_board_snapshot(self.manifest, overlay)
+
 
 if __name__ == "__main__":
     unittest.main()

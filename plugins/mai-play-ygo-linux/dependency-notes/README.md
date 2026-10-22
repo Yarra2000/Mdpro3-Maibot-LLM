@@ -89,3 +89,32 @@ docker run --rm -v "$PWD/rebuilt:/src" -w /src \
 `/tmp/windbot-full/publish/WindBot.dll` 与线上 DLL 哈希一致。重建发生在单独的临时目录，没有替换生产客户端、改动插件配置或重启服务。构建有旧 SQLite API 的弃用警告，无编译错误。
 
 下一步在测试实例验证 Brain 问答、选卡和超时行为，再接入龙女仆 Combo。发布时保留独立的 Decks、Dialogs、卡库、SQLite 库和许可证；不要直接把测试产物覆盖到生产目录。
+
+## 实时局面客户端构建
+
+前面的183个输入和原DLL记录保留为历史基线。实时局面功能另用增量 [`public-board-snapshot.patch`](../executors/public-board-snapshot.patch)，在已恢复的完整公共服补丁之上新增 `BrainState.cs` 并修改 `MaiBotBrain.cs`、`ClientCard.cs`、`GameAI.cs`。对应的 [`public-board-snapshot-manifest.json`](../executors/public-board-snapshot-manifest.json) 绑定原完整补丁和每个输入修改前后的SHA-256；合并后检查184个构建输入，不覆盖原清单。
+
+在新的临时目录中克隆固定上游提交后执行：
+
+```bash
+git clone --no-checkout https://github.com/IceYGO/windbot.git state-windbot
+git -C state-windbot checkout dec0535f8669dca01457a898890a968139711b19
+python3 "$PLUGIN/tools/prepare_state_windbot.py" state-windbot
+python3 "$PLUGIN/tools/check_public_windbot_source.py" state-windbot --board-snapshot
+```
+
+`prepare_state_windbot.py` 要求HEAD为固定提交且工作区干净，先规范化行尾，再依次应用原完整补丁和新增量，并验证两次输入清单；不可对生产运行目录使用。随后用前述固定.NET SDK镜像构建Debug并发布Release/Linux x64。不要混入旧版 `executors/MaiBotBrain.cs`，也不要重复叠加旧的四个执行器补丁。Windows/Mono旧项目不在本增量验证范围内。
+
+新客户端仍需要运行包原有的Decks、Dialogs、实际卡库、原生SQLite库、许可证等，`dotnet publish` 输出本身不代表这些依赖已经全部具备。请在隔离实例中组装运行包，并把 Python 插件与新客户端一起测试；旧 DLL 不会自动产生新局面信息。
+
+局面离线探针不使用生产资源或模型服务：
+
+```bash
+python3 "$PLUGIN/tools/board_state_contract.py" \
+  --windbot-dir /absolute/path/to/state-windbot/publish \
+  --docker --output /tmp/board-state-contract.json
+```
+
+Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及五类 `.q/.a` 问答和Python提示，不替代真实网络包重放、真实卡片规则结算或胜率评估。
+
+本次结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。没有替换线上客户端、运行配置或重启服务。CI另从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
