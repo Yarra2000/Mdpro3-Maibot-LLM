@@ -634,7 +634,7 @@ class DuelConfig(PluginConfigBase):
     # 现在只有"群里有人说要打才开房"这一条路径（见 `/开房` 与 `ygo_duel_start`）。
     join_timeout_seconds: int = Field(default=300, description="等群友进房间的秒数，超时自动收摊")
     max_duration_seconds: int = Field(default=3600, description="单局最长秒数，超时自动收摊")
-    max_concurrent_rooms: int = Field(default=1, description="同时允许存在的房间数上限")
+    max_concurrent_rooms: int = Field(default=1, description="旧配置兼容字段；全局始终只允许一局，创建、等人和清理期间也占用名额")
     time_limit: int = Field(default=180, description="传给内核的单回合思考时限（秒）")
     start_lp: int = Field(default=8000, description="初始生命值")
     start_hand: int = Field(default=5, description="初始手牌数")
@@ -913,6 +913,18 @@ class MaiPlayYgoConfig(PluginConfigBase):
     combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
 
 
+@dataclasses.dataclass(eq=False)
+class DuelSlot:
+    """从创建到清理持有同一个名额；对象身份防止旧任务释放新一局。"""
+
+    stream_id: str
+    opening_task: Optional[asyncio.Task] = None
+    session: Optional[DuelSession] = None
+    room_task: Optional[asyncio.Task] = None
+    cleanup_task: Optional[asyncio.Task] = None
+    phase: str = "opening"
+
+
 class ActiveRoom:
     """一个进行中的房间及其完成通知任务。"""
 
@@ -966,6 +978,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         `sqlite3.ProgrammingError: Cannot operate on a closed database`。
         """
         self._rooms: Dict[str, ActiveRoom] = {}
+        self._duel_slot: Optional[DuelSlot] = None
+        self._unloading = False
         # ⚠ 这里原来有一批"重活"与 AI 打牌的句柄：`_knowledge_cache`（知识库缓存）、
         # `_background_tasks`（导入卡组后写展开流程的后台任务）、`_training_task` / `_optimize_task`
         # / `_pick_task` / `_playbook_task`（训练·优化·挑脚本·写打法四条批任务的互斥锁）、
@@ -994,6 +1008,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     async def on_load(self) -> None:
         """准备卡组池与卡牌数据库，并检查外部程序路径是否配好。"""
 
+        self._unloading = False
         self._logger = self.ctx.logger
         self._loop = asyncio.get_running_loop()
         # 卡图缓存必须落在插件源码目录之外：写 `plugins/<id>/temp/` 会触发 MaiBot 的
@@ -1336,7 +1351,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             generate=self._training_generate,
             # 卡库实例会被配置热更新换掉，所以给回调而不是给实例
             card_db=lambda: self._card_db,
-            active_rooms=lambda: len(self._rooms),
+            active_rooms=lambda: max(int(self._duel_slot is not None), len(self._rooms)),
             logger=self._logger,
             max_duels=int(self.config.training.max_duels_per_run),
             windbot_dirs=self._windbot_dirs_for_training,
@@ -1470,6 +1485,21 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 计时是为了下次再有人问"为什么记了 plugin.shutdown 超时"时**有数可查**：
         # 宿主那只 5 秒的预算是按整条 on_unload 算的，日志里没有耗时就只能靠猜。
         started = time.monotonic()
+        self._unloading = True
+        slot = self._duel_slot
+        if slot is not None:
+            slot.phase = "closing"
+            for task in (slot.opening_task, slot.room_task, slot.cleanup_task):
+                if task is not None and task is not asyncio.current_task() and not task.done():
+                    task.cancel()
+            # 创建阶段还没有 ActiveRoom，也必须关闭已启动的候选客户端。
+            if slot.session is not None:
+                try:
+                    slot.session.kill_now()
+                except Exception:  # noqa: BLE001  卸载仍须继续关闭其余资源
+                    if self._logger is not None:
+                        self._logger.exception("卸载时关闭创建中的房间失败")
+            self._stop_room_brain(slot.stream_id)
         for stream_id in list(self._rooms):
             room = self._rooms.pop(stream_id, None)
             if room is None:
@@ -1483,6 +1513,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             except Exception:  # noqa: BLE001  卸载阶段必须尽力清理，不能中断后续步骤
                 if self._logger is not None:
                     self._logger.exception("卸载时关闭房间失败：会话 %s", stream_id)
+        self._duel_slot = None
         if self._deck_pool is not None:
             self._deck_pool.close()
             self._deck_pool = None
@@ -1542,7 +1573,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         previous, self._card_db = self._card_db, fresh
         if previous is None:
             return
-        if self._rooms:
+        if self._rooms or self._duel_slot is not None:
             self._retired_card_dbs.append(previous)
             if self._logger is not None:
                 self._logger.info(
@@ -1554,7 +1585,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     def _close_retired_card_dbs(self) -> None:
         """房间都空了就把换下来的旧卡库关掉（每局收摊与卸载时各调一次）。"""
 
-        if self._rooms or not self._retired_card_dbs:
+        if self._rooms or self._duel_slot is not None or not self._retired_card_dbs:
             return
         for database in self._retired_card_dbs:
             try:
@@ -1573,6 +1604,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             "当群聊里有人表示想打牌、想决斗、问有没有人来一局、想和机器人比一场时调用。"
             "**直接调用即可，不要先问对方用哪个客户端**——两种客户端的接入信息完全一样，"
             "开好房后的指引里会同时写明两者的加入步骤。"
+            "全局只允许一局，准备和等人期间也算占用；忙碌提示由插件直接发送，收到 busy 返回时不要重复开房。"
             "如果对方已经说了用哪个客户端，就把它填进 platform；没说就留空。"
             "也不要在调用之前先回一句「我这就去建房间」——直接把房间建好再回话。"
             "有人表示想打就直接开房，**不要反问「要不要打」「你确定吗」这类确认问题**——"
@@ -1600,7 +1632,78 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     async def tool_start_duel(
         self, platform: str = "", deck_name: str = "", **kwargs: Any
     ) -> Dict[str, Any]:
-        """开一局对战。"""
+        """原子占住全局唯一名额，再进行任何耗时操作。"""
+
+        stream_id = str(kwargs.get("stream_id") or "")
+        if not stream_id:
+            return self._tool_result(TOOL_START, "拿不到当前聊天流，无法开局。")
+        if self._duel_slot is not None or self._rooms or self._unloading:
+            return await self._reply_duel_busy(stream_id)
+        # 同一事件循环中，检查和赋值之间没有 await；并发请求不会同时通过。
+        slot = DuelSlot(stream_id, opening_task=asyncio.current_task())
+        self._duel_slot = slot
+        try:
+            return await self._open_duel(slot, platform=platform, deck_name=deck_name, **kwargs)
+        except asyncio.CancelledError:
+            if slot.room_task is not None:
+                slot.room_task.cancel()
+            await self._close_duel_slot(slot)
+            raise
+        finally:
+            if slot.room_task is None and slot.phase != "closing":
+                await self._close_duel_slot(slot)
+
+    async def _reply_duel_busy(self, stream_id: str) -> Dict[str, Any]:
+        slot = self._duel_slot
+        if self._unloading or (slot is not None and slot.phase == "closing"):
+            note = "这局正在收尾，请等清理完成后再开房。"
+        elif slot is not None and slot.phase == "opening":
+            note = "小蓝正在创建房间，请稍等，暂时不能再开一局。"
+        elif slot is not None and not getattr(slot.session, "started", False):
+            note = "已经有人开了一局，正在等玩家加入。请等当前房间结束，发送 /查房 可以查看状态。"
+        else:
+            note = "已经有人在打了，请等这局结束。发送 /查房 可以查看当前状态。"
+        sent = False
+        try:
+            sent = bool(await self.ctx.send.text(note, stream_id))
+        except Exception:  # noqa: BLE001  回复失败仍不能让第二个请求开房
+            if self._logger is not None:
+                self._logger.exception("发送开房忙碌提示失败")
+        result = self._tool_result(TOOL_START, note)
+        result.update(busy=True, notice_sent=sent)
+        return result
+
+    async def _close_duel_slot(self, slot: DuelSlot) -> None:
+        """多个收尾入口共用一次清理；调用方被取消也不能提前释放名额。"""
+
+        if self._duel_slot is not slot:
+            return
+        slot.phase = "closing"
+        if slot.cleanup_task is None or (
+            slot.cleanup_task.done()
+            and (slot.cleanup_task.cancelled() or slot.cleanup_task.exception() is not None)
+        ):
+            slot.cleanup_task = asyncio.create_task(self._cleanup_duel_slot(slot))
+        await asyncio.shield(slot.cleanup_task)
+
+    async def _cleanup_duel_slot(self, slot: DuelSlot) -> None:
+        if self._duel_slot is not slot:
+            return
+        self._stop_room_brain(slot.stream_id)
+        if slot.session is not None:
+            # 失败时保留 closing 状态，后续取消可重试；不能带着旧进程放行新房间。
+            await slot.session.stop()
+        room = self._rooms.get(slot.stream_id)
+        if room is not None and room.session is slot.session:
+            self._rooms.pop(slot.stream_id, None)
+        if self._duel_slot is slot:
+            self._duel_slot = None
+        self._close_retired_card_dbs()
+
+    async def _open_duel(
+        self, slot: DuelSlot, platform: str = "", deck_name: str = "", **kwargs: Any
+    ) -> Dict[str, Any]:
+        """已占位的开房流程，唯一调用入口为 tool_start_duel。"""
 
         try:
             stream_id = str(kwargs.get("stream_id") or "")
@@ -1615,15 +1718,6 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             problem = self._check_ready()
             if problem:
                 return self._tool_result(TOOL_START, problem)
-
-            if stream_id in self._rooms:
-                return self._tool_result(
-                    TOOL_START, "这个群已经有一局在进行了，先打完或者用取消工具收摊。"
-                )
-            if len(self._rooms) >= max(self.config.duel.max_concurrent_rooms, 1):
-                return self._tool_result(
-                    TOOL_START, f"当前已有 {len(self._rooms)} 个房间在跑，达到上限，等一局结束再来。"
-                )
 
             # **固定卡组优先于模型填的 `deck_name`**：用户实测"我固定的是卡通，打出来却是升辉月"——
             # `deck_name` 这个工具参数是**模型按上下文自己填的**（描述里写着"指定机器人用哪副卡组"），
@@ -1682,11 +1776,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                     card_db=self._card_db,
                     logger=self._logger,
                 )
+                slot.session = candidate
                 try:
                     candidate_info = await candidate.start()
                 except ProcessError as exc:
-                    self._stop_room_brain(stream_id)
-                    await candidate.stop()
                     return self._tool_result(
                         TOOL_START,
                         f"房间开不起来：{exc}。请检查插件配置里的 ygopro 路径与工作目录。",
@@ -1713,6 +1806,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                     self._remote_rejected_decks.add(deck.deck_id)
                 self._stop_room_brain(stream_id)
                 await candidate.stop()
+                slot.session = None
                 if deck is None:
                     break
 
@@ -1725,7 +1819,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
             deck_label = deck.display_name if deck is not None else DEFAULT_WINDBOT_DECK
             deck_id = deck.deck_id if deck is not None else 0
-            task = asyncio.create_task(self._run_room(session, stream_id, group_id, deck_id=deck_id))
+            task = asyncio.create_task(self._run_room(session, stream_id, group_id, deck_id=deck_id, slot=slot))
+            slot.room_task = task
+            slot.phase = "active"
             # ⚠ 这里原来会记住"最近一次开过房的群"（`_invite_stream_id`），供主动约战与常驻房
             # 把消息发到真实聊天流；这两项已按 2026-10-07 用户口径删除，所以这行没了。
             # 卡组名一并记进房间：`/查房` 跨群列房间时要能说清每个房间是哪副牌
@@ -2005,6 +2101,23 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         """收摊当前房间。"""
 
         stream_id = str(kwargs.get("stream_id") or "")
+        slot = self._duel_slot
+        if slot is not None and slot.stream_id == stream_id:
+            slot.phase = "closing"
+            task = slot.opening_task if slot.room_task is None else slot.room_task
+            if task is not None and task is not asyncio.current_task() and not task.done():
+                task.cancel()
+                # 等创建任务停止分配资源，再开始清理；创建任务自身也会进入共用清理。
+                if slot.room_task is None:
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+            try:
+                await self._close_duel_slot(slot)
+            except Exception as exc:  # noqa: BLE001  清理失败继续占位，可再次取消重试
+                return self._tool_result(TOOL_STOP, f"收摊失败，名额仍保留：{type(exc).__name__}: {exc}")
+            return self._tool_result(TOOL_STOP, "这局已经关掉了。想再打随时说一声。")
         room = self._rooms.pop(stream_id, None)
         if room is None:
             return self._tool_result(TOOL_STOP, "现在没有进行中的对局。")
@@ -2451,6 +2564,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         help_text = (
             "【游戏王 · 打牌帮助】\n"
             "直接在群里发送以下指令：\n"
+            "所有群合计同时只能开一局，创建、等人和收尾期间也占用名额。\n"
             "\n"
             "开局与观战\n"
             "/开房：开一局；/开局 也可以\n"
@@ -2499,7 +2613,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         platform = target if target in (PLATFORM_MDPRO3, PLATFORM_YGOMOBILE) else ""
         result = await self.tool_start_duel(platform=platform, stream_id=stream_id, group_id=group_id)
         note = str(result.get("content") or "")
-        if stream_id not in self._rooms:
+        if result.get("busy"):
+            if not result.get("notice_sent"):
+                await self.ctx.send.text(note, stream_id)
+        elif stream_id not in self._rooms:
             # 没开成：原因要发到群里。开成了的话房间信息由开局流程自己发过了
             await self.ctx.send.text(note or "开局失败，原因不明。", stream_id)
         return True, note.splitlines()[0] if note else "已处理", 1
@@ -3075,7 +3192,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         return not (session.deck_error or session.bot_lost_before_start)
 
     async def _run_room(
-        self, session: DuelSession, stream_id: str, group_id: str, *, deck_id: int = 0
+        self, session: DuelSession, stream_id: str, group_id: str, *, deck_id: int = 0,
+        slot: Optional[DuelSlot] = None,
     ) -> None:
         """在后台等一局打完，然后播报结果并写进机器人上下文。"""
 
@@ -3146,12 +3264,15 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             if self._logger is not None:
                 self._logger.exception("播报对局结果失败：群 %s", group_id)
         finally:
-            self._rooms.pop(stream_id, None)
-            # 阻抗决策层跟着房间一起收摊：先撤答复任务（它还在轮询问答文件），再关房间。
-            # 收摊时会打一行计数（问了/答了/超时/失败各几次）——这是下一局复盘"决策层到底
-            # 有没有在工作"的凭据，别删。
-            self._stop_room_brain(stream_id)
-            await session.stop()
+            if slot is not None:
+                await self._close_duel_slot(slot)
+            else:
+                # 兼容直接使用此回调的旧测试/调用者；只清理自己对应的房间。
+                room = self._rooms.get(stream_id)
+                if room is not None and room.session is session:
+                    self._rooms.pop(stream_id, None)
+                self._stop_room_brain(stream_id)
+                await session.stop()
             # 房间空了：配置热更新期间换下来的旧卡库现在可以关了
             self._close_retired_card_dbs()
             if self._logger is not None:
