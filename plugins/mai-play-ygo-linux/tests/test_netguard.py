@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List
+from unittest.mock import patch
 
 import sys
 
@@ -84,7 +85,9 @@ def test_public_addresses_pass() -> None:
 
     assert is_public_host("8.8.8.8")
     assert is_public_host("1.1.1.1")
-    assert validate_url("https://example.com/search") == "https://example.com/search"
+    # 域名解析使用固定公网地址，测试不受本机代理/DNS 环境影响。
+    with patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]):
+        assert validate_url("https://example.com/search") == "https://example.com/search"
 
 
 def test_redirect_limit_is_small() -> None:

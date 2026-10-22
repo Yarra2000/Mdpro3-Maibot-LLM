@@ -423,17 +423,21 @@ def test_plugin_imports_without_plugin_root_on_sys_path() -> None:
     script = (
         "import importlib.util, sys\n"
         "from pathlib import Path\n"
-        f"plugin_dir = Path(r'{_PLUGIN_ROOT}')\n"
-        f"host_root = Path(r'{_HOST_ROOT}')\n"
-        f"install_root = Path(r'{_INSTALL_ROOT}')\n"
+        f"plugin_dir = Path({_PLUGIN_ROOT.as_posix()!r})\n"
+        f"host_root = Path({_HOST_ROOT.as_posix()!r})\n"
+        f"install_root = Path({_INSTALL_ROOT.as_posix()!r})\n"
         "for extra in (host_root, install_root / 'python-overrides',\n"
         "              install_root / 'python-env' / 'Lib' / 'site-packages'):\n"
         "    if extra.is_dir() and str(extra) not in sys.path:\n"
         "        sys.path.insert(0, str(extra))\n"
         "assert str(plugin_dir) not in sys.path, '这个测试的前提是插件根目录不在 sys.path 上'\n"
-        "name = 'plugins.mai-play-ygo'\n"
+        "import types\n"
+        "name = 'isolated_host_plugin'\n"
+        "package = types.ModuleType(name)\n"
+        "package.__path__ = [str(plugin_dir)]\n"
+        "sys.modules[name] = package\n"
         "spec = importlib.util.spec_from_file_location(\n"
-        "    name + '.plugin', plugin_dir / 'plugin.py', submodule_search_locations=[str(plugin_dir)])\n"
+        "    name + '.plugin', plugin_dir / 'plugin.py')\n"
         "module = importlib.util.module_from_spec(spec)\n"
         "sys.modules[spec.name] = module\n"
         "spec.loader.exec_module(module)\n"
@@ -442,7 +446,7 @@ def test_plugin_imports_without_plugin_root_on_sys_path() -> None:
         "# （原来这里还导 train.ai_brain / train.plan / train.llm / duel.playbook：\n"
         "# AI 打牌 / 计划 / 打法数据已按 2026-10-07 用户口径删除，那几个包也没了。）\n"
         "import importlib\n"
-        "for sub in ('duel.session', 'duel.netguard', 'duel.gate', 'duel.recorder', 'duel.field_image'):\n"
+        "for sub in ('duel.session', 'duel.netguard', 'duel.gate', 'duel.recorder', 'duel.field_image', 'duel.combo_knowledge'):\n"
         "    importlib.import_module(name + '.' + sub)\n"
         "print('ok')\n"
     )
@@ -2408,11 +2412,15 @@ async def test_wait_deck_accepted_distinguishes_rejection(tmp_path: Path) -> Non
 async def test_remote_full_control_wires_brain_flags(tmp_path: Path) -> None:
     """公共服模式下，idle 全权开关要真的把 BrainFile/BrainIdle/BrainFull/Budget 传进会话。"""
 
+    # 本例只检查标志传递，用独立卡表，不依赖未入库的 WindBot 资源。
+    windbot = tmp_path / "windbot"
+    (windbot / "Decks").mkdir(parents=True)
+    (windbot / "Decks/AI_BlueEyes.ydk").write_text("#main\n89631139\n#extra\n!side\n", encoding="utf-8")
     instance, _context = make_plugin(
         tmp_path / "data",
         {
             "plugin": {"enabled": True, "config_version": "1.7.0"},
-            "remote": {"enabled": True, "host": "mygo.superpre.pro", "port": 888},
+            "remote": {"enabled": True, "host": "mygo.superpre.pro", "port": 888, "windbot_dir": str(windbot), "filter_banlist": False},
             "duel": {"brain_idle_choice": True, "brain_max_idle_per_turn": 17},
         },
     )
