@@ -273,7 +273,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 --- a/Game/AI/MaiBotBrain.cs
 +++ b/Game/AI/MaiBotBrain.cs
 @@ -189,7 +189,7 @@
- 
+
              _seq++;
              string answer = AskRaw(
 -                _seq, BuildChainQuestion(_seq, cards, descs, negateIndexes, duel), budgetLeft);
@@ -288,10 +288,10 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 -            return AskRaw(_seq, BuildQuestion(_seq, kind, card, choices, duel), budgetLeft);
 +            return AskRaw(_seq, BuildQuestion(_seq, kind, card, choices, duel), budgetLeft, duel);
          }
- 
+
          /// <summary>
 @@ -366,7 +366,7 @@
- 
+
              _seq++;
              string answer = AskRaw(
 -                _seq, BuildDisableQuestion(_seq, candidates, sourceCard, duel), budgetLeft);
@@ -299,8 +299,29 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int choice;
              if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
                  return null;
-@@ -483,7 +483,7 @@
+@@ -465,7 +465,8 @@
+         /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
+         /// 返回 0 表示不干预；1..N 对应 labels。
+         /// </summary>
+-        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel)
++        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel,
++            ClientCard sourceCard = null, int effectDescription = -1)
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+@@ -481,9 +482,18 @@
+             lines.Add("id=" + _seq);
+             lines.Add("kind=" + kind);
              AppendContext(lines, null, duel);
++            if (sourceCard != null)
++            {
++                lines.Add("card=" + sourceCard.Id);
++                lines.Add("card_name=" + (sourceCard.Name ?? "").Replace('\r', ' ').Replace('\n', ' '));
++                lines.Add("effect_player=" + sourceCard.Controller);
++                lines.Add("effect_location=" + (int)sourceCard.Location);
++                lines.Add("effect_sequence=" + sourceCard.Sequence);
++                lines.Add("effect_description=" + effectDescription);
++            }
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
 -            string answer = AskRaw(_seq, lines, budgetLeft);
@@ -308,7 +329,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -520,7 +520,7 @@
+@@ -520,7 +530,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
              }
@@ -317,7 +338,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              int[] used = new int[cards.Count];
-@@ -583,7 +583,7 @@
+@@ -583,7 +593,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.OpParam1 + ";" + card.OpParam2);
              }
@@ -326,7 +347,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -625,7 +625,7 @@
+@@ -625,7 +635,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -335,7 +356,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +668,7 @@
+@@ -668,7 +678,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -344,7 +365,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -709,7 +709,7 @@
+@@ -709,7 +719,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.Attack + ";" + card.Defense);
              }
@@ -353,7 +374,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -763,7 +763,7 @@
+@@ -763,7 +773,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -362,9 +383,9 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +790,18 @@
+@@ -790,14 +800,18 @@
          }
- 
+
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
 -        private static string AskRaw(int id, List<string> lines, int budgetLeft)
 +        private static string AskRaw(int id, List<string> lines, int budgetLeft, Duel duel)
@@ -395,7 +416,7 @@ diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
 +        public bool CountersKnown { get; private set; }
          public NamedCard Data { get; private set; }
          public string Name { get; private set; }
- 
+
 @@ -65,6 +68,7 @@
              Sequence = sequence;
              Position = position;
@@ -426,7 +447,7 @@ diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
 +            if (Counters != null)
 +                Counters.Clear();
          }
- 
+
          public void Update(BinaryReader packet, Duel duel)
 @@ -156,8 +170,13 @@
              if ((flag & (int)Query.Counters) != 0)
@@ -449,7 +470,7 @@ diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
              }
 +            ObservedQueryFlags |= flag;
          }
- 
+
          /// <summary>
 diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 --- a/Game/GameAI.cs
@@ -461,7 +482,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.Reset(Duel);
              _dialogs.SendDuelStart();
          }
- 
+
 @@ -107,6 +108,7 @@
          /// </summary>
          public void OnDraw(int player)
@@ -469,7 +490,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.Note(Duel, "draw", player);
              Executor.OnDraw(player);
          }
- 
+
 @@ -115,6 +117,7 @@
          /// </summary>
          public void OnNewTurn()
@@ -487,7 +508,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              _pendingAttackTarget = null;
              _attackersWithInvalidPreselectedTarget.Clear();
 @@ -139,6 +143,9 @@
- 
+
          public void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
          {
 +            if (card != null && (previousLocation != currentLocation || previousControler != currentControler))
@@ -495,7 +516,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.NoteMove(Duel, card, previousControler, previousLocation, currentControler, currentLocation);
              Executor.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
          }
- 
+
 @@ -147,6 +154,9 @@
          /// </summary>
          public void OnPosChange(ClientCard card, int previousPosition, int currentPosition)
@@ -505,7 +526,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.Note(Duel, "position_change", card.Controller, card);
              Executor.OnPosChange(card, previousPosition, currentPosition);
          }
- 
+
 @@ -155,6 +165,7 @@
          /// </summary>
          public void OnAttack()
@@ -521,19 +542,19 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.Note(Duel, "chain_activated", player, card);
              Executor.OnChaining(player,card);
          }
- 
+
          public void OnSummoning()
          {
 +            BrainState.Note(Duel, "summoning_attempt", Duel.LastSummonPlayer);
              Executor.OnSummoning();
          }
- 
+
          public void OnChainSolved(int chainIndex)
          {
 +            BrainState.Note(Duel, "chain_solved", -1);
              Executor.OnChainSolved(chainIndex);
          }
- 
+
 @@ -195,6 +209,7 @@
          /// </summary>
          public void OnSpSummoned()
@@ -541,7 +562,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 +            BrainState.Note(Duel, "special_summoned", Duel.LastSummonPlayer);
              Executor.OnSpSummoned();
          }
- 
+
 @@ -209,6 +224,7 @@
          /// </summary>
          public void OnChainEnd()
@@ -550,3 +571,23 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              ClearSelections();
              Executor.OnChainEnd();
              CheckSurrender();
+diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
+--- a/Game/GameBehavior.cs
++++ b/Game/GameBehavior.cs
+@@ -1597,6 +1597,7 @@
+             int seq = packet.ReadByte();
+             packet.ReadByte();
+             int desc = packet.ReadInt32();
++            int effectDescription = desc;
+
+             if (desc == 0 || desc == 221)
+             {
+@@ -1621,7 +1622,7 @@
+                 int pick = MaiBotBrain.AskSimpleChoice(
+                     "select_effectyn",
+                     new List<string> { "发动", "不发动" },
+-                    _duel);
++                    _duel, card, effectDescription);
+                 if (pick > 0)
+                 {
+                     Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
