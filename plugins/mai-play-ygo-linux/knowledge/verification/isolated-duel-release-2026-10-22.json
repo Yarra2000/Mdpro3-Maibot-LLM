@@ -1,0 +1,166 @@
+{
+  "format_version": 1,
+  "date": "2026-10-22",
+  "source_commit": "7cd8757cdb75ebc0e342c406dcae3aea69e137c5",
+  "environment": {
+    "isolated_from_production": true,
+    "same_maibot_image": true,
+    "game_server_protocol": "0x1362",
+    "host_ports_published": false,
+    "server_commit": "176fc60c9bb2d3ee1d984a743647629b1503d4ca",
+    "core_commit": "3209cd866a55e8501a0ed358d3064d9ae0ae6b30",
+    "model_calls_real": true,
+    "production_database_used": false,
+    "player_deck": "existing Dragonmaid deck copied privately; not included in report",
+    "opponent": "Blue-Eyes scripted WindBot"
+  },
+  "initial_attempts": [
+    {
+      "turns": 10,
+      "decision_timeout_ms": 4000,
+      "model": "agnes3.0",
+      "stats": {
+        "asked": 13,
+        "answered": 9,
+        "cached": 0,
+        "timed_out": 4,
+        "failed": 0,
+        "unsupported": 0,
+        "knowledge_injected": 0,
+        "deck_preview_injected": 13,
+        "state_snapshots": 13,
+        "state_missing": 0,
+        "state_invalid": 0,
+        "kind_idle_action": 3,
+        "kind_select_place": 3,
+        "kind_select_effectyn": 2,
+        "kind_select_card": 4,
+        "kind_select_position": 1
+      },
+      "all_snapshots_valid": true,
+      "reference_consistent": true,
+      "deployment_gate_passed": false
+    },
+    {
+      "turns": 6,
+      "decision_timeout_ms": 8000,
+      "model": "agnes3.0",
+      "stats": {
+        "asked": 14,
+        "answered": 9,
+        "cached": 0,
+        "timed_out": 5,
+        "failed": 0,
+        "unsupported": 0,
+        "knowledge_injected": 0,
+        "deck_preview_injected": 14,
+        "state_snapshots": 14,
+        "state_missing": 0,
+        "state_invalid": 0,
+        "kind_select_place": 6,
+        "kind_select_effectyn": 1,
+        "kind_select_card": 2,
+        "kind_idle_action": 5
+      },
+      "all_snapshots_valid": true,
+      "reference_consistent": true,
+      "deployment_gate_passed": false
+    }
+  ],
+  "root_cause": {
+    "agnes": "Provider returned HTTP 429 free-user rate limit; increasing wait alone did not solve it",
+    "dots3_note_prev": "Configured backup used all 256 completion tokens for reasoning; response text empty",
+    "configured_alternatives_seconds": {
+      "deepseek-ai/DeepSeek-V3.2": 1.945,
+      "qwen3-30b": 0.708,
+      "qwen3-8b": 0.912
+    }
+  },
+  "accepted_run": {
+    "turns": 4,
+    "duration_seconds": 25,
+    "winner_is_self": false,
+    "model": "qwen3-30b",
+    "decision_timeout_ms": 8000,
+    "stats": {
+      "asked": 11,
+      "answered": 11,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 0,
+      "unsupported": 0,
+      "knowledge_injected": 0,
+      "deck_preview_injected": 11,
+      "state_snapshots": 11,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_select_place": 4,
+      "kind_idle_action": 2,
+      "kind_negate_gate": 2,
+      "kind_select_card": 3
+    },
+    "packet_frames": 809,
+    "packet_events": {
+      "duel_start": 1,
+      "card_data": 221,
+      "draw": 5,
+      "new_turn": 4,
+      "new_phase": 18,
+      "move": 24,
+      "summon": 2,
+      "set": 2,
+      "pos_change": 2,
+      "chain": 10,
+      "chain_end": 8,
+      "sp_summon": 4,
+      "attack": 3,
+      "damage": 3,
+      "win": 1
+    },
+    "reference_mismatches": 0,
+    "model_readback_exact_match": true,
+    "checks": {
+      "game_completed": true,
+      "has_decisions": true,
+      "all_snapshots_valid": true,
+      "reference_consistent": true,
+      "all_headings_present": true,
+      "no_bridge_failures": true,
+      "preview_injected": true,
+      "multiple_turns": true,
+      "model_readback_matches": true
+    },
+    "decision_seconds": {
+      "minimum": 0.346,
+      "median": 0.568,
+      "maximum": 0.91
+    },
+    "max_observed_zone_cards": {
+      "monster": 2,
+      "spell": 2,
+      "grave": 5,
+      "banished": 0
+    },
+    "opening_preview_model_call_succeeded": false
+  },
+  "limitations": [
+    "One accepted game verifies integration and readable state, not win rate or tactical strength.",
+    "Hidden opponent identities remain masked.",
+    "Opening deck preview reported two distinct card IDs absent from the current card database; unknown effects were labeled.",
+    "Non-empty banished-zone handling remains covered by the earlier synthetic DLL contract if this game had no banished cards."
+  ],
+  "deployment": {
+    "deployed": true,
+    "deployed_at_utc": "2026-10-22T11:04:42.666468+00:00",
+    "plugin_version": "1.2.0",
+    "config_version": "1.9.0",
+    "dll_sha256": "15d1123b643af14211a7d87e1b7adfa3095f6c310ab57a99bbbe357c3fb157ed",
+    "active_duels_before_switch": 0,
+    "atomic_directory_exchange": true,
+    "plugin_reload_confirmed": true,
+    "webui_health_confirmed": true,
+    "chat_model_configuration_changed": false,
+    "runtime_data_replaced": false,
+    "rollback_backup_retained": true
+  }
+}
