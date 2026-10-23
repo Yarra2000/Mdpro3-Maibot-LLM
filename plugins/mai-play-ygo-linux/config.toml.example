@@ -143,3 +143,10 @@ auto_update = true
 interval_hours = 12
 endpoint = "https://ygocdb.com/api/v0/"
 timeout = 20
+
+[replay_learning]
+# 直接发送QQ录像文件，管理员 /学习录像 编号 1或2 [局号] 后才启用观察案例。
+enabled = true
+use_examples = true
+max_files = 100
+max_storage_mb = 512

@@ -96,6 +96,7 @@ from .wiki import YugiohWikiTools
 from .ocgbot import OcgBotTools, OcgConfig
 from .card_pool_plugin import CardPoolConfig, CardPoolTools
 from .ocg_legacy.plugin import LegacyQQTools
+from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
     OUTCOME_FINISHED,
@@ -919,6 +920,7 @@ class MaiPlayYgoConfig(PluginConfigBase):
     training: TrainingConfig = Field(default_factory=TrainingConfig)
     webui: WebUiConfig = Field(default_factory=WebUiConfig)
     combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
+    replay_learning: ReplayLearningConfig = Field(default_factory=ReplayLearningConfig)
 
 
 @dataclasses.dataclass(eq=False)
@@ -963,8 +965,8 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
-    """麦麦玩游戏王：对局管家、百科与 OCG 卡查/小游戏。
+class MaiPlayYgo(LegacyQQTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+    """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
     采集，`MaiBotPlugin` 提供 `ctx` / `config` / 生命周期。
@@ -2243,7 +2245,7 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
 
     @EventHandler(
         "ygo_deck_file_pre",
-        description="在消息预处理阶段收取群文件 .ydk（比 ON_MESSAGE 更早，避免被防抖/规划吞掉）",
+        description="在预处理阶段收取群文件卡组与录像，避免被防抖或规划吞掉",
         event_type=EventType.ON_MESSAGE_PRE_PROCESS,
         intercept_message=True,
         weight=210,
@@ -2257,7 +2259,7 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
 
     @EventHandler(
         "ygo_deck_file",
-        description="自动收取群文件里的 .ydk 卡组并导入卡组池",
+        description="收取群文件里的录像与 .ydk 卡组，分别归档学习或导入卡组池",
         event_type=EventType.ON_MESSAGE,
         intercept_message=True,
         weight=200,
@@ -2270,6 +2272,9 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
         del kwargs
         if not isinstance(message, dict):
             return {"continue_processing": True}
+        replay_result = await self._receive_replay_file(message, stream_id)
+        if replay_result is not None:
+            return replay_result
         raw = message.get("raw_message")
         processed = str(message.get("processed_plain_text") or "")
         fileish = (
@@ -2331,7 +2336,7 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
     @HookHandler(
         "chat.receive.before_process",
         name="ygo_deck_file_hook",
-        description="在消息进入命令/模型前接住群文件 .ydk 并导入",
+        description="在消息进入命令或模型前接住群文件卡组与录像",
         mode=HookMode.BLOCKING,
         order=HookOrder.EARLY,
         timeout_ms=30000,
@@ -2609,6 +2614,9 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
             "如果你是房主，请点开始。\n"
             "/查房：查看房间和当前局面（也可用 /战况、/局面）\n"
             "/对局复盘：查看本群上一局的具体决策、改进建议和系统问题\n"
+            "发送 .yrp3d / .yrp 群文件：收录录像；/录像学习 [编号]：查看解析和案例\n"
+            "管理员 /学习录像 <编号> <1|2|0> [局号]：参考1/2方，0停用；多局须指定局号\n"
+            "管理员 /删除录像 <编号>：删除本群该录像及案例\n"
             "\n"
             "卡组\n"
             "/卡组列表：查看编号；/卡组详情 <编号>：查看详情\n"
@@ -3734,6 +3742,7 @@ class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, Mai
             timeout=timeout,
             style=self.config.llm.decision_style,
             lesson_provider=lesson_provider,
+            replay_provider=self._replay_context_provider(stream_id),
             combo_knowledge=knowledge,
             deck_preview=preview,
             route_engine_enabled=self.config.combo_knowledge.track_routes,
