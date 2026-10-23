@@ -33,7 +33,7 @@ def plugin(tmp_path):
     instance, context = make_plugin(tmp_path / "data", {
         "plugin": {"enabled": True, "config_version": "1.9.0"},
         "paths": {"cards_cdb": str(cdb), "ygopro_dir": str(tmp_path), "card_art_dir": str(tmp_path / "art")},
-        "ocg": {"random_cd": 0, "guess_cd": 0}, "webui": {"enabled": False},
+        "ocg": {"random_cd": 0, "guess_cd": 0,"legacy_qq":False}, "webui": {"enabled": False},
     })
     return instance, context
 

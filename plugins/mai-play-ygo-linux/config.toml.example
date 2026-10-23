@@ -126,11 +126,14 @@ host = "127.0.0.1"  # 监听地址。默认只监听本机（面板能看到卡�
 port = 17912  # 监听端口；被别的程序占用时面板启动失败并记一条 warning（对局不受影响），换一个空闲端口即可
 api_key = ""  # 面板密钥。留空＝按「环境变量 YGO_WEBUI_KEY → 自动生成」取；自动生成的密钥写在插件数据目录的 webui_key.txt，登录页会告诉你去看那个文件。**别把密钥提交进版本库**
 [ocg]
-# 可通过命令或 ygo_ocg 工具调用；查卡与卡图共用现有卡库和图片目录。
+# 命令和 ygo_ocg 工具共用原版 QQ 样式与交互。
 enabled = true
+legacy_qq = true
+static_path = ""  # 留空使用原版默认资源；外部字体和卡运系列图缓存于数据目录。
+use_web_pic = false  # 与上游默认一致；需要在线补全整卡图时设 true。
 random_cd = 10
-guess_cd = 30
-guess_timeout = 120
+guess_cd = 20
+guess_timeout = 30
 price_endpoint = "https://api.jihuanshe.com/api/market/search/match-product"
 meta_endpoint = "https://sapi.moecube.com:444/ygopro/analytics/deck/type"
 

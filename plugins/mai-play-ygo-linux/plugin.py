@@ -95,6 +95,7 @@ from .webui import WebUIServer, resolve_api_key
 from .wiki import YugiohWikiTools
 from .ocgbot import OcgBotTools, OcgConfig
 from .card_pool_plugin import CardPoolConfig, CardPoolTools
+from .ocg_legacy.plugin import LegacyQQTools
 from .duel.session import (
     OUTCOME_ABORTED,
     OUTCOME_FINISHED,
@@ -962,7 +963,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(LegacyQQTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`

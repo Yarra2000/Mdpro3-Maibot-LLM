@@ -61,9 +61,12 @@ class OcgConfig(PluginConfigBase):
     __ui_order__ = 9
 
     enabled: bool = Field(default=True, description="启用 OCG 查卡、抽卡、卡运和猜卡")
+    legacy_qq: bool = Field(default=True, description="使用上游原版 QQ 指令、交互与图片样式")
+    static_path: str = Field(default="", description="原版 static 资源目录；留空使用默认原版资源和数据目录缓存")
+    use_web_pic: bool = Field(default=False, description="原版 USE_WEB_PIC：缺少整卡图片时在线补齐")
     random_cd: int = Field(default=10, ge=0, le=86400, description="默认抽卡冷却秒数")
-    guess_cd: int = Field(default=30, ge=0, le=86400, description="默认猜卡冷却秒数")
-    guess_timeout: int = Field(default=120, ge=10, le=1800, description="猜卡超时秒数")
+    guess_cd: int = Field(default=20, ge=0, le=86400, description="默认猜卡冷却秒数")
+    guess_timeout: int = Field(default=30, ge=10, le=1800, description="猜卡超时秒数")
     price_endpoint: str = Field(default=PRICE_URL, description="集换社兼容查询接口")
     meta_endpoint: str = Field(default=META_URL, description="萌卡卡组使用统计接口")
 
@@ -93,6 +96,7 @@ class OcgBotTools:
             self._ocg_generation = 0
 
     async def _ocg_shutdown(self) -> None:
+        await self._legacy_shutdown()
         self._ocg_state()
         self._ocg_generation += 1
         tasks = list(self._ocg_timers.values())
@@ -146,6 +150,8 @@ class OcgBotTools:
         ], chat_scope="all", visibility="visible", timeout_ms=30000,
     )
     async def search_card(self, keyword: str, page: int = 1, **kwargs: Any) -> dict:
+        if self.config.ocg.legacy_qq and self._session_from(kwargs):
+            return await self._legacy_tool("search",keyword,page,**kwargs)
         try:
             result = await self._ocg_search(keyword.strip(), int(page))
             cards = result.pop("cards")
@@ -182,6 +188,8 @@ class OcgBotTools:
     )
     async def tool_ocg(self, operation: str, keyword: str = "", page: int = 1,
                        deck_number: int = 0, **kwargs: Any) -> dict:
+        if self.config.ocg.legacy_qq and operation in ("random","daily","guess","answer","price","meta","search"):
+            return await self._legacy_tool(operation,keyword,page,**kwargs)
         self._ocg_state()
         if not self.config.ocg.enabled:
             return {"success": False, "message": "OCG 卡查功能已关闭。"}
@@ -423,11 +431,16 @@ class OcgBotTools:
 
     @Command("ygo_cmd_ocg_help", description="OCG 卡查与小游戏帮助", pattern=r"^\s*/?(?:ocg帮助|卡查帮助)\s*$")
     async def cmd_ocg_help(self, stream_id: str = "", **kwargs: Any) -> tuple[bool, str, int]:
+        if self.config.ocg.legacy_qq:
+            return await self._legacy_command("ocg帮助",stream_id,str(kwargs.get("user_id") or ""))
         return await self._ocg_reply({"content": HELP}, stream_id)
 
     @Command("ygo_cmd_ocg", description="OCG 查卡、分页、卡运、猜卡、卡价、饼图与卡组联动",
              pattern=r"^\s*/?(?:(?:查卡|(?i:ck)|卡图|查卡方式|选卡|查卡价|价格查询|查价格|查询价格|集换社查询|禁卡表|卡组查卡|猜卡)(?:\s+.*)?|随机一卡|抽一张卡|今日卡运|今日牌运|今日游戏王|猜一张卡|游戏王猜卡|猜卡提示|猜卡重置|下一页|上一页|查询饼图|查饼图|饼图查询)\s*$")
     async def cmd_ocg(self, text: str = "", stream_id: str = "", user_id: str = "", **kwargs: Any) -> tuple[bool, str, int]:
+        if self.config.ocg.legacy_qq and self.config.ocg.enabled:
+            handled=await self._legacy_command(text,stream_id,user_id,group=bool(kwargs.get("group_id",True)))
+            if handled:return handled
         self._ocg_state()
         if not self.config.ocg.enabled:
             return await self._ocg_reply({"message": "OCG 卡查功能已关闭。"}, stream_id)
@@ -528,6 +541,10 @@ class OcgBotTools:
     @Command("ygo_cmd_ocg_admin", description="设置会话抽卡/猜卡开关和冷却，或下载禁限表参考副本", permission="operator",
              pattern=r"^\s*/?(?:(?:抽卡功能|猜卡功能|抽卡cd|猜卡cd)\s+\S+|更新禁卡表)\s*$")
     async def cmd_ocg_admin(self, text: str = "", stream_id: str = "", **kwargs: Any) -> tuple[bool, str, int]:
+        if self.config.ocg.legacy_qq and self.config.ocg.enabled:
+            if not await self._legacy_admin_allowed(str(kwargs.get('user_id') or ''),str(kwargs.get('group_id') or ''),str(kwargs.get('platform') or 'qq')):
+                return False,'无管理权限',1
+            return await self._legacy_admin(text,stream_id)
         try:
             if not self.config.ocg.enabled:
                 raise ValueError("OCG 卡查功能已关闭。")

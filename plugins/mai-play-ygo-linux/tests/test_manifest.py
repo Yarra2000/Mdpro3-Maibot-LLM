@@ -109,6 +109,10 @@ def test_no_capability_used_but_never_declared_by_hallucination() -> None:
         # 查房出图（2026-10-07）：宿主渲染 HTML → PNG，再把图发到群里
         "render.html2png",
         "send.image",
+        "send.hybrid",
+        "send.forward",
+        "config.get",
+        "api.call",
     }, (
         f"清单声明了意料之外的能力：{sorted(declared)}，请确认代码真的会用"
     )
