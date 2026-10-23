@@ -82,7 +82,7 @@ def test_invalid_configuration_is_rejected_without_echoing_values(changes):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('status', [301, 401, 403, 404, 429, 500])
+@pytest.mark.parametrize('status', [301, 401, 402, 403, 404, 429, 500])
 async def test_http_errors_do_not_retry_redirect_or_expose_response(status):
     calls = []
     def handler(request):
@@ -95,6 +95,8 @@ async def test_http_errors_do_not_retry_redirect_or_expose_response(status):
             await client.generate('局面', max_tokens=8, timeout=1)
         assert 'synthetic-private-key' not in str(error.value)
         assert 'private-provider-body' not in str(error.value)
+        if status == 402:
+            assert '余额或额度不可用' in str(error.value)
         assert len(calls) == 1
     finally:
         await client.close()

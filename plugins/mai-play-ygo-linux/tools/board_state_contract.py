@@ -19,8 +19,21 @@ sys.path.insert(0, str(ROOT))
 from duel.board_state import parse_board_state  # noqa: E402
 from duel.brain_bridge import BrainBridge, parse_question  # noqa: E402
 from duel.cards import CardDatabase  # noqa: E402
+from duel.deck_preview import DeckPreview  # noqa: E402
+from duel.combo_knowledge import ComboKnowledge, Recipe  # noqa: E402
 
 SDK = "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f"
+
+
+def synthetic_route_book():
+    """A transport fixture only, not a validated real-card Combo or deck binding."""
+    expected = {"cards": {"refs": [1012], "zones": ["monster"], "min": 1, "max": 100}}
+    plan = {"entry": {"all": []}, "start": "summon", "nodes": [{
+        "id": "summon", "title": "合成夹具：匹配第12项召唤，等待真实场面确认",
+        "requires": {"all": []}, "complete": expected, "next": "done", "on_blocked": "stop", "protect": [], "branches": [],
+        "actions": [{"kinds": ["idle_action"], "cards": [1012], "operation": "Summon", "source": [], "hints": [], "locations": [], "descriptions": [], "when": {"all": []}, "confirm": expected, "optional": False}]}]}
+    recipe = Recipe("fixture/late-menu", "合成路线通道测试", 999, frozenset({"idle_action"}), "self", frozenset({4}), (), ("仅验证通信，不代表真实策略",), (), (), json.dumps(plan))
+    return ComboKnowledge((recipe,), "synthetic-route-fixture", max_recipes=1)
 
 
 def synthetic_database(path: Path) -> None:
@@ -74,6 +87,12 @@ async def run(args, work: Path) -> dict:
         with CardDatabase(work / "cards.cdb") as database:
             async def generate(prompt):
                 question = parse_question(Path(f"{prefix}.q").read_text(encoding="utf-8-sig"))
+                if question is not None and question["kind"] == "select_turn_order":
+                    if "state" in question or "hand" in question or "当前实时局面" in prompt or "PREGAME_FULL_CARD_TEXT" not in prompt:
+                        raise ValueError("先后攻选择误用局面或遗漏卡组卡文")
+                    samples.append({"kind": "select_turn_order", "pregame_no_hand": True, "full_deck_in_prompt": True})
+                    n = sum(s["kind"] == "select_turn_order" for s in samples)
+                    return {1: "1", 2: "2", 3: None, 4: "9"}[n]
                 if question is None or "state" not in question:
                     raise ValueError("实际 DLL 没有发送局面快照")
                 state = parse_board_state(question["state"])
@@ -86,9 +105,31 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question['kind'] == 'sort_chain':
+                    n = sum(s['kind'] == 'sort_chain' for s in samples)
+                    assert question.get('order_semantics') == 'chain_link_ascending'
+                    assert '结算顺序相反' in prompt and '没有具体效果描述编号' in prompt
+                    values = question.get('ordering_card', '').splitlines()
+                    assert len(values) == len(question['option'].splitlines())
+                    if n == 1:
+                        assert len(values) == 3 and '合成测试卡文102' in prompt
+                        return '2,3,1'
+                    if n == 2:
+                        assert [v.split(';')[1] for v in values] == ['102', '102']
+                        assert [v.split(';')[4] for v in values] == ['0', '3']
+                        return '2,1'
+                    if n == 3:
+                        assert values[0].split(';')[1] == '0' and '身份未知' in prompt
+                        return '2,1'
+                    return None  # Deliberate failure tests default-order fallback.
                 if question['kind'] == 'chain_action':
                     n = sum(s['kind'] == 'chain_action' for s in samples)
-                    assert state.data['turn_player'] == 1 and not state.data['chain']
+                    if n <= 4:
+                        assert state.data['turn_player'] == 1 and not state.data['chain']
+                    else:
+                        assert state.data['turn_player'] == 0 and state.data['chain']
+                        assert '可以接在自己的效果后继续连锁' in prompt
+                        return '2' if n == 5 else '0'
                     assert '不会交回脚本擅自发动' in prompt if n != 3 else '必须选择标记为强制' in prompt
                     samples[-1]['controlled_window'] = n
                     return None if n == 4 else ('0' if n == 1 else '2')
@@ -97,6 +138,7 @@ async def run(args, work: Path) -> dict:
                     samples[-1]['complete_actions'] = n
                     if n == 1:
                         assert len(question['option'].splitlines()) == 14 and '合成测试卡文1012' in prompt
+                        assert '【Combo路线引擎：当前步骤】' in prompt and '序号12，卡号1012' in prompt
                         return '12'
                     if n == 2:
                         assert '改变表示形式' in prompt
@@ -145,7 +187,8 @@ async def run(args, work: Path) -> dict:
                     return str(sum(s["kind"] == "select_option" for s in samples))
                 return "1,2" if question["kind"] == "select_card" else "1"
             # Repeated option menus deliberately receive different test choices.
-            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0)
+            preview = DeckPreview(fingerprint="synthetic", roster="主卡组：40 张，额外卡组：15 张（合成构筑）", card_texts="PREGAME_FULL_CARD_TEXT")
+            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0, deck_preview=preview, combo_knowledge=synthetic_route_book())
             task = asyncio.create_task(bridge.run())
             try:
                 output = await process(command, 40)
@@ -167,8 +210,11 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 20 or bridge.stats.state_snapshots != 21 or bridge.stats.failed != 1:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 27 or bridge.stats.state_snapshots != 27 or bridge.stats.failed != 4 or bridge.stats.asked != 31 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")
+            guided = [row for row in bridge.history() if row.get("combo_route", {}).get("recommendations")]
+            assert len(guided) == 1 and guided[0]["answer"] == "12" and guided[0]["combo_route"]["status"] == "awaiting_confirmation"
+            result.update(route_guidance_actual_dll=True, route_guidance_waits_for_confirmation=True)
             result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result
     finally:

@@ -5,19 +5,20 @@
 
 设计口径：
 * **一条教训 = 一个具体局面 + 一个可执行的改法**，不是“这局输了”这种结论；
-* 置信度低/泛泛而谈的条目不进库（由复盘提示词约束，存的时候再做长度过滤）；
+* 旧条目保留检索；只有逐步证据和候选核验通过的新教训用于自动场景检索；
 * 只按卡组/关键词做轻量检索，不引入向量库——量很小，多一次网络调用不划算。
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence
 
 import json
 import sqlite3
 import time
+import uuid
 
 
 @dataclass
@@ -32,9 +33,16 @@ class Lesson:
     confidence: float = 0.5
     created_at: float = 0.0
     lesson_id: int = 0
+    validated: bool = False
+    kind: str = ""
+    source_card: int = 0
+    hint: str = ""
+    phase: str = ""
+    required_codes: tuple = ()
+    deck_fingerprint: str = ""
 
     def as_dict(self) -> dict:
-        return {
+        return {**asdict(self),
             "id": self.lesson_id,
             "lesson": self.lesson,
             "deck": self.deck,
@@ -70,6 +78,17 @@ class LessonStore:
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_lessons_deck ON lessons(deck)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_lessons_created ON lessons(created_at)")
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(lessons)")}
+            for name, definition in {
+                "validated": "INTEGER NOT NULL DEFAULT 0", "kind": "TEXT NOT NULL DEFAULT ''",
+                "source_card": "INTEGER NOT NULL DEFAULT 0", "hint": "TEXT NOT NULL DEFAULT ''",
+                "phase": "TEXT NOT NULL DEFAULT ''", "required_codes": "TEXT NOT NULL DEFAULT '[]'",
+                "deck_fingerprint": "TEXT NOT NULL DEFAULT ''",
+            }.items():
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE lessons ADD COLUMN {name} {definition}")
+            conn.execute("CREATE TABLE IF NOT EXISTS duel_reviews (id TEXT PRIMARY KEY, created_at REAL NOT NULL, stream_id TEXT NOT NULL, report TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_stream ON duel_reviews(stream_id, created_at)")
             conn.commit()
         finally:
             conn.close()
@@ -97,21 +116,27 @@ class LessonStore:
                     text[:800],
                     str(item.evidence or "").strip()[:1200],
                     max(0.0, min(1.0, float(item.confidence or 0.0))),
+                    int(item.validated), item.kind, int(item.source_card), item.hint, item.phase,
+                    json.dumps(item.required_codes), item.deck_fingerprint,
                 )
             )
         if not rows:
             return 0
         conn = self._connect()
         try:
-            conn.executemany(
-                "INSERT INTO lessons(created_at, deck, opponent, tags, lesson, evidence, confidence) "
-                "VALUES(?,?,?,?,?,?,?)",
-                rows,
-            )
+            added = 0
+            for row in rows:
+                if row[7] and conn.execute(
+                    "SELECT 1 FROM lessons WHERE deck=? AND lesson=? AND kind=? AND source_card=? AND hint=? AND phase=? AND required_codes=? AND deck_fingerprint=? AND validated=1",
+                    (row[1], row[4], row[8], row[9], row[10], row[11], row[12], row[13]),
+                ).fetchone():
+                    continue
+                conn.execute("INSERT INTO lessons(created_at,deck,opponent,tags,lesson,evidence,confidence,validated,kind,source_card,hint,phase,required_codes,deck_fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
+                added += 1
             conn.commit()
         finally:
             conn.close()
-        return len(rows)
+        return added
 
     def search(self, query: str, *, deck: str = "", limit: int = 5) -> List[Lesson]:
         """按卡组/关键词取最相关的几条；没有命中就返回该卡组最近的条目。"""
@@ -127,6 +152,8 @@ class LessonStore:
             conn.close()
         scored = []
         for row in rows:
+            if deck_key and deck_key != str(row["deck"] or "").lower():
+                continue
             text = " ".join(
                 str(row[key] or "") for key in ("deck", "opponent", "tags", "lesson", "evidence")
             ).lower()
@@ -162,12 +189,15 @@ class LessonStore:
                     confidence=float(row["confidence"] or 0.0),
                     created_at=float(row["created_at"] or 0.0),
                     lesson_id=int(row["id"] or 0),
+                    validated=bool(row["validated"]), kind=row["kind"], source_card=row["source_card"],
+                    hint=row["hint"], phase=row["phase"], required_codes=tuple(json.loads(row["required_codes"])),
+                    deck_fingerprint=row["deck_fingerprint"],
                 )
             )
         return result
 
     def context_lines(self, deck: str = "", *, limit: int = 5) -> List[str]:
-        """给决策 prompt 用的短行；只取「局面 → 改法」，不要长证据。"""
+        """旧版手动检索的兼容展示；自动决策必须使用 context_for_question。"""
 
         lessons = self.search("", deck=deck, limit=limit)
         return [
@@ -175,3 +205,59 @@ class LessonStore:
             for item in lessons
             if item.lesson.strip()
         ]
+
+    def context_for_question(self, deck: str, question: dict, fingerprint: str = "") -> tuple:
+        """Local scene matching. Never reuse a previous question's option indices."""
+        from .decision_review import scene
+        from .selection_context import source
+        try:
+            state, visible = scene(question)
+            question = state.question(question)
+        except (ValueError, TypeError, KeyError, UnicodeError):
+            return (), ()
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM lessons WHERE validated=1 AND confidence>=0.75 AND deck=? AND kind=? ORDER BY created_at DESC LIMIT 100",
+                (deck, question.get("kind", "")),
+            ).fetchall()
+        finally:
+            conn.close()
+        lines, ids = [], []
+        for row in rows:
+            if row["deck_fingerprint"] and row["deck_fingerprint"] != fingerprint:
+                continue
+            if row["source_card"] and row["source_card"] != source(question)["card"]:
+                continue
+            if row["hint"] != str(question.get("hint", "")) or row["phase"] != str(question.get("phase", question.get("my_phase", ""))):
+                continue
+            required = set(json.loads(row["required_codes"]))
+            if not required or not required <= visible:
+                continue
+            line = f"- 教训#{row['id']}：{row['lesson']}"
+            if sum(map(len, lines)) + len(line) > 1800:
+                break
+            lines.append(line)
+            ids.append(row["id"])
+            if len(lines) == 3:
+                break
+        return tuple(lines), tuple(ids)
+
+    def save_review(self, stream_id: str, report: dict) -> str:
+        report_id = uuid.uuid4().hex
+        report["review_id"] = report_id
+        conn = self._connect()
+        try:
+            conn.execute("INSERT INTO duel_reviews VALUES(?,?,?,?)", (report_id, time.time(), stream_id, json.dumps(report, ensure_ascii=False)))
+            conn.commit()
+        finally:
+            conn.close()
+        return report_id
+
+    def latest_review(self, stream_id: str) -> Optional[dict]:
+        conn = self._connect()
+        try:
+            row = conn.execute("SELECT report FROM duel_reviews WHERE stream_id=? ORDER BY created_at DESC LIMIT 1", (stream_id,)).fetchone()
+            return json.loads(row["report"]) if row else None
+        finally:
+            conn.close()

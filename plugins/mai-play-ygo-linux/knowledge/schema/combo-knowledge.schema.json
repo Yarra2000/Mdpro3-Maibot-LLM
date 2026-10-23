@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Version-bound advisory Combo knowledge 1.0.0",
+  "title": "Version-bound Combo knowledge and guided route plans 1.1.0",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,10 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.0"
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
     },
     "id": {
       "type": "string",
@@ -133,7 +136,9 @@
                 "chain_choice",
                 "negate_gate",
                 "battle_action",
-                "select_sum"
+                "select_sum",
+                "chain_action",
+                "sort_chain"
               ]
             },
             "uniqueItems": true
@@ -250,9 +255,389 @@
               "maxLength": 160,
               "pattern": "^https://www\\.db\\.yugioh-card\\.com/yugiohdb/"
             }
+          },
+          "plan": {
+            "$ref": "#/$defs/plan"
           }
         }
       }
     }
-  }
+  },
+  "$defs": {
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "not"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cards": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                  },
+                  "maxItems": 32,
+                  "minItems": 1
+                },
+                "zones": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "hand",
+                      "monster",
+                      "spell",
+                      "grave",
+                      "banished"
+                    ]
+                  }
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "refs",
+                "zones",
+                "min",
+                "max"
+              ]
+            }
+          },
+          "required": [
+            "cards"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  16,
+                  32,
+                  64,
+                  128,
+                  256,
+                  512
+                ]
+              },
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "phases"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain_empty": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "chain_empty"
+          ]
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "idle_action",
+              "chain_action",
+              "select_effectyn",
+              "select_card"
+            ]
+          }
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "operation": {
+          "enum": [
+            "",
+            "Summon",
+            "SpSummon",
+            "Activate",
+            "SetSpell"
+          ]
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647
+          },
+          "maxItems": 8
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32,
+              64
+            ]
+          },
+          "maxItems": 32
+        },
+        "descriptions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647
+          },
+          "maxItems": 8
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
+        "confirm": {
+          "$ref": "#/$defs/condition"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kinds",
+        "cards",
+        "operation",
+        "source",
+        "hints",
+        "locations",
+        "descriptions",
+        "when",
+        "confirm",
+        "optional"
+      ]
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "requires": {
+          "$ref": "#/$defs/condition"
+        },
+        "complete": {
+          "$ref": "#/$defs/condition"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "maxItems": 12
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "$ref": "#/$defs/condition"
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "when",
+              "next"
+            ]
+          },
+          "maxItems": 4
+        },
+        "next": {
+          "type": "string"
+        },
+        "on_blocked": {
+          "type": "string"
+        },
+        "protect": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "requires",
+        "complete",
+        "actions",
+        "branches",
+        "next",
+        "on_blocked",
+        "protect"
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/condition"
+        },
+        "start": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "required": [
+        "entry",
+        "start",
+        "nodes"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.1.0"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "required": [
+                "plan"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "not": {
+                "required": [
+                  "plan"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

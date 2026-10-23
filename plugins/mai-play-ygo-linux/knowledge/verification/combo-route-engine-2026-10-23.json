@@ -1,0 +1,37 @@
+{
+  "version": "1.2.12",
+  "route_plan_version": "1.1.0",
+  "recipes": 5,
+  "knowledge_revision": 5,
+  "tests": 535,
+  "actual_dll_questions": 31,
+  "route_guidance_actual_dll": true,
+  "dll_sha256": "7714b4afd3c6f1d2dd2f8bc5f3dfa42800750de1438ea652deb8e21f09cd66a0",
+  "dll_changed": false,
+  "replayed_questions": 67,
+  "guided_steps": [
+    "D2",
+    "D7",
+    "D10",
+    "D11",
+    "D12",
+    "D27",
+    "D29",
+    "D30",
+    "D36",
+    "D38",
+    "D40",
+    "D41",
+    "D42"
+  ],
+  "original_answers_preserved": true,
+  "paid_model_calls": 0,
+  "new_live_game": false,
+  "mode": "guided, LLM keeps final choice",
+  "limits": [
+    "Checkpoint observations do not prove action execution or effect success",
+    "Replay is not a counterfactual engine simulation",
+    "No small-model quality or win-rate comparison yet"
+  ],
+  "github_upload_pending": true
+}

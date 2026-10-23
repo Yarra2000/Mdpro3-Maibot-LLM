@@ -54,6 +54,27 @@ def test_complete_snapshot_counts_zones_and_current_stats():
         assert expected in text
 
 
+@pytest.mark.parametrize("first,expected", [(0, "我方先攻，对手后攻"), (1, "我方后攻，对手先攻")])
+def test_confirmed_turn_order_is_independent_of_current_player(first, expected):
+    data = snapshot()
+    data.update(first_player=first, turn_player=1-first)
+    state = parsed(data)
+    assert expected in state.render(None)
+    assert state.question({"first_player": "stale"})["first_player"] == str(first)
+
+
+def test_older_snapshots_do_not_guess_turn_order():
+    state = parsed()
+    assert state.data["first_player"] is None
+    assert "未知；不能用房间座位或当前行动方代替" in state.render(None)
+    assert "first_player" not in state.question({"first_player": "0"})
+    for value in (True, -1, 2, "0"):
+        data = snapshot()
+        data["first_player"] = value
+        with pytest.raises(ValueError):
+            parsed(data)
+
+
 def test_hidden_opponent_attributes_are_redacted_twice():
     data = snapshot()
     data["players"][1]["zones"]["hand"] = [card(888, 1, "hand", 8, name="隐藏手卡哨兵")]

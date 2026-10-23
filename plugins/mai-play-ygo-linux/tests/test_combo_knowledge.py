@@ -104,6 +104,33 @@ class ComboKnowledgeTests(unittest.TestCase):
         self.assertNotIn("已修改标题", old.render(self.question())[0])
         self.assertIn("已修改标题", new.render(self.question())[0])
 
+    def test_activation_and_chain_order_receive_existing_routes(self):
+        book = load_knowledge(self.directory, self.database)
+        for kind in ('chain_action', 'sort_chain'):
+            context, selected = book.render(self.question(kind=kind))
+            self.assertEqual(selected[0], 'dragonmaid-basic/chamber-sheou')
+            self.assertIn('合法候选', context)
+            _, standby = book.render(self.question(kind=kind, phase='2', my_phase='0', hand='（空）', mine='24799107;耀光;3500;2000;1'))
+            self.assertEqual(standby, ('dragonmaid-basic/sheou-standby',))
+            self.assertEqual(book.render(self.question(kind=kind, phase='512')), ('', ()))
+
+    def test_actual_chain_bridge_injects_and_validates_full_order(self):
+        async def scenario():
+            seen=[]
+            async def generate(prompt):
+                seen.append(prompt)
+                return '2,1'
+            prefix=self.root/'chain-brain'
+            bridge=BrainBridge(prefix=prefix,generate=generate,card_db=self.database,combo_knowledge=load_knowledge(self.directory,self.database))
+            question=self.question(kind='sort_chain',option='1;寝室\n2;天风',ordering_card=f'1;{CHAMBER};0;4;0\n2;{LORPAR};0;4;1')
+            Path(str(prefix)+'.q').write_text('\n'.join(f'{k}={line}' for k,v in question.items() for line in v.splitlines()),encoding='utf-8')
+            await bridge._tick()
+            self.assertEqual(Path(str(prefix)+'.a').read_text(),'id=1\nanswer=2,1\n')
+            self.assertIn('dragonmaid-basic/chamber-sheou',seen[0])
+            self.assertIn('结算顺序相反',seen[0])
+            self.assertEqual(bridge.stats.knowledge_injected,1)
+        asyncio.run(scenario())
+
     def test_budget_and_recipe_limits_are_enforced(self):
         book = load_knowledge(self.directory, self.database, max_recipes=1, max_chars=700)
         context, selected = book.render(self.question())

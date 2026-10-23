@@ -11,6 +11,8 @@ sys.path.insert(0, str(ROOT))
 from duel.brain_bridge import parse_question
 from duel.cards import CardDatabase, CardDatabaseError
 from duel.combo_knowledge import load_knowledge, read_document, validate_document
+from duel.combo_routes import ComboRouteEngine
+from duel.board_state import parse_board_state
 
 
 def main() -> int:
@@ -49,6 +51,14 @@ def main() -> int:
                     context, selected = book.render(question)
                     print(json.dumps({"recipe_ids": selected, "context_chars": len(context)}, ensure_ascii=False))
                     print(context or "没有匹配路线，保留原决策提示")
+                    if any(recipe.plan for recipe in book.recipes):
+                        try:
+                            state = parse_board_state(question.get("state", ""))
+                        except (ValueError, TypeError, KeyError):
+                            state = None
+                        engine = ComboRouteEngine(book)
+                        print("单题路线预览（尚未重放历史，不证明整条路线可完成）：")
+                        print(engine.render(question, state))
         else:
             print("未指定卡库：尚未验证运行期绑定，也不代表对局测试通过")
     except (OSError, UnicodeError, ValueError, CardDatabaseError) as exc:

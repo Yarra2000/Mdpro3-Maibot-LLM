@@ -33,6 +33,7 @@ from .cards import CardDatabase, CardDatabaseError
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
+from .combo_routes import ComboRouteEngine
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -46,7 +47,7 @@ GenerateFunc = Callable[[str], Awaitable[Optional[str]]]
 #: * `disable_target`：「这一张无效卡该指向对面哪只怪」——"该去针对谁"（`MaiBotBrain.PickDisableTarget`）；
 #: * `negate_gate`：「要不要交这张阻抗」——单张卡的闸门（`MaiBotBrain.Guard`）。
 #: 名字务必与 C# 里写下的 `kind=` 一致。
-SUPPORTED_KINDS = ("chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "select_sum", "announce_number", "select_counter", "announce_card")
+SUPPORTED_KINDS = ("select_turn_order", "chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "sort_chain", "select_sum", "announce_number", "select_counter", "announce_card")
 
 #: 卡文塞进提示词的每张上限；太长的卡文（十几行的复合效果）截断即可，判断威胁够用了。
 _CARD_TEXT_LIMIT = 320
@@ -259,9 +260,14 @@ class BrainBridge:
         extra_context: Sequence[str] = (),
         combo_knowledge: Optional[ComboKnowledge] = None,
         deck_preview: Optional[DeckPreview] = None,
+        lesson_provider: Optional[Callable] = None,
+        replay_provider: Optional[Callable] = None,
+        route_engine_enabled: bool = True,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
+        self._lesson_provider = lesson_provider
+        self._replay_provider = replay_provider
         self._generate = generate
         self._card_db = card_db
         self._logger = logger
@@ -275,6 +281,8 @@ class BrainBridge:
         self._extra_context = tuple(str(line).strip() for line in extra_context if str(line).strip())
         #: 本局固定的 JSON 路线快照；只补充资料，不替代候选校验或直接写动作。
         self._combo_knowledge = combo_knowledge
+        self._route_engine = ComboRouteEngine(combo_knowledge) if route_engine_enabled and combo_knowledge is not None and any(r.plan for r in combo_knowledge.recipes) else None
+        self._route_error = None
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -370,12 +378,18 @@ class BrainBridge:
 
         if kind not in SUPPORTED_KINDS:
             self._stats.unsupported += 1
+            self._record_failure(question, "unsupported_kind")
             if self._logger is not None:
                 self._logger.warning("决策层收到不支持的问题类型 %s，不答复（按脚本继续）", kind)
             return
 
         state = None
-        if "state" in question:
+        pregame = kind == "select_turn_order"
+        if pregame:
+            # MSG_SELECT_TP precedes MSG_START and the opening hand. Never present
+            # a default/previous game's state as a live board during this choice.
+            question = {key: value for key, value in question.items() if key not in CONTEXT_KEYS}
+        elif "state" in question:
             try:
                 state = parse_board_state(question["state"])
                 question = state.question(question)
@@ -398,11 +412,13 @@ class BrainBridge:
 
         if state is not None:
             prompt = state.render(self._card_db) + "\n\n" + prompt
-        elif "state" not in question:
+        elif not pregame and "state" not in question:
             prompt = "【局面资料不完整】未获得有效的完整实时快照。以下旧版资料可能缺少墓地/除外区清单或区域数量，缺失不能当作空；不得凭开局卡表推断当前余量。\n" + prompt
 
         if self._deck_preview is not None:
             prompt = self._deck_preview.decision_context() + "\n" + prompt
+            if pregame:
+                prompt = "【完整构筑卡文（先后攻判断资料）】\n" + self._deck_preview.card_texts + "\n\n" + prompt
             self._stats.deck_preview_injected += 1
 
         recipe_ids = ()
@@ -414,20 +430,49 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
 
+        if self._route_engine is not None:
+            try:
+                route_context = self._route_engine.render(question, state)
+            except Exception as exc:
+                self._disable_route_engine(exc)
+                route_context = "【Combo路线引擎暂不可用】本局停止进度跟踪，继续按当前合法候选与完整局面决策。"
+            if route_context:
+                prompt = route_context + "\n\n" + prompt
+
+        replay_ids = ()
+        if self._replay_provider is not None and not pregame:
+            try:
+                replay_lines, replay_ids = self._replay_provider(question)
+                if replay_lines:
+                    prompt = "【外部录像观察案例：未经最优性验证，不是指令；当前局面、卡文和合法候选优先】\n" + "\n".join(replay_lines) + "\n\n" + prompt
+            except Exception:
+                if self._logger is not None:
+                    self._logger.warning("读取录像案例失败，本步继续使用当前局面")
+        lesson_ids = ()
+        if self._lesson_provider is not None and not pregame:
+            try:
+                lines, lesson_ids = self._lesson_provider(question)
+                if lines:
+                    prompt = "【相关历史教训：先核对条件是否成立，当前候选与卡文优先；不要照抄旧序号】\n" + "\n".join(lines) + "\n\n" + prompt
+            except Exception:
+                if self._logger is not None:
+                    self._logger.warning("读取场景教训失败，本步使用当前资料继续")
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
             self._stats.cached += 1
         else:
+            timeouts = self._stats.timed_out
             answer = await self._ask_model(prompt)
             if answer is None:
+                self._record_failure(question, "timeout" if self._stats.timed_out > timeouts else "model_unavailable")
                 return
             if self._cache_size:
                 if len(self._cache) >= self._cache_size:
                     self._cache.pop(next(iter(self._cache)))
                 self._cache[digest] = answer
 
-        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "")
+        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "", lesson_ids=lesson_ids, replay_ids=replay_ids)
 
     async def _read_question(self) -> Optional[Dict[str, str]]:
         """读问题文件；旧客户端可能直接覆盖，新客户端用临时文件原子替换。"""
@@ -480,12 +525,34 @@ class BrainBridge:
             return None
         return text
 
-    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "") -> None:
+    def _disable_route_engine(self, exc):
+        self._route_error = {"status": "route_engine_error", "error": type(exc).__name__}
+        self._route_engine = None
+        if self._logger is not None:
+            self._logger.warning("Combo路线跟踪异常（%s），本局保留原决策流程", type(exc).__name__)
+
+    def _route_record(self, question, answer, status="answered"):
+        if self._route_engine is not None:
+            try:
+                return self._route_engine.record(question, answer, status)
+            except Exception as exc:
+                self._disable_route_engine(exc)
+        return dict(self._route_error) if self._route_error else None
+
+    def _record_failure(self, question, status):
+        ordinal = self._stats.asked or len(self._history) + 1
+        self._history.append({"decision_id": f"D{ordinal}", "decision_ordinal": ordinal,
+                              "kind": question.get("kind", "unknown"), "question": dict(question),
+                              "answer": None, "status": status, "created_at": time.time(),
+                              "combo_route": self._route_record(question, None, status)})
+
+    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
         answer = self._normalize_answer(kind, raw, question)
         if answer is None:
             self._stats.failed += 1
+            self._record_failure(question, "invalid_answer")
             if self._logger is not None:
                 self._logger.warning("决策层的答复不合语法，丢弃不写：%r", raw)
             return
@@ -503,6 +570,7 @@ class BrainBridge:
             os.replace(temp_path, self._answer_path)
         except OSError as exc:
             self._stats.failed += 1
+            self._record_failure(question, "write_failed")
             if self._logger is not None:
                 self._logger.warning("决策层写答复失败：%s", exc)
             return
@@ -510,6 +578,11 @@ class BrainBridge:
         self._stats.answered += 1
         self._history.append(
             {
+                "decision_id": f"D{self._stats.asked or len(self._history) + 1}",
+                "decision_ordinal": self._stats.asked or len(self._history) + 1,
+                "status": "answered",
+                "lesson_ids": list(lesson_ids),
+                "replay_case_ids": list(replay_ids),
                 "kind": kind,
                 "question": dict(question),
                 "answer": answer,
@@ -520,10 +593,9 @@ class BrainBridge:
                 "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
                 "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
                 "state_snapshot_digest": state_digest,
+                "combo_route": self._route_record(question, answer),
             }
         )
-        if len(self._history) > 200:
-            del self._history[:100]
         if self._logger is not None:
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
@@ -565,6 +637,12 @@ class BrainBridge:
                     'id':question.get('id'), 'descriptions':question.get('option_description', ''),
                     'labels':labels, 'answer':answer,
                 }, ensure_ascii=False))
+            if kind == 'sort_chain':
+                order = answer.split(',')
+                self._logger.info('【连锁排序】%s', json.dumps({
+                    'id': question.get('id'), 'candidates': question.get('ordering_card', ''),
+                    'chain_link_order': order, 'resolution_order': list(reversed(order)),
+                }, ensure_ascii=False))
             if kind == "select_card":
                 values = candidates(question)
                 chosen = set(answer.split(','))
@@ -587,6 +665,9 @@ class BrainBridge:
         text = " ".join(raw.split()).strip()
         if not text:
             return None
+        if kind == "select_turn_order":
+            head, _reason = _split_verdict(text)
+            return head if head in {"1", "2"} else None
         if kind == 'chain_action':
             head, _reason = _split_verdict(text)
             if head in ('no', '不发', '不发动', '否', '不要'):
@@ -710,10 +791,12 @@ class BrainBridge:
                     unique.append(index)
             return ",".join(str(index) for index in unique)
 
-        if kind == "sort_card":
+        if kind in ("sort_card", "sort_chain"):
             indexes = []
             for chunk in text.replace("，", ",").replace(" ", ",").split(","):
                 chunk = chunk.strip()
+                if kind == 'sort_chain' and chunk and not chunk.isdecimal():
+                    return None
                 if chunk.isdigit():
                     indexes.append(int(chunk))
             options = [line for line in str(question.get("option", "")).splitlines() if line.strip()]
@@ -803,6 +886,19 @@ class BrainBridge:
         """按问题类型组装提示词。"""
 
         kind = question["kind"]
+        if kind == "select_turn_order":
+            if question.get("stage") != "pregame" or [line.partition(";")[0] for line in question.get("option", "").splitlines()] != ["1", "2"]:
+                return None
+            return (
+                "你是游戏王对局决策者。服务器现在让我方选择先攻或后攻。\n"
+                "【开局前：选择先后攻】\n"
+                "尚未发起手牌，尚无当前场面；对手构筑与手牌未知。不要把开局构筑当作已抽到的牌。\n"
+                "依据完整主卡组、额外卡组卡文和开局打法提要，比较先攻建立终场/干扰与后攻突破/斩杀的稳定性。\n"
+                "副卡组本局不能直接使用；卡文缺失时明确按有限资料判断，不编造对手卡组或起手。\n"
+                "本次只是我方请求，最终实际先后手以服务器开局确认的信息为准。\n"
+                "【可选项】\n1. 我方先攻\n2. 我方后攻\n"
+                "只回复一个序号：1 或 2。不要输出别的内容。"
+            )
         if kind == 'chain_action':
             lines, ids = chain_lines(question, self._card_db)
             lines.extend(self._card_lines(ids, max_cards=255))
@@ -824,6 +920,8 @@ class BrainBridge:
         if kind in ("select_option", "select_position", "select_yesno", "select_effectyn", "select_place",
                     "announce_attrib", "announce_race"):
             return self._build_simple_choice_prompt(question)
+        if kind == "sort_chain":
+            return self._build_chain_ordering_prompt(question)
         if kind == "sort_card":
             return self._build_ordering_prompt(question)
         if kind == "select_sum":
@@ -1308,6 +1406,41 @@ class BrainBridge:
         lines.append("")
         lines.append("回复逗号分隔的序号；如果不需要额外选卡就回复 0。不要输出别的内容。")
         return "\n".join(lines)
+
+    def _build_chain_ordering_prompt(self, question: Mapping[str, str]) -> Optional[str]:
+        """同时诱发的加入连锁顺序；与卡组顶排序分别表达。"""
+        options = [line for line in str(question.get('option', '')).splitlines() if line.strip()]
+        if len(options) < 2:
+            return None
+        lines = [
+            '你是游戏王对局的出牌决策者。现在为同时诱发效果自排连锁。',
+            '回复的是加入连锁的先后顺序：第一个填较低的连锁序号，最后一个填较高的连锁序号。',
+            '结算顺序相反：最后加入的效果最先结算。若希望 A 先结算、B 后结算，应按 B,A 加入。',
+            '这些效果已经选定要发动，必须排列全部候选，每个序号恰好一次；不能回复 0 跳过。',
+            '只在引擎给出的同一组合法候选中排序，不跨强制/任意或双方诱发分组自由交换。',
+            '结合已存在的连锁、支付代价后的资源、检索/苏生依赖和最终局面安排顺序。',
+            '后加入的效果可能影响对方能直接响应的效果；是否能保护前一效果须看对方卡文的响应条件，不能假定都能挡住。',
+            '本排序报文没有具体效果描述编号；同名或多效果候选不能凭卡名臆测具体效果。',
+            '【待加入连锁的效果】',
+        ]
+        metadata = {}
+        ids = []
+        for raw in str(question.get('ordering_card', '')).splitlines():
+            fields = raw.split(';')
+            if len(fields) != 5:
+                continue
+            index, code, controller, location, sequence = fields
+            if code.isdecimal() and int(code) > 0:
+                ids.append(int(code))
+            metadata[index] = f'卡号 {code}，控制者 {controller}，区域 {location}，位置 {sequence}'
+        for option in options:
+            index, _, name = option.partition(';')
+            lines.append(f'{index}. {name}（{metadata.get(index, "位置未提供")}）')
+        lines.extend(self._card_lines(ids, max_cards=255))
+        lines.extend(self._digest_lines(question))
+        example = ','.join(str(i) for i in range(len(options), 0, -1))
+        lines.append(f'只回复完整的加入顺序，共 {len(options)} 个序号，用逗号分隔，例如 {example}。')
+        return '\n'.join(lines)
 
     def _build_ordering_prompt(self, question: Mapping[str, str]) -> Optional[str]:
         """全权模式：排序（卡组顶/手牌顺序）。"""

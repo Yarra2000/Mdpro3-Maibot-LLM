@@ -1,0 +1,32 @@
+{
+  "version": "1.2.10",
+  "verification": {
+    "real_game_recorded_decisions": 54,
+    "real_game_submitted_decisions": 52,
+    "omitted": [
+      "D19",
+      "D22"
+    ],
+    "actual_windows_reviewed": [
+      "D10",
+      "D24",
+      "D35"
+    ],
+    "actual_supported_mistakes": 0,
+    "hypothetical_error_identified": true,
+    "next_matching_decision_received_lesson": true,
+    "next_decision_answer": "4",
+    "paid_provider_calls": 0,
+    "new_live_game": false,
+    "production_modified": false
+  },
+  "review_controller": "Codex assistant using recorded isolated-engine observations",
+  "limits": [
+    "No new live match or paid provider call",
+    "Only three real-game windows explicitly reviewed",
+    "Negative control deliberately mutates actual Q10 from correct answer4 to wrong answer3",
+    "Candidate checks do not prove strategic optimality or counterfactual victory"
+  ],
+  "old_lessons": "Preserved, no automatic injection unless newly evidence-validated",
+  "windbot_dll_changed": false
+}

@@ -21,11 +21,85 @@ using YGOSharp.Network.Enums;
 internal sealed class StateProbeExecutor : Executor
 {
     internal int ScriptCalls;
+    internal int TurnOrderScriptCalls;
     internal StateProbeExecutor(Duel duel) : base(null, duel) { }
+    public override bool OnSelectHand() { TurnOrderScriptCalls++; return false; }
 }
 
 internal static class Program
 {
+    private static int TurnOrderPacket(Duel duel, out StateProbeExecutor executor)
+    {
+        using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                sender.Connect(listener.LocalEndpoint);
+                using (Socket receiver = listener.AcceptSocket())
+                using (NetworkStream wire = new NetworkStream(receiver, false))
+                using (BinaryReader response = new BinaryReader(wire))
+                {
+                    receiver.ReceiveTimeout = 7000;
+                    YGOClient connection = new YGOClient(new NetworkClient(sender));
+                    GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
+                    typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
+                    typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
+                    typeof(GameBehavior).GetField("_ai", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, ProbeAI(duel, out executor));
+                    using (MemoryStream packet = new MemoryStream())
+                        typeof(GameBehavior).GetMethod("OnSelectTp", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behavior, new object[] { new BinaryReader(packet) });
+                    // YGOClient.Send(CtosMessage,int) writes a four-byte value,
+                    // including when OnSelectTp passes a byte expression.
+                    Require(response.ReadUInt16() == 5 && response.ReadByte() == (byte)CtosMessage.TpResult, "Invalid turn-order response framing");
+                    int result = response.ReadInt32();
+                    connection.Close();
+                    return result;
+                }
+            }
+        }
+    }
+
+    private static byte[] SortChainPacket(Duel duel, params int[][] entries)
+    {
+        using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                sender.Connect(listener.LocalEndpoint);
+                using (Socket receiver = listener.AcceptSocket())
+                using (NetworkStream wire = new NetworkStream(receiver, false))
+                using (BinaryReader response = new BinaryReader(wire))
+                {
+                    receiver.ReceiveTimeout = 5000;
+                    YGOClient connection = new YGOClient(new NetworkClient(sender));
+                    GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
+                    typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
+                    typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
+                    using (MemoryStream packet = new MemoryStream())
+                    {
+                        BinaryWriter writer = new BinaryWriter(packet);
+                        writer.Write((byte)0); writer.Write((byte)entries.Length);
+                        foreach (int[] entry in entries)
+                        {
+                            writer.Write(entry[0]); writer.Write((byte)(duel.IsFirst ? 0 : 1));
+                            writer.Write((byte)entry[1]); writer.Write((byte)entry[2]);
+                        }
+                        packet.Position = 0;
+                        typeof(GameBehavior).GetMethod("OnChainSorting", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behavior, new object[] { new BinaryReader(packet) });
+                        Require(packet.Position == packet.Length, "Sort-chain packet entries were not consumed");
+                    }
+                    int length = response.ReadUInt16();
+                    Require(response.ReadByte() == (byte)CtosMessage.Response, "Invalid sort-chain response framing");
+                    byte[] payload = response.ReadBytes(length - 1);
+                    Require(payload.Length == length - 1, "Incomplete sort-chain response");
+                    connection.Close();
+                    return payload;
+                }
+            }
+        }
+    }
+
     private static GameAI ProbeAI(Duel duel, out StateProbeExecutor executor)
     {
         GameAI ai = (GameAI)RuntimeHelpers.GetUninitializedObject(typeof(GameAI));
@@ -115,6 +189,23 @@ internal static class Program
         Console.OutputEncoding = new UTF8Encoding(false);
         Config.Load(new string[] { "BrainFile=" + args[0], "BrainFullControl=true", "BrainIdleChoice=true", "BrainNegateGate=true", "BrainTimeoutMs=5000", "BrainBudgetMs=30000", "BrainOppBudgetMs=30000", "BrainVerbose=false" });
         LoadSyntheticCards(args[1]);
+        Duel pregame = new Duel();
+        Require(TurnOrderPacket(pregame, out StateProbeExecutor firstRules) == 1 && firstRules.TurnOrderScriptCalls == 0, "LLM first choice not sent to server");
+        Require(TurnOrderPacket(pregame, out StateProbeExecutor secondRules) == 0 && secondRules.TurnOrderScriptCalls == 0, "LLM second choice not sent to server");
+        BrainSetting("_timeoutMs", 400);
+        Require(TurnOrderPacket(pregame, out StateProbeExecutor missingRules) == 0 && missingRules.TurnOrderScriptCalls == 1, "Pregame model failure did not fall back");
+        Require(TurnOrderPacket(pregame, out StateProbeExecutor invalidRules) == 0 && invalidRules.TurnOrderScriptCalls == 1, "Invalid pregame choice escaped validation");
+        BrainSetting("_fullControlEnabled", false);
+        Require(TurnOrderPacket(pregame, out StateProbeExecutor disabledRules) == 0 && disabledRules.TurnOrderScriptCalls == 1, "Disabled full control changed turn-order script");
+        BrainSetting("_fullControlEnabled", true); BrainSetting("_timeoutMs", 5000);
+        BrainSetting("_consecutiveTimeouts", 0);
+        GameAI startAI = ProbeAI(pregame, out StateProbeExecutor startRules);
+        pregame.IsFirst = true; startAI.OnStart();
+        using (JsonDocument confirmed = JsonDocument.Parse(BrainState.Capture(pregame)))
+            Require(confirmed.RootElement.GetProperty("first_player").GetInt32() == 0, "Server first order missing");
+        pregame.IsFirst = false; startAI.OnStart();
+        using (JsonDocument confirmed = JsonDocument.Parse(BrainState.Capture(pregame)))
+            Require(confirmed.RootElement.GetProperty("first_player").GetInt32() == 1, "Server second order missing or previous game leaked");
         Duel duel = NewDuel();
         ClientCard first = Make(101, 0, CardLocation.Hand, 0, 8);
         ClientCard second = Make(107, 0, CardLocation.Hand, 1, 8);
@@ -295,6 +386,7 @@ internal static class Program
         Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { 1001 << 4 }, new List<bool> { false }) == 0 && rules.ScriptCalls == 2, "Model failure did not fall back to script");
         BrainSetting("_timeoutMs", 5000);
         duel.Player = 0; duel.Phase = DuelPhase.Main1;
+        BrainSetting("_current", null); // First idle command must not require prior script activation.
         MainPhase many = new MainPhase { CanBattlePhase = true, CanEndPhase = true };
         for (int i = 0; i < 12; ++i)
         {
@@ -316,8 +408,26 @@ internal static class Program
         }
         MainPhaseAction effectPick = ai.OnSelectIdleCmd(effects);
         Require(effectPick.Action == MainPhaseAction.MainAction.Activate && effectPick.Index == 9, "Same-card idle effect mapping incorrect");
+        // A self-owned chain must not be rejected just because the opponent did not act.
+        duel.LastChainPlayer = 0;
+        duel.CurrentChain.Add(activation);
+        duel.CurrentChainInfo.Add(new ChainInfo(activation, 0, 1001 << 4));
+        Require(ai.OnSelectChain(new List<ClientCard> { first, activation }, new List<int> { -1, (1001 << 4) + 1 }, new List<bool> { false, false }) == 1, "Own-chain continuation was not delegated");
+        Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { (1001 << 4) + 1 }, new List<bool> { false }) == -1 && rules.ScriptCalls == 2, "Own-chain pass was overridden");
+        int[][] sortEntries = new int[][] { new int[] { 102, 4, 0 }, new int[] { 104, 16, 0 }, new int[] { 107, 2, 1 } };
+        Require(SortChainPacket(duel, sortEntries).SequenceEqual(new byte[] { 2, 0, 1 }), "Sort-chain three-cycle was ignored or encoded backwards");
+        int[][] sameName = new int[][] { new int[] { 102, 4, 0 }, new int[] { 102, 4, 3 } };
+        Require(SortChainPacket(duel, sameName).SequenceEqual(new byte[] { 1, 0 }), "Duplicate sort-chain entries lost identity");
+        int[][] unknown = new int[][] { new int[] { 0, 16, 9 }, new int[] { 107, 2, 1 } };
+        Require(SortChainPacket(duel, unknown).SequenceEqual(new byte[] { 1, 0 }), "Unknown sort-chain entry was dropped");
+        BrainSetting("_fullControlEnabled", false);
+        Require(SortChainPacket(duel, sortEntries).SequenceEqual(new byte[] { 255, 255, 255, 255 }), "Disabled mode changed sort-chain fallback");
+        BrainSetting("_fullControlEnabled", true);
+        BrainSetting("_timeoutMs", 200);
+        Require(SortChainPacket(duel, sortEntries).SequenceEqual(new byte[] { 255, 255, 255, 255 }), "Sort-chain timeout did not preserve default order");
+        BrainSetting("_timeoutMs", 5000);
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 21, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 31, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Mapping
 from .cards import CardDatabaseError
+from .board_state import parse_board_state
 
 HINTS = {
     500: '解放', 501: '丢弃手牌', 502: '破坏', 503: '除外', 504: '送去墓地',
@@ -51,9 +52,28 @@ def resource_lines(question: Mapping[str, str]) -> list[str]:
     if purpose(question) != '送去墓地' or not values or not all(card['controller'] == 0 and card['location'] == 1 for card in values):
         return []
     zones = {}
-    for key, label in [('hand', '我方手牌'), ('grave_mine', '我方墓地')]:
-        if key in question:
-            zones[label] = [integer(line.partition(';')[0], 0) for line in str(question[key]).splitlines()]
+    if 'state' in question:
+        try:
+            player = parse_board_state(question['state']).data['players'][0]
+        except (ValueError, TypeError, KeyError, UnicodeError):
+            return ['【送墓前已有的同名资源】实时快照无效，同名数量未知；不能按旧字段推断为0张。']
+        for zone, label in [('hand', '我方手牌'), ('grave', '我方墓地')]:
+            cards = player['zones'][zone]
+            complete = (player['counts'][zone] is not None and len(cards) == player['counts'][zone]
+                        and all(card.get('known') and card.get('code', 0) > 0 for card in cards))
+            zones[label] = [card['code'] for card in cards] if complete else None
+    else:
+        for key, label in [('hand', '我方手牌'), ('grave_mine', '我方墓地')]:
+            if key not in question:
+                continue
+            text = str(question[key]).strip()
+            if text in ('', '0', '（空）'):
+                zones[label] = []
+            elif all(';' in line and integer(line.partition(';')[0], 0) > 0 for line in text.splitlines()):
+                zones[label] = [integer(line.partition(';')[0], 0) for line in text.splitlines()]
+            else:
+                # Snapshot compatibility fields contain total counts, not identities.
+                zones[label] = None
     if not zones:
         return []
     lines = ['【送墓前已有的同名资源（只统计明确可见区域）】']
@@ -62,7 +82,8 @@ def resource_lines(question: Mapping[str, str]) -> list[str]:
         if card['code'] <= 0 or card['code'] in seen:
             continue
         seen.add(card['code'])
-        counts = '，'.join(f'{label}{codes.count(card["code"])}张' for label, codes in zones.items())
+        counts = '，'.join(f'{label}{codes.count(card["code"])}张' if codes is not None else f'{label}同名数量未知'
+                          for label, codes in zones.items())
         lines.append(f'- {card["name"]} [{card["code"]}]：{counts}。')
     lines.append('先判断已有资源能否完成计划，再比较本次送墓新增的墓地作用。已有可用同名卡时，重复送墓必须有额外收益；没有列出的区域与效果使用次数仍未知。')
     return lines

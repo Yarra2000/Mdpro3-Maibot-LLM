@@ -10,12 +10,13 @@ import re
 import sqlite3
 
 from .cards import CardDatabase, CardDatabaseError, CardDetail
+from .combo_routes import compile_plan, validate_plan
 
 
 _KEY = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _HASH = re.compile(r"^[a-f0-9]{64}$")
 _ZONES = {"hand", "mine", "my_spell"}
-_KINDS = {"idle_action", "select_card", "select_option", "select_yesno", "select_effectyn", "chain_choice", "negate_gate", "battle_action", "select_sum"}
+_KINDS = {"idle_action", "select_card", "select_option", "select_yesno", "select_effectyn", "chain_choice", "chain_action", "sort_chain", "negate_gate", "battle_action", "select_sum"}
 _PHASES = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
 _PHASE_TEXT = {str(value) for value in _PHASES}
 
@@ -101,7 +102,7 @@ def read_document(path: Path) -> Dict[str, Any]:
 def validate_document(document: Any) -> None:
     """运行期不依赖 jsonschema；与随仓库 schema 保持相同字段和引用约束。"""
     data = _object(document, ("schema_version", "id", "enabled", "mode", "revision", "card_database_sha256", "cards", "rules", "recipes"))
-    if data["schema_version"] != "1.0.0" or data["mode"] != "advisory" or type(data["enabled"]) is not bool:
+    if data["schema_version"] not in ("1.0.0", "1.1.0") or data["mode"] != "advisory" or type(data["enabled"]) is not bool:
         raise ValueError("不支持的知识格式、模式或开关")
     _key(data["id"])
     _integer(data["revision"], 1, 1000000)
@@ -124,7 +125,8 @@ def validate_document(document: Any) -> None:
     _strings(data["rules"], 0, 5)
     ids = set()
     for recipe in _list(data["recipes"], 1, 32):
-        _object(recipe, ("id", "title", "priority", "kinds", "turn_player", "phases", "entry", "uses", "steps", "guards", "sources"))
+        fields = ("id", "title", "priority", "kinds", "turn_player", "phases", "entry", "uses", "steps", "guards", "sources")
+        _object(recipe, fields + (("plan",) if data["schema_version"] == "1.1.0" else ()))
         identifier = _key(recipe["id"])
         if identifier in ids:
             raise ValueError("路线标识重复")
@@ -142,6 +144,8 @@ def validate_document(document: Any) -> None:
         uses = _strings(recipe["uses"], 1, 32)
         if len(set(uses)) != len(uses) or not set(uses) <= cards.keys():
             raise ValueError("路线引用未知卡片或重复引用")
+        if "plan" in recipe:
+            validate_plan(recipe["plan"], set(uses))
         for requirement in _list(recipe["entry"], 1, 8):
             _object(requirement, ("cards", "zones", "min"))
             refs = _strings(requirement["cards"], 1, 32)
@@ -176,6 +180,7 @@ class Recipe:
     steps: Tuple[str, ...]
     guards: Tuple[str, ...]
     rules: Tuple[str, ...]
+    plan: str = ""
 
 
 @dataclass(frozen=True)
@@ -264,7 +269,7 @@ def load_knowledge(directory: Path, card_db: Optional[CardDatabase], *, logger: 
                 if identifier in identifiers:
                     raise ValueError("跨文件路线标识重复")
                 entry = tuple(Requirement(frozenset(cards[key]["code"] for key in item["cards"]), tuple(item["zones"]), item["min"]) for item in value["entry"])
-                pending.append(Recipe(identifier, value["title"], value["priority"], frozenset(value["kinds"]), value["turn_player"], frozenset(value["phases"]), entry, tuple(value["steps"]), tuple(value["guards"]), tuple(document["rules"])))
+                pending.append(Recipe(identifier, value["title"], value["priority"], frozenset(value["kinds"]), value["turn_player"], frozenset(value["phases"]), entry, tuple(value["steps"]), tuple(value["guards"]), tuple(document["rules"]), compile_plan(value["plan"], cards) if "plan" in value else ""))
             recipes.extend(pending)
             identifiers.update(item.identifier for item in pending)
             revisions.append(json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")))

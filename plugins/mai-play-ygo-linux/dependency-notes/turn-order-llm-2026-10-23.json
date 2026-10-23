@@ -1,0 +1,43 @@
+{
+  "version": "1.2.11",
+  "build_inputs": 184,
+  "dll_sha256": "7714b4afd3c6f1d2dd2f8bc5f3dfa42800750de1438ea652deb8e21f09cd66a0",
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "plugin_and_root_tests": 504,
+  "contract": {
+    "questions": 31,
+    "turn_order_wire": [
+      1,
+      0
+    ],
+    "pregame_no_fabricated_board": true,
+    "turn_order_failure_fallback": true,
+    "server_confirmed_order": true,
+    "stats": {
+      "asked": 31,
+      "answered": 27,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 4,
+      "unsupported": 0,
+      "knowledge_injected": 0,
+      "deck_preview_injected": 31,
+      "state_snapshots": 27,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_select_turn_order": 4,
+      "kind_idle_action": 4,
+      "kind_select_card": 4,
+      "kind_select_yesno": 1,
+      "kind_disable_target": 1,
+      "kind_chain_choice": 1,
+      "kind_select_option": 3,
+      "kind_select_effectyn": 3,
+      "kind_chain_action": 6,
+      "kind_sort_chain": 4
+    }
+  },
+  "verification_scope": "Actual DLL packet handlers with synthetic cards and controlled model replies. Four deliberate failures test fallback, not production failures. No live opponent or paid provider call.",
+  "local_before_bundle": "before.bundle",
+  "github_upload_pending": true
+}

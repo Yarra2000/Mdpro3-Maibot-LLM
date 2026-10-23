@@ -2,7 +2,7 @@ diff --git a/Game/AI/BrainState.cs b/Game/AI/BrainState.cs
 new file mode 100644
 --- /dev/null
 +++ b/Game/AI/BrainState.cs
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,274 @@
 +using System;
 +using System.Collections.Generic;
 +using System.Linq;
@@ -19,6 +19,7 @@ new file mode 100644
 +        private sealed class Observation
 +        {
 +            internal int Sequence;
++            internal int? FirstPlayer;
 +            internal readonly List<Dictionary<string, object>> Events = new List<Dictionary<string, object>>();
 +            internal int[] LastLifePoints;
 +        }
@@ -35,6 +36,13 @@ new file mode 100644
 +        {
 +            if (duel != null)
 +                Observations.Remove(duel);
++        }
++
++        /// <summary>Only call after MSG_START has set IsFirst; lobby seats and requested choices are not authoritative.</summary>
++        public static void ConfirmTurnOrder(Duel duel)
++        {
++            if (duel != null)
++                Get(duel).FirstPlayer = duel.IsFirst ? 0 : 1;
 +        }
 +
 +        private static Observation Get(Duel duel)
@@ -212,7 +220,7 @@ new file mode 100644
 +            }
 +            return JsonSerializer.Serialize(new Dictionary<string, object>
 +            {
-+                { "version", 1 }, { "turn", duel.Turn }, { "turn_player", duel.Player }, { "phase", (int)duel.Phase },
++                { "version", 1 }, { "turn", duel.Turn }, { "turn_player", duel.Player }, { "first_player", log.FirstPlayer }, { "phase", (int)duel.Phase },
 +                { "chain_depth", duel.CurrentChain == null ? 0 : duel.CurrentChain.Count },
 +                { "solving_chain_index", duel.SolvingChainIndex }, { "chain", chain },
 +                { "players", new object[] { Player(duel.Fields[0], 0), Player(duel.Fields[1], 1) } },
@@ -345,17 +353,34 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int choice;
              if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
                  return null;
-@@ -465,7 +504,8 @@
+@@ -465,7 +504,25 @@
          /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
          /// 返回 0 表示不干预；1..N 对应 labels。
          /// </summary>
 -        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel)
++        public static int AskTurnOrder(Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled || string.IsNullOrEmpty(_path) || duel == null)
++                return 0;
++            // Pregame: no opening hand, turn player or confirmed first player exists yet.
++            // Use the configured per-step timeout, independently of in-duel turn budgets.
++            _seq++;
++            List<string> lines = new List<string> {
++                "id=" + _seq, "kind=select_turn_order", "stage=pregame",
++                "option=1;我方先攻", "option=2;我方后攻"
++            };
++            string answer = AskRaw(_seq, lines, _timeoutMs, duel, false);
++            int pick;
++            return int.TryParse(answer, out pick) && (pick == 1 || pick == 2) ? pick : 0;
++        }
++
 +        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel,
 +            ClientCard sourceCard = null, int effectDescription = -1, IList<int> descriptions = null)
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -481,9 +521,22 @@
+@@ -481,9 +538,22 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
              AppendContext(lines, null, duel);
@@ -379,7 +404,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -520,7 +573,7 @@
+@@ -520,7 +590,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
              }
@@ -388,7 +413,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              int[] used = new int[cards.Count];
-@@ -583,7 +636,7 @@
+@@ -583,7 +653,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.OpParam1 + ";" + card.OpParam2);
              }
@@ -397,16 +422,33 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -625,7 +678,7 @@
+@@ -607,7 +677,7 @@
+         /// <summary>
+         /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
+         /// </summary>
+-        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel)
++        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel, IList<string> orderingCards = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+@@ -622,10 +692,15 @@
+             List<string> lines = new List<string>();
+             lines.Add("id=" + _seq);
+             lines.Add("kind=" + kind);
++            if (kind == "sort_chain")
++                lines.Add("order_semantics=chain_link_ascending");
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
 -            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (orderingCards != null)
++                foreach (string card in orderingCards)
++                    lines.Add("ordering_card=" + card);
 +            string answer = AskRaw(_seq, lines, budgetLeft, duel);
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +721,7 @@
+@@ -668,7 +743,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -415,7 +457,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -684,7 +737,7 @@
+@@ -684,7 +759,7 @@
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
@@ -424,7 +466,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
                  return null;
              if (duel == null)
                  return null;
-@@ -701,15 +754,28 @@
+@@ -701,15 +776,28 @@
              lines.Add("hint=" + hint);
              lines.Add("tribute=" + (isTribute ? "1" : "0"));
              AppendContext(lines, null, duel);
@@ -456,7 +498,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -732,7 +798,7 @@
+@@ -732,7 +820,7 @@
              return selected;
          }
 
@@ -465,7 +507,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_idleChoiceEnabled
-@@ -761,9 +827,12 @@
+@@ -761,9 +849,12 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=idle_action");
              AppendContext(lines, null, duel);
@@ -479,12 +521,12 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +859,18 @@
+@@ -790,14 +881,19 @@
          }
 
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
 -        private static string AskRaw(int id, List<string> lines, int budgetLeft)
-+        private static string AskRaw(int id, List<string> lines, int budgetLeft, Duel duel)
++        private static string AskRaw(int id, List<string> lines, int budgetLeft, Duel duel, bool appendState = true)
          {
              int waitLimit = _timeoutMs < budgetLeft ? _timeoutMs : budgetLeft;
              string questionPath = _path + ".q";
@@ -492,7 +534,8 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              try
              {
 -                File.WriteAllLines(questionPath, lines.ToArray());
-+                BrainState.Append(lines, duel);
++                if (appendState)
++                    BrainState.Append(lines, duel);
 +                // 大快照可能跨多次写入，先完成临时文件再原子替换，避免 Python 把半份局面当成新问题。
 +                string questionTemp = questionPath + ".tmp";
 +                File.WriteAllLines(questionTemp, lines.ToArray());
@@ -571,15 +614,33 @@ diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
 diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 --- a/Game/GameAI.cs
 +++ b/Game/GameAI.cs
-@@ -73,6 +73,7 @@
+@@ -73,6 +73,8 @@
          /// </summary>
          public void OnStart()
          {
 +            BrainState.Reset(Duel);
++            BrainState.ConfirmTurnOrder(Duel);
              _dialogs.SendDuelStart();
          }
 
-@@ -107,6 +108,7 @@
+@@ -99,7 +101,15 @@
+         /// <returns>True if the AI should begin first, false otherwise.</returns>
+         public bool OnSelectHand()
+         {
+-            return Executor.OnSelectHand();
++            int choice = MaiBotBrain.AskTurnOrder(Duel);
++            if (choice == 1 || choice == 2)
++            {
++                Logger.WriteLine("先后攻选择：LLM选择" + (choice == 1 ? "先攻" : "后攻"));
++                return choice == 1;
++            }
++            bool fallback = Executor.OnSelectHand();
++            Logger.WriteLine("先后攻选择：模型未接管/未返回有效答复，按脚本选择" + (fallback ? "先攻" : "后攻"));
++            return fallback;
+         }
+
+         /// <summary>
+@@ -107,6 +117,7 @@
          /// </summary>
          public void OnDraw(int player)
          {
@@ -587,7 +648,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnDraw(player);
          }
 
-@@ -115,6 +117,7 @@
+@@ -115,6 +126,7 @@
          /// </summary>
          public void OnNewTurn()
          {
@@ -595,7 +656,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              _activatedCards.Clear();
              Executor.OnNewTurn();
          }
-@@ -124,6 +127,7 @@
+@@ -124,6 +136,7 @@
          /// </summary>
          public void OnNewPhase()
          {
@@ -603,7 +664,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              _pendingAttacker = null;
              _pendingAttackTarget = null;
              _attackersWithInvalidPreselectedTarget.Clear();
-@@ -139,6 +143,9 @@
+@@ -139,6 +152,9 @@
 
          public void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
          {
@@ -613,7 +674,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
          }
 
-@@ -147,6 +154,9 @@
+@@ -147,6 +163,9 @@
          /// </summary>
          public void OnPosChange(ClientCard card, int previousPosition, int currentPosition)
          {
@@ -623,7 +684,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnPosChange(card, previousPosition, currentPosition);
          }
 
-@@ -155,6 +165,7 @@
+@@ -155,6 +174,7 @@
          /// </summary>
          public void OnAttack()
          {
@@ -631,7 +692,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              _pendingAttacker = null;
              _pendingAttackTarget = null;
              _attackersWithInvalidPreselectedTarget.Clear();
-@@ -176,16 +187,19 @@
+@@ -176,16 +196,19 @@
          /// <param name="player">Player who is currently chaining.</param>
          public void OnChaining(ClientCard card, int player)
          {
@@ -651,7 +712,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnChainSolved(chainIndex);
          }
 
-@@ -195,6 +209,7 @@
+@@ -195,6 +218,7 @@
          /// </summary>
          public void OnSpSummoned()
          {
@@ -659,7 +720,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnSpSummoned();
          }
 
-@@ -209,6 +224,7 @@
+@@ -209,6 +233,7 @@
          /// </summary>
          public void OnChainEnd()
          {
@@ -667,7 +728,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              ClearSelections();
              Executor.OnChainEnd();
              CheckSurrender();
-@@ -517,6 +533,13 @@
+@@ -517,6 +542,13 @@
          /// <returns>Index of the activated card or -1.</returns>
          public int OnSelectChain(IList<ClientCard> cards, IList<int> descs, IList<bool> forces, int timing = -1)
          {
@@ -681,7 +742,15 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnSelectChain(cards);
              // 进入这次链上提问：清空"上一问的否决"并打开作用域开关（见 MaiBotBrain.BeginChainPrompt）。
              // 必须在 try/finally 里，因为下面有好几处提前 return——否决表绝不能跨提问残留，
-@@ -656,14 +679,18 @@
+@@ -644,6 +676,7 @@
+         /// <returns>A new MainPhaseAction containing the action to do.</returns>
+         public MainPhaseAction OnSelectIdleCmd(MainPhase main)
+         {
++            MaiBotBrain.NoteCurrent(Executor, null);
+             _selectingPendulumSummon = false;
+             CheckSurrender();
+             // 先问 AI「这一步做什么」：**这是"AI 打牌"的入口**。脚本层只能否决它自己想做的事，
+@@ -656,14 +689,18 @@
                  if (aiOptions.Count >= 2)
                  {
                      List<string> labels = new List<string>();
@@ -701,7 +770,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
                      if (aiPick > 0 && aiPick <= aiOptions.Count)
                          return BuildIdleAction(aiOptions[aiPick - 1]);
                  }
-@@ -770,10 +797,8 @@
+@@ -770,10 +807,8 @@
                  options.Add(new IdleOption(MainPhaseAction.MainAction.SetSpell, card, 0, "盖放 " + DescribeCard(card)));
              foreach (ClientCard card in main.MonsterSetableCards)
                  options.Add(new IdleOption(MainPhaseAction.MainAction.SetMonster, card, 0, "里侧盖放 " + DescribeCard(card)));
@@ -714,7 +783,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              if (main.CanBattlePhase)
                  options.Add(new IdleOption(MainPhaseAction.MainAction.ToBattlePhase, null, 0, "进入战斗阶段"));
              if (main.CanEndPhase)
-@@ -814,6 +839,7 @@
+@@ -814,6 +849,7 @@
                      _dialogs.SendSetMonster();
                      return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
                  case MainPhaseAction.MainAction.SetSpell:
@@ -722,7 +791,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
                      return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
                  case MainPhaseAction.MainAction.ToEndPhase:
                      _dialogs.SendEndTurn();
-@@ -840,8 +866,6 @@
+@@ -840,8 +876,6 @@
              }
          }
 
@@ -734,7 +803,46 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 --- a/Game/GameBehavior.cs
 +++ b/Game/GameBehavior.cs
-@@ -1597,6 +1597,7 @@
+@@ -1095,8 +1095,36 @@
+
+         private void OnChainSorting(BinaryReader packet)
+         {
+-            /*BinaryWriter writer =*/ GamePacketFactory.Create(CtosMessage.Response);
+-            Connection.Send(CtosMessage.Response, -1);
++            GetLocalPlayer(packet.ReadByte()); // player
++            int count = packet.ReadByte();
++            List<string> labels = new List<string>();
++            List<string> metadata = new List<string>();
++            for (int i = 0; i < count; ++i)
++            {
++                int id = packet.ReadInt32();
++                int controller = GetLocalPlayer(packet.ReadByte());
++                int location = packet.ReadByte();
++                int sequence = packet.ReadByte();
++                // Keep every packet entry, including repeated copies and cards absent
++                // from the local field cache. Sorting uses entry indices, not card IDs.
++                ClientCard card = new ClientCard(id, (CardLocation)location, sequence);
++                labels.Add(id == 0 ? "身份未知" : card.Name);
++                metadata.Add((i + 1) + ";" + id + ";" + controller + ";" + location + ";" + sequence);
++            }
++            IList<int> order = MaiBotBrain.AskOrdering("sort_chain", labels, _duel, metadata);
++            if (order == null)
++            {
++                Connection.Send(CtosMessage.Response, -1);
++                return;
++            }
++            // The protocol expects each original entry's rank, not the list of
++            // original indices in the chosen order. These differ for a 3-cycle.
++            byte[] ranks = new byte[count];
++            for (int rank = 0; rank < count; ++rank)
++                ranks[order[rank]] = (byte)rank;
++            BinaryWriter reply = GamePacketFactory.Create(CtosMessage.Response);
++            reply.Write(ranks);
++            Connection.Send(reply);
+         }
+
+         private void OnUpdateCard(BinaryReader packet)
+@@ -1597,6 +1625,7 @@
              int seq = packet.ReadByte();
              packet.ReadByte();
              int desc = packet.ReadInt32();
@@ -742,7 +850,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 
              if (desc == 0 || desc == 221)
              {
-@@ -1621,7 +1622,7 @@
+@@ -1621,7 +1650,7 @@
                  int pick = MaiBotBrain.AskSimpleChoice(
                      "select_effectyn",
                      new List<string> { "发动", "不发动" },
@@ -751,7 +859,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0)
                  {
                      Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
-@@ -1709,7 +1710,7 @@
+@@ -1709,7 +1738,7 @@
                  List<string> labels = new List<string>();
                  for (int i = 0; i < options.Count; ++i)
                      labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
