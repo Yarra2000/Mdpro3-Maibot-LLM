@@ -40,6 +40,7 @@ class PreparedPool:
     digest: str
     count: int
     temporary: Path | None = None
+    skipped: int = 0
 
     def discard(self) -> None:
         if self.temporary is not None:
@@ -108,7 +109,7 @@ class CardPoolUpdater:
         if self.state.get("md5") == digest and self.state.get("source") == self.endpoint and self.active_path:
             try:
                 self.validate(self.active_path)
-                return PreparedPool(digest, int(self.state["count"]))
+                return PreparedPool(digest, int(self.state["count"]), skipped=int(self.state.get("skipped", 0)))
             except (OSError, ValueError, sqlite3.Error):
                 pass  # Repair a damaged local snapshot even if upstream is unchanged.
         compressed = self.fetch(self.endpoint + "cards.zip", timeout=timeout, max_bytes=MAX_ARCHIVE)
@@ -139,7 +140,7 @@ class CardPoolUpdater:
             self.validate(temporary)
             if cancel.is_set():
                 raise InterruptedError("卡池更新已取消。")
-            return PreparedPool(digest, count, temporary)
+            return PreparedPool(digest, count, temporary, len(cards) - count)
         except BaseException:
             temporary.unlink(missing_ok=True)
             raise
@@ -153,6 +154,10 @@ class CardPoolUpdater:
             for card in cards.values():
                 if cancel.is_set():
                     raise InterruptedError("卡池更新已取消。")
+                # The public archive includes reference-only entries with no game
+                # password/data (currently 44). They cannot be used as game cards.
+                if isinstance(card, dict) and type(card.get("id")) is int and card["id"] == 0 and "data" not in card and isinstance(card.get("text"), dict):
+                    continue
                 if not isinstance(card, dict) or not isinstance(card.get("data"), dict) or not isinstance(card.get("text"), dict):
                     raise ValueError("卡池中存在不完整卡片记录。")
                 card_id = card.get("id")
@@ -207,6 +212,7 @@ class CardPoolUpdater:
         if path is None:
             raise ValueError("没有可激活的卡池。")
         state = {"file": path.name, "md5": prepared.digest, "count": prepared.count,
+                 "skipped": prepared.skipped,
                  "source": self.endpoint, "checked_at": timestamp(), "last_error": "",
                  "updated_at": timestamp() if updated else previous.get("updated_at", timestamp())}
         if updated and previous.get("file"):

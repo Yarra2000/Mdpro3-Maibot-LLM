@@ -94,6 +94,17 @@ def test_live_api_json_quoted_checksum_and_plain_mirror_are_equivalent(plugin):
     assert not updater.publish(updater.prepare(threading.Event()))["updated"]
 
 
+def test_live_archive_reference_only_entries_are_counted_and_excluded(plugin):
+    updater = plugin[0]._card_pool_updater()
+    data = cards()
+    data["5297"] = {"cid": 5297, "id": 0, "jp_name": "遺言の札", "en_name": "Card of Last Will",
+                    "text": {"types": "", "desc": "", "pdesc": ""}}
+    source(updater, data)
+    state = updater.publish(updater.prepare(threading.Event()))
+    assert state["count"] == 2 and state["skipped"] == 1
+    assert updater.publish(updater.prepare(threading.Event()))["skipped"] == 1
+
+
 @pytest.mark.parametrize("bad", [{}, {"x": {"id": 1}}, {"x": {"id": 0, "data": {}, "text": {}}},
     {"x": {"id": 1, "cn_name": "X", "text": {}, "data": {"type": "怪兽"}}}])
 def test_invalid_dataset_never_activates(plugin, bad):

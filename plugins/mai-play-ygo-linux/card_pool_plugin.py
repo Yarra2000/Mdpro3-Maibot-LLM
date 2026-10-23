@@ -141,6 +141,8 @@ class CardPoolTools:
             if active:
                 lines.extend([f"已同步：{state['count']} 张", f"最近更新：{state.get('updated_at', '未知')}",
                               f"版本：{state['md5']}", f"来源：{state.get('source', updater.endpoint)}"])
+                if state.get("skipped"):
+                    lines.append(f"排除无卡号的资料条目：{state['skipped']} 条")
             else:
                 lines.append("尚无同步快照，当前使用配置的本地卡库或在线查卡。")
             lines.append("最近检查：" + state.get("checked_at", "尚未检查"))
