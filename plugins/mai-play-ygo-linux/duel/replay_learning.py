@@ -28,7 +28,7 @@ def _public(location, position):
     return location == 16 or location in (4, 8, 32) and bool(position & 5)
 
 
-def parse_observations(data: bytes, suffix: str) -> dict:
+def parse_observations(data: bytes, suffix: str, *, yrp_runner=None) -> dict:
     """Strict, bounded stream parsing; unsupported replay dialects stay pending."""
     if not data or len(data) > MAX_BYTES:
         raise ValueError("录像为空或超过20MB")
@@ -37,6 +37,20 @@ def parse_observations(data: bytes, suffix: str) -> dict:
     if suffix != ".yrp3d":
         if data[:4] not in (b"yrp1", b"yrp2", b"YRP1", b"YRP2"):
             raise ValueError("文件头不是已知的 YRP 录像")
+        if yrp_runner is not None:
+            reconstructed, evidence = yrp_runner(data)
+            report = parse_observations(reconstructed, '.yrp3d')
+            selected = evidence.get('response_evidence', {})
+            report['cases'] = [case for case in report['cases']
+                               if selected.get(str(case['offset']),{}).get('selected_card') == case['selected']['code']]
+            for case in report['cases']:
+                case['response_ordinal'] = selected[str(case['offset'])]['response']
+                case['evidence_origin'] = 'native_response_replay'
+            report.update(status='observed' if report['cases'] else 'no_cases', format='yrp2',
+                          native_replay={key:value for key,value in evidence.items() if key != 'response_evidence'})
+            report['note'] = ('已按原始应答核验重放，未补造操作；证据偏移是重建事件流的偏移。'
+                              + ('未观察到结局，不能推断胜负。' if not evidence['end_observed'] else ''))
+            return report
         return {"status": "needs_engine", "packets": 0, "duels": 0, "cases": [],
                 "note": "应答式录像已保存；尚需匹配内核重放，未提取动作经验。"}
     offset = packets = duel = turn = phase = turn_player = 0
@@ -214,16 +228,17 @@ class ReplayStore:
         finally:
             conn.close()
 
-    def ingest(self, data: bytes, name: str, stream: str, database=None, *, max_files=100, max_storage_mb=512):
+    def ingest(self, data: bytes, name: str, stream: str, database=None, *, max_files=100, max_storage_mb=512, yrp_runner=None):
         if not stream:
             raise ValueError("缺少当前会话，无法归属录像")
         name = Path(name.replace("\\", "/")).name[:120]
         sha = hashlib.sha256(data).hexdigest()
         with self.connect() as conn:
             row = conn.execute("SELECT * FROM replays WHERE stream=? AND sha=?", (stream, sha)).fetchone()
-            if row:
+            retry_pending = row is not None and yrp_runner is not None and json.loads(row['report'])['status']=='needs_engine'
+            if row and not (retry_pending and json.loads(row['report'])['status']=='needs_engine'):
                 return {**dict(row), "report": json.loads(row["report"]), "duplicate": True}
-        report = parse_observations(data, Path(name).suffix.lower())
+        report = parse_observations(data, Path(name).suffix.lower(), yrp_runner=yrp_runner)
         # Bind current card texts without loading private decks from embedded replays.
         hashes = {}
         if database is not None and database.available:
@@ -235,10 +250,10 @@ class ReplayStore:
             conn.execute("BEGIN IMMEDIATE")
             # Recheck duplicate after lock: hook and message events may overlap.
             row = conn.execute("SELECT * FROM replays WHERE stream=? AND sha=?", (stream, sha)).fetchone()
-            if row:
+            if row and not (retry_pending and json.loads(row['report'])['status']=='needs_engine'):
                 return {**dict(row), "report": json.loads(row["report"]), "duplicate": True}
             count, total = conn.execute("SELECT COUNT(*), COALESCE(SUM(size),0) FROM replays").fetchone()
-            if count >= max_files or total + len(data) > max_storage_mb * 1024 * 1024:
+            if not row and (count >= max_files or total + len(data) > max_storage_mb * 1024 * 1024):
                 raise ValueError("录像库存储已达上限，请管理员清理后重试")
             # Fixed content-addressed path: uploaded filename never controls a path.
             path = self.root / (sha + ".replay")
@@ -247,9 +262,15 @@ class ReplayStore:
                 with path.open("xb") as handle:
                     handle.write(data)
             try:
-                cursor = conn.execute("INSERT INTO replays(stream,sha,name,created,size,report) VALUES(?,?,?,?,?,?)",
-                                      (stream, sha, name, time.time(), len(data), json.dumps(report, ensure_ascii=False)))
-                replay_id = cursor.lastrowid
+                if row:
+                    replay_id = row['id']
+                    conn.execute('UPDATE replays SET report=? WHERE id=?',(json.dumps(report,ensure_ascii=False),replay_id))
+                    conn.execute('DELETE FROM replay_cases WHERE replay_id=?',(replay_id,))
+                    conn.execute('DELETE FROM replay_selections WHERE replay_id=?',(replay_id,))
+                else:
+                    cursor = conn.execute("INSERT INTO replays(stream,sha,name,created,size,report) VALUES(?,?,?,?,?,?)",
+                                          (stream, sha, name, time.time(), len(data), json.dumps(report, ensure_ascii=False)))
+                    replay_id = cursor.lastrowid
                 for case in report["cases"]:
                     bound_codes = {case["source"]["card"], case["selected"]["code"]} | {r[2] for r in case["required_public"]}
                     case_hashes = {str(code): hashes.get(str(code), "") for code in bound_codes}
@@ -261,7 +282,7 @@ class ReplayStore:
                 if not existed:
                     path.unlink(missing_ok=True)
                 raise
-        return {"id": replay_id, "name": name, "report": report, "duplicate": False}
+        return {"id": replay_id, "name": name, "report": report, "duplicate": False, 'reprocessed':bool(retry_pending)}
 
     def list(self, stream: str, replay_id=0):
         with self.connect() as conn:

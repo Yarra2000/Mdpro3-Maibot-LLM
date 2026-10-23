@@ -1,0 +1,14 @@
+{
+  "core_repository": "https://github.com/mycard/ygopro-core",
+  "core_commit": "3209cd866a55e8501a0ed358d3064d9ae0ae6b30",
+  "core_archive_url": "https://codeload.github.com/mycard/ygopro-core/tar.gz/3209cd866a55e8501a0ed358d3064d9ae0ae6b30",
+  "core_archive_sha256": "ee5851f794b307a2ee40aeb75b62451c51113d20c84b161d8b72423b97180953",
+  "lua_version": "5.4.8",
+  "lua_archive_url": "https://www.lua.org/ftp/lua-5.4.8.tar.gz",
+  "lua_archive_sha256": "4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae",
+  "license": "OCG core MIT; Lua MIT; client card data and scripts are separate runtime inputs",
+  "abi": "legacy80-v2",
+  "protocol": 4962,
+  "recipe": "Compile Lua as C++14 PIC excluding lua.c/luac.c; link core as shared with --no-undefined, -ldl and -lm",
+  "notes": "Independent replay runtime only. Never replace the patched public-server WindBot or original local-room core. Raw replays, databases, scripts and binaries are excluded from Git."
+}

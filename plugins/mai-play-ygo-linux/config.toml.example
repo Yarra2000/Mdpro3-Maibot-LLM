@@ -150,3 +150,5 @@ enabled = true
 use_examples = true
 max_files = 100
 max_storage_mb = 512
+yrp_enabled = true
+yrp_engine_dir = "clients/replay-core"

@@ -17,6 +17,8 @@ class ReplayLearningConfig(PluginConfigBase):
     use_examples: bool = Field(default=True, description="对局时参考本会话由管理员启用、条件匹配的录像案例")
     max_files: int = Field(default=100, ge=1, le=1000, description="录像库存储文件数上限；重复上传不重复占用")
     max_storage_mb: int = Field(default=512, ge=20, le=4096, description="录像原件容量上限（MB）；单文件最多20MB")
+    yrp_enabled: bool = Field(default=True, description='用独立内核重放YGOMobile 0x1362 YRP2录像，失败不生成经验')
+    yrp_engine_dir: str = Field(default='clients/replay-core', description='独立录像内核运行包目录，包含校验清单、卡库和脚本；相对插件目录')
 
 
 def extract_replay_file(message):
@@ -57,6 +59,9 @@ def receipt(item):
     if report["status"] == "needs_engine":
         lines.append(report["note"])
     else:
+        replay = report.get('native_replay')
+        if replay:
+            lines.append(f"YRP原始应答已验证{replay['responses']}条；" + ('已观察到结束。' if replay['end_observed'] else '仅确认已录下的操作段，结局未知。'))
         counts = [sum(c["player"] == p for c in report["cases"]) for p in (0, 1)]
         lines.append(f"解析{report['duels']}局，提取可追溯选卡案例：1方{counts[0]}条、2方{counts[1]}条。")
         for duel, names in report.get("players", {}).items():
@@ -65,7 +70,7 @@ def receipt(item):
         if report["cases"]:
             lines.append(f"管理员发送 /学习录像 {item['id']} 1 1 启用第1局的1方；第二个数字为1/2方，第三个数字为局号。")
         else:
-            lines.append("暂无满足证据条件的案例，尚未学习动作。")
+            lines.append("暂无满足证据条件的案例，尚未学习动作（只选一张且仅有一个候选的强制窗口不计策略案例）。")
     enabled = item.get("enabled", {})
     if enabled:
         lines.append("当前参考：" + "、".join(f"第{d}局{p+1}方" for d, p in enabled.items()))
@@ -102,8 +107,9 @@ class ReplayLearningTools:
             else:
                 raise ValueError("适配器未提供文件内容或下载链接，请以群文件重新发送")
             cfg = self.config.replay_learning
+            runner = self._yrp_runner()
             item = await asyncio.to_thread(self._replay_store().ingest, blob, name, target, self._card_db,
-                                           max_files=cfg.max_files, max_storage_mb=cfg.max_storage_mb)
+                                           max_files=cfg.max_files, max_storage_mb=cfg.max_storage_mb, yrp_runner=runner)
             text = receipt(item)
         except Exception as exc:
             # Signed QQ URLs or proxy credentials may appear in network exceptions.
@@ -123,7 +129,8 @@ class ReplayLearningTools:
         if replay_id and items:
             text = receipt(items[0])
             for c in items[0]["report"]["cases"][:8]:
-                text += f"\n第{c['duel']}局第{c['turn']}回合 {c['player']+1}方：来源卡{c['source']['card']}，提示{c['hint']}，选择卡{c['selected']['code']}。证据偏移{c['offset']}→{c['selected']['offset']}。"
+                provenance = f"原始应答#{c['response_ordinal']}，重建流偏移" if c.get('evidence_origin') == 'native_response_replay' else '证据偏移'
+                text += f"\n第{c['duel']}局第{c['turn']}回合 {c['player']+1}方：来源卡{c['source']['card']}，提示{c['hint']}，选择卡{c['selected']['code']}。{provenance}{c['offset']}→{c['selected']['offset']}。"
         else:
             text = "【本会话录像学习】\n" + ("\n".join(
                 f"#{r['id']} {r['name']}：{len(r['report']['cases'])}条观察案例；" + ("参考" + "、".join(f"第{d}局{p+1}方" for d,p in r["enabled"].items()) if r["enabled"] else "未启用")
@@ -167,3 +174,16 @@ class ReplayLearningTools:
                 store = ReplayStore(root)
             return store.context_for_question(stream_id, question, self._card_db)
         return provide
+
+    def _yrp_runner(self):
+        cfg = self.config.replay_learning
+        if not cfg.yrp_enabled:
+            return None
+        root = Path(cfg.yrp_engine_dir)
+        if not root.is_absolute():
+            root = Path(__file__).resolve().parent / root
+        if not (root / 'manifest.json').is_file():
+            return None
+        from .duel.yrp_runner import reconstruct_yrp
+        database = getattr(self._card_db, 'path', None)
+        return lambda data: reconstruct_yrp(data, root, database)
