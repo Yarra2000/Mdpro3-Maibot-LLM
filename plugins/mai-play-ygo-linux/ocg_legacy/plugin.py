@@ -202,7 +202,10 @@ class LegacyQQTools:
 
     async def _legacy_remember_draw(self,stream,user,card,details):
         """Record a delivered draw in this session without sending another QQ message."""
-        context=("【插件抽卡记录，仅作事实参考，无需重复发送结果】\n"
+        context=("【游戏王 OCG 抽卡记录：你已获知本次结果】\n"
+                 "你已收到以下卡名、卡号、类型、攻守和效果，可以据此回答抽到了什么及卡片用途。\n"
+                 "用户问能否看到或知道抽到什么时，按这条记录回答；更新前无法读取抽卡结果的旧答复已不适用于本次。\n"
+                 "卡图的画面细节以实际识图结果为准。无需主动重复播报；用户后续追问时正常回答。\n"
                  f"玩家 QQ：{user}\n时间：{datetime.now(SHANGHAI).isoformat(timespec='seconds')}\n"
                  +details)
         try:
@@ -228,7 +231,7 @@ class LegacyQQTools:
         card=js.cards[0]
         details=send.getResult(card)
         remembered=await self._legacy_remember_draw(stream,user,card,details)
-        return {"success":True,"notice_sent":True,"card_id":card.cardId,
+        return {"success":True,"notice_sent":True,"game":"游戏王 OCG","card_id":card.cardId,
                 "card":{"id":card.cardId,"name":card.name,"type":card.type,"effect":card.effect},
                 "content":details,"context_synced":remembered}
 

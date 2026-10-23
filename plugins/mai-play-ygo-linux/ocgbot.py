@@ -180,8 +180,9 @@ class OcgBotTools:
         "answer 用 keyword 提交答案/提示/跳过；price 集换社卡价；meta 萌卡使用统计；banlist 本地禁限表；"
         "deck 按 deck_number 查询当前小蓝卡组池的卡片。玩家与会话身份由宿主提供。"
         "卡运是娱乐。价格和统计可能过期，须保留来源与采样/查询时间。guess 返回值不会泄露答案。"
-        "random 返回抽中卡的卡名、类型、效果和完整资料，成功发送后同步到当前会话供后续讨论；"
-        "默认直接发送原版展示；结果 notice_sent=true 时不要再回复说明、改写文案或重复发送。",
+        "random 返回抽中卡的卡名、类型、效果和完整资料；命令和工具抽卡成功后都会将游戏王 OCG 抽卡记录同步到当前会话。"
+        "抽卡记录意味着你已知道这次抽到什么，可据此回答卡名和效果；卡图的画面细节以实际识图结果为准。"
+        "默认直接发送原版展示；notice_sent=true 表示本次展示已发送，避免当场复述或重复发图，后续用户追问时按已知资料正常回答。",
         parameters=[
             ToolParameterInfo(name="operation", param_type=ToolParamType.STRING, description="功能", required=True, enum_values=OPERATIONS),
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="查卡/卡价关键词、猜卡答案、提示或跳过", required=False),
