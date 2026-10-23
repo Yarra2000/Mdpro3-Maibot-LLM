@@ -3978,7 +3978,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
         entry = self._brains.get(stream_id)
         if entry is None:
             return ""
-        history = entry[0].history()
+        history = entry[0].audited_history()
         if not history:
             return ""
         deck_name = str(result_data.get("deck_name") or "")

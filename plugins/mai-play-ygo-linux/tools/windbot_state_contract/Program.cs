@@ -28,6 +28,49 @@ internal sealed class StateProbeExecutor : Executor
 
 internal static class Program
 {
+    private static byte[] SelectionPacket(Duel duel)
+    {
+        duel.Fields[0].MonsterZone[0] = Make(101, 0, CardLocation.MonsterZone, 0);
+        duel.Fields[1].MonsterZone[1] = Make(202, 1, CardLocation.MonsterZone, 1);
+        duel.Fields[1].MonsterZone[3] = Make(202, 1, CardLocation.MonsterZone, 3);
+        using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                sender.Connect(listener.LocalEndpoint);
+                using (Socket receiver = listener.AcceptSocket())
+                using (NetworkStream wire = new NetworkStream(receiver, false))
+                using (BinaryReader response = new BinaryReader(wire))
+                {
+                    receiver.ReceiveTimeout = 5000;
+                    YGOClient connection = new YGOClient(new NetworkClient(sender));
+                    GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
+                    typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
+                    typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
+                    typeof(GameBehavior).GetField("_select_hint", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, 505);
+                    using (MemoryStream packet = new MemoryStream())
+                    {
+                        BinaryWriter writer = new BinaryWriter(packet);
+                        writer.Write((byte)0); writer.Write((byte)0); writer.Write((byte)1); writer.Write((byte)1); writer.Write((byte)3);
+                        foreach (int[] entry in new int[][] { new int[] {101,0,0}, new int[] {202,1,1}, new int[] {202,1,3} })
+                        {
+                            writer.Write(entry[0]); writer.Write((byte)(duel.IsFirst ? entry[1] : 1-entry[1]));
+                            writer.Write((byte)CardLocation.MonsterZone); writer.Write((byte)entry[2]); writer.Write((byte)1);
+                        }
+                        packet.Position = 0;
+                        Func<IList<ClientCard>,int,int,int,bool,IList<ClientCard>> script = (cards,min,max,hint,cancelable) => new List<ClientCard> {cards[2]};
+                        typeof(GameBehavior).GetMethod("InternalOnSelectCard", BindingFlags.Instance | BindingFlags.NonPublic)
+                            .Invoke(behavior, new object[] {new BinaryReader(packet),script,false});
+                    }
+                    int length=response.ReadUInt16();
+                    Require(response.ReadByte()==(byte)CtosMessage.Response,"Invalid selection framing");
+                    byte[] result=response.ReadBytes(length-1);connection.Close();return result;
+                }
+            }
+        }
+    }
+
     private static int TurnOrderPacket(Duel duel, out StateProbeExecutor executor)
     {
         using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
@@ -426,8 +469,25 @@ internal static class Program
         BrainSetting("_timeoutMs", 200);
         Require(SortChainPacket(duel, sortEntries).SequenceEqual(new byte[] { 255, 255, 255, 255 }), "Sort-chain timeout did not preserve default order");
         BrainSetting("_timeoutMs", 5000);
+        // Actual packet path, duplicate IDs, both seats and legal self-target.
+        duel.Turn++; duel.Player=0; duel.Phase=DuelPhase.Main1;
+        duel.IsFirst=true;
+        BrainSetting("_timeoutMs",5000); BrainSetting("_consecutiveTimeouts",0);
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,1}),"Model enemy choice changed on wire");
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,0}),"Legal self-target was overridden");
+        duel.IsFirst=false;
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Duplicate identity or seat mapping changed");
+        BrainSetting("_timeoutMs",300);
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Invalid answer did not retain script fallback");
+        BrainSetting("_spentMs",999999);
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Budget fallback changed script output");
+        BrainSetting("_spentMs",0);
+        // Unwritable audit must never alter the actual game response.
+        DecisionTrace.Configure(args[0]+"/missing/audit");
+        BrainSetting("_spentMs",999999);
+        Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Audit I/O failure affected a duel");
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 31, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 35, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }

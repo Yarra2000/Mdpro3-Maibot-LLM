@@ -335,7 +335,15 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return NoOpinion;
              int split = answer.IndexOf(';');
-@@ -327,7 +366,7 @@
+@@ -290,6 +329,7 @@
+             if (!string.IsNullOrEmpty(configured))
+             {
+                 _path = configured;
++                DecisionTrace.Configure(_path);
+                 _enabled = true;
+             }
+             _timeoutMs = Config.GetInt("BrainTimeoutMs", 40000);
+@@ -327,7 +367,7 @@
              if (budgetLeft <= 0)
                  return "";
              _seq++;
@@ -344,7 +352,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          }
 
          /// <summary>
-@@ -366,7 +405,7 @@
+@@ -366,7 +406,7 @@
 
              _seq++;
              string answer = AskRaw(
@@ -353,7 +361,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int choice;
              if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
                  return null;
-@@ -465,7 +504,25 @@
+@@ -465,7 +505,25 @@
          /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
          /// 返回 0 表示不干预；1..N 对应 labels。
          /// </summary>
@@ -380,7 +388,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -481,9 +538,22 @@
+@@ -481,9 +539,22 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
              AppendContext(lines, null, duel);
@@ -404,7 +412,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -520,7 +590,7 @@
+@@ -520,7 +591,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
              }
@@ -413,7 +421,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              int[] used = new int[cards.Count];
-@@ -583,7 +653,7 @@
+@@ -583,7 +654,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.OpParam1 + ";" + card.OpParam2);
              }
@@ -422,7 +430,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -607,7 +677,7 @@
+@@ -607,7 +678,7 @@
          /// <summary>
          /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
          /// </summary>
@@ -431,7 +439,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -622,10 +692,15 @@
+@@ -622,10 +693,15 @@
              List<string> lines = new List<string>();
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
@@ -448,7 +456,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +743,7 @@
+@@ -668,7 +744,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -457,16 +465,25 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -684,7 +759,7 @@
+@@ -684,13 +760,13 @@
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
 -                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 20)
+-                return null;
 +                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 255)
-                 return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
              if (duel == null)
-                 return null;
-@@ -701,15 +776,28 @@
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             int budgetLeft = BudgetLeft(duel);
+             if (budgetLeft <= 0)
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             _seq++;
+             List<string> lines = new List<string>();
+             lines.Add("id=" + _seq);
+@@ -701,17 +777,30 @@
              lines.Add("hint=" + hint);
              lines.Add("tribute=" + (isTribute ? "1" : "0"));
              AppendContext(lines, null, duel);
@@ -496,9 +513,27 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 +            }
 +            string answer = AskRaw(_seq, lines, budgetLeft, duel);
              if (string.IsNullOrEmpty(answer))
-                 return null;
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
              answer = answer.Trim();
-@@ -732,7 +820,7 @@
+             if (answer == "0" || answer.Equals("no", StringComparison.OrdinalIgnoreCase))
+                 return cancelable ? new List<ClientCard>() : null;
+@@ -721,18 +810,19 @@
+             {
+                 int index;
+                 if (!int.TryParse(part, out index) || index < 1 || index > cards.Count)
+-                    return null;
++                    { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+                 ClientCard card = cards[index - 1];
+                 if (card == null || selected.Contains(card))
+-                    return null;
++                    { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+                 selected.Add(card);
+             }
+             if (selected.Count < min || selected.Count > max)
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
++            DecisionTrace.Selection("selection_decoded", cards, selected);
              return selected;
          }
 
@@ -507,7 +542,19 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_idleChoiceEnabled
-@@ -761,9 +849,12 @@
+@@ -750,7 +840,10 @@
+                 _idleUsed = 0;
+             }
+             if (_idleUsed >= _maxIdlePerTurn)
+-                return 0;
++            {
++                DecisionTrace.Fallback("idle_action", "idle_limit_reached", duel);
++                return 0;
++            }
+             int budgetLeft = BudgetLeft(duel);
+             if (budgetLeft <= 0)
+                 return 0;
+@@ -761,9 +854,12 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=idle_action");
              AppendContext(lines, null, duel);
@@ -521,7 +568,14 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +881,19 @@
+@@ -786,18 +882,26 @@
+                 _spentMs = 0;
+                 _turnBudget = duel.Player == 0 ? _budgetMs : _oppBudgetMs;
+             }
+-            return _turnBudget - _spentMs;
++            int left = _turnBudget - _spentMs;
++            if (left <= 0) DecisionTrace.Fallback("decision_gate", "turn_budget_exhausted", duel);
++            return left;
          }
 
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
@@ -540,9 +594,26 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 +                string questionTemp = questionPath + ".tmp";
 +                File.WriteAllLines(questionTemp, lines.ToArray());
 +                File.Move(questionTemp, questionPath, true);
++                DecisionTrace.Question(id, lines);
                  System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                  while (watch.ElapsedMilliseconds < waitLimit)
                  {
+@@ -819,6 +923,7 @@
+                         }
+                         if (answerId == id && answer.Length > 0)
+                         {
++                            DecisionTrace.Answer(id, answer);
+                             try { File.Delete(answerPath); } catch { }
+                             _spentMs += (int)watch.ElapsedMilliseconds;
+                             _consecutiveTimeouts = 0;
+@@ -847,6 +952,7 @@
+         /// </summary>
+         private static void NoteMiss(string reason)
+         {
++            DecisionTrace.Fallback("answer_wait", reason);
+             Logger.WriteLine(reason);
+             _consecutiveTimeouts++;
+             if (_tripped || _consecutiveTimeouts < MaxConsecutiveTimeouts)
 diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
 --- a/Game/ClientCard.cs
 +++ b/Game/ClientCard.cs
@@ -842,7 +913,23 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
          }
 
          private void OnUpdateCard(BinaryReader packet)
-@@ -1597,6 +1625,7 @@
+@@ -1369,6 +1397,7 @@
+                 && selected.All(card => card != null && cards.Contains(card));
+             if (!isValid)
+             {
++                DecisionTrace.Fallback("select_card", "illegal_selection_repaired", _duel);
+                 Logger.WriteErrorLine("Invalid card selection, using a legal fallback.");
+                 IList<ClientCard> orderedCards = new List<ClientCard>();
+                 if (selected != null)
+@@ -1402,6 +1431,7 @@
+                 }
+             }
+
++            DecisionTrace.Selection("selection_final", cards, selected, candidateIndexes, !isValid);
+             if (selected.Count == 0 && cancelable)
+             {
+                 Connection.Send(CtosMessage.Response, -1);
+@@ -1597,6 +1627,7 @@
              int seq = packet.ReadByte();
              packet.ReadByte();
              int desc = packet.ReadInt32();
@@ -850,7 +937,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 
              if (desc == 0 || desc == 221)
              {
-@@ -1621,7 +1650,7 @@
+@@ -1621,7 +1652,7 @@
                  int pick = MaiBotBrain.AskSimpleChoice(
                      "select_effectyn",
                      new List<string> { "发动", "不发动" },
@@ -859,7 +946,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0)
                  {
                      Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
-@@ -1709,7 +1738,7 @@
+@@ -1709,7 +1740,7 @@
                  List<string> labels = new List<string>();
                  for (int i = 0; i < options.Count; ++i)
                      labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
@@ -868,3 +955,160 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0 && pick <= options.Count)
                  {
                      Connection.Send(CtosMessage.Response, pick - 1);
+diff --git a/Game/AI/DecisionTrace.cs b/Game/AI/DecisionTrace.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/DecisionTrace.cs
+@@ -0,0 +1,122 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Text.Json;
++using WindBot.Game;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>Private, bounded receipts. Queuing a response is not server acceptance.</summary>
++    public static class DecisionTrace
++    {
++        private const long Limit = 64L * 1024 * 1024;
++        private static readonly object Sync = new object();
++        private static readonly List<int> Pending = new List<int>();
++        private static readonly List<string> Reasons = new List<string>();
++        private static string _path;
++        private static bool _failed;
++        private static int _sequence;
++        private static int _currentQuestion;
++
++        public static void Configure(string prefix)
++        {
++            lock (Sync)
++            {
++                _path = string.IsNullOrEmpty(prefix) ? null : prefix + ".trace.jsonl";
++                _failed = false; _sequence = 0; _currentQuestion = 0;
++                Pending.Clear(); Reasons.Clear();
++            }
++        }
++
++        private static void Record(string kind, Dictionary<string, object> values)
++        {
++            if (_path == null || _failed) return;
++            lock (Sync)
++            {
++                try
++                {
++                    values["schema"] = 1; values["event"] = kind;
++                    values["sequence"] = ++_sequence;
++                    values["created_at_ms"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
++                    string body = JsonSerializer.Serialize(values) + "\n";
++                    long size = File.Exists(_path) ? new FileInfo(_path).Length : 0;
++                    if (size + System.Text.Encoding.UTF8.GetByteCount(body) > Limit)
++                        throw new IOException("audit_size_limit");
++                    File.AppendAllText(_path, body, new System.Text.UTF8Encoding(false));
++                }
++                catch (Exception)
++                {
++                    _failed = true;
++                    Logger.WriteLine("Decision audit unavailable/64MiB limit reached; duel continues with incomplete receipts.");
++                }
++            }
++        }
++
++        public static void Question(int id, IList<string> lines)
++        {
++            lock (Sync)
++            {
++                if (_path == null || _failed) return;
++                _currentQuestion = id;
++                if (Pending.Count >= 1024) Pending.RemoveAt(0);
++                if (!Pending.Contains(id)) Pending.Add(id);
++                Record("question_emitted", new Dictionary<string, object> {
++                    ["question_id"] = id, ["question_lines"] = lines.ToArray()
++                });
++            }
++        }
++
++        public static void Answer(int id, string answer)
++        {
++            Record("answer_read", new Dictionary<string, object> {
++                ["question_id"] = id, ["answer"] = answer
++            });
++        }
++
++        public static void Fallback(string kind, string reason, Duel duel = null)
++        {
++            lock (Sync)
++            {
++                if (Reasons.Count < 64) Reasons.Add(kind + ":" + reason);
++                Record("fallback", new Dictionary<string, object> {
++                    ["related_question_id"] = _currentQuestion > 0 ? (object)_currentQuestion : null,
++                    ["kind"] = kind, ["reason"] = reason,
++                    ["turn"] = duel?.Turn, ["phase"] = duel == null ? null : (object)(int)duel.Phase
++                });
++            }
++        }
++
++        private static object Identity(ClientCard card, int index, int? wireIndex = null)
++        {
++            return new { index, wire_index = wireIndex, code = card?.Id,
++                controller = card?.Controller, location = card == null ? (int?)null : (int)card.Location,
++                sequence = card?.Sequence };
++        }
++
++        public static void Selection(string kind, IList<ClientCard> cards, IList<ClientCard> selected,
++            IList<int> wireIndexes = null, bool repaired = false)
++        {
++            Record(kind, new Dictionary<string, object> {
++                ["question_id"] = _currentQuestion > 0 ? (object)_currentQuestion : null,
++                ["selected"] = selected?.Select(card => Identity(card, cards.IndexOf(card) + 1,
++                    wireIndexes == null || !cards.Contains(card) ? null : (int?)wireIndexes[cards.IndexOf(card)])).ToArray(),
++                ["repaired_by_script"] = repaired
++            });
++        }
++
++        public static void Wire(byte[] packet, bool queued)
++        {
++            lock (Sync)
++            {
++                Record(queued ? "wire_response_queued" : "wire_response_failed", new Dictionary<string, object> {
++                    ["question_ids"] = Pending.ToArray(),
++                    ["fallback_reasons"] = Reasons.ToArray(),
++                    ["payload_hex"] = Convert.ToHexString(packet.Skip(1).ToArray()).ToLowerInvariant(),
++                    ["server_acceptance_confirmed"] = false
++                });
++                Pending.Clear(); Reasons.Clear(); _currentQuestion = 0;
++            }
++        }
++    }
++}
+diff --git a/YGOSharp.Network/YGOClient.cs b/YGOSharp.Network/YGOClient.cs
+--- a/YGOSharp.Network/YGOClient.cs
++++ b/YGOSharp.Network/YGOClient.cs
+@@ -1,4 +1,4 @@
+-﻿using System.IO;
++using System.IO;
+ using YGOSharp.Network.Enums;
+
+ namespace YGOSharp.Network
+@@ -17,7 +17,19 @@
+
+         public void Send(BinaryWriter writer)
+         {
+-            Send(((MemoryStream)writer.BaseStream).ToArray());
++            byte[] packet = ((MemoryStream)writer.BaseStream).ToArray();
++            try
++            {
++                Send(packet);
++                if (packet.Length > 0 && packet[0] == (byte)CtosMessage.Response)
++                    WindBot.Game.AI.DecisionTrace.Wire(packet, true);
++            }
++            catch
++            {
++                if (packet.Length > 0 && packet[0] == (byte)CtosMessage.Response)
++                    WindBot.Game.AI.DecisionTrace.Wire(packet, false);
++                throw;
++            }
+         }
+
+         public void Send(CtosMessage message)

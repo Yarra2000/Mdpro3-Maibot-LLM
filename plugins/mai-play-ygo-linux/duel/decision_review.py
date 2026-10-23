@@ -97,6 +97,7 @@ def build_evidence(history, card_db=None, *, max_chars=150000):
                         "kind": question["kind"], "turn": question.get("turn", "未知"),
                         "status": item.get("status", "answered"),
                         "answer": item.get("answer"), "state_valid": valid,
+                        **({'execution': item['execution']} if 'execution' in item else {}),
                         "question": question, "board": board, "decision_context": detail,
                         "deck_fingerprint": item.get("deck_preview_fingerprint", ""),
                         "replay_case_ids": item.get("replay_case_ids", []),
@@ -147,6 +148,8 @@ def review_prompt(evidence, result, summary):
         "每条指出：具体哪步、当时实际选择、为什么不佳、当时更好的候选及收益。可以确认合理，无明显错误允许 findings=[]。\n"
         "不得以输赢倒推错误，不得把后来才公开的情报当成当时已知；卡文条件、效果次数或处理来源不明则 uncertain。\n"
         "answer 是已写入答复，不代表引擎确认执行；后续快照仅是观察，不是单步因果证明。未记录/omitted 步骤不能评价。\n"
+        "execution是客户端回执：client_selection_submitted表示选卡身份与已提交的报文一致，仍不证明服务器接受或效果结算；"
+        "client_answer_read/unconfirmed不能视为模型动作已执行。预算回退与脚本修复不能归咎于模型答案。\n"
         "combo_route是路线检查点与候选建议的审计记录；偏离建议不自动算错，资源检查点达成不证明某次答复已执行。\n"
         "replay_case_ids仅标记曾参考的外部录像观察，未经最优性验证；跟随或偏离录像均不能直接判对错。\n"
         "board首条为full，之后changes按字典递归覆盖上一条有效局面，数组整体替换；未列的字段保持原值。玩家0我方、1对方。"
@@ -221,6 +224,10 @@ def parse_review(text, evidence, *, deck=""):
                    and confidence >= 0.75 and refs_valid and bool(str(item.get("benefit") or "").strip()))
         if record["kind"] in {"select_sum", "select_counter"} or (record["kind"] == "select_card" and not source(q)["card"]):
             checked = False  # Source unknown / combinatorial legality not independently verified.
+        if 'execution' in record and record['execution'].get('status') != 'client_selection_submitted':
+            checked = False
+            if verdict == 'mistake':
+                verdict = 'uncertain'
         if verdict == "mistake" and not checked:
             verdict = "uncertain"
         if not record["state_valid"] or record["status"] != "answered" or confidence < .75:

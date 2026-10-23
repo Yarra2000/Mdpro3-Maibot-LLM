@@ -2529,7 +2529,7 @@ async def test_review_decisions_writes_lessons(tmp_path: Path) -> None:
     instance._lessons = LessonStore(tmp_path / "lessons.db")
     from test_decision_review import decision, response
     context.llm.reply = response()
-    fake_bridge = SimpleNamespace(history=lambda: [decision()])
+    fake_bridge = SimpleNamespace(audited_history=lambda: [{**decision(), 'execution': {'status':'client_selection_submitted','server_acceptance_confirmed':False}}])
     instance._brains["s1"] = (fake_bridge, None)
     text = await instance._review_decisions(
         "s1", {"deck_name": "彩虹", "winner_is_self": False, "turns": 3}, ["测试复述"]
@@ -2551,7 +2551,7 @@ async def test_review_failure_is_saved_without_inventing_lessons(tmp_path: Path)
     from test_decision_review import decision
     instance, context = make_plugin(tmp_path / "data")
     instance._lessons = LessonStore(tmp_path / "lessons.db")
-    instance._brains["s1"] = (SimpleNamespace(history=lambda: [decision()]), None)
+    instance._brains["s1"] = (SimpleNamespace(audited_history=lambda: [{**decision(), 'execution': {'status':'client_selection_submitted','server_acceptance_confirmed':False}}]), None)
     context.llm.fail = True
     text = await instance._review_decisions("s1", {"deck_name": "龙女仆"}, [])
     assert "未返回有效报告" in text

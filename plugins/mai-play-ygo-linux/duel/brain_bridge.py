@@ -33,6 +33,7 @@ from .cards import CardDatabase, CardDatabaseError
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
+from .decision_audit import DecisionJournal, execution_report
 from .combo_routes import ComboRouteEngine
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
@@ -288,6 +289,7 @@ class BrainBridge:
 
         self._question_path = Path(f"{self._prefix}.q")
         self._answer_path = Path(f"{self._prefix}.a")
+        self._journal = DecisionJournal(self._prefix, logger)
 
         self._running = False
         """是否还在跑循环。"""
@@ -321,6 +323,16 @@ class BrainBridge:
         """本局已经答过的决策（只读副本），赛后复盘用。"""
 
         return [dict(item) for item in self._history]
+
+    def audited_history(self) -> List[Dict[str, Any]]:
+        """Join receipts once after the duel; missing data stays unconfirmed."""
+        try:
+            report = execution_report(self._prefix)
+            by_id = {row['question_id']: row for row in report['decisions']}
+        except (OSError, ValueError):
+            by_id = {}
+        return [{**row, 'execution': by_id.get(str(row.get('question', {}).get('id')), {
+            'status': 'unconfirmed', 'server_acceptance_confirmed': False})} for row in self.history()]
 
     @property
     def deck_preview(self) -> Optional[DeckPreview]:
@@ -460,6 +472,10 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.warning("读取场景教训失败，本步使用当前资料继续")
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        self._journal.append('model_question', question_id=question['id'], kind=kind,
+                             question=dict(question), prompt=prompt, prompt_sha256=digest,
+                             combo_recipe_ids=list(recipe_ids),
+                             snapshot_digest=state.digest if state is not None else '')
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
             self._stats.cached += 1
@@ -547,6 +563,8 @@ class BrainBridge:
                               "kind": question.get("kind", "unknown"), "question": dict(question),
                               "answer": None, "status": status, "created_at": time.time(),
                               "combo_route": self._route_record(question, None, status)})
+        self._journal.append('model_failed', question_id=question.get('id'),
+                             kind=question.get('kind'), status=status, question=dict(question))
 
     def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
@@ -578,6 +596,9 @@ class BrainBridge:
             return
 
         self._stats.answered += 1
+        self._journal.append('model_answer_written', question_id=question['id'], kind=kind,
+                             answer=answer, decision_id=f'D{self._stats.asked or len(self._history) + 1}',
+                             combo_recipe_ids=list(recipe_ids))
         self._history.append(
             {
                 "decision_id": f"D{self._stats.asked or len(self._history) + 1}",

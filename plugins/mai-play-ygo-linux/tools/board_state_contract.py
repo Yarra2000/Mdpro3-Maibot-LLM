@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from duel.board_state import parse_board_state  # noqa: E402
 from duel.brain_bridge import BrainBridge, parse_question  # noqa: E402
+from duel.decision_audit import execution_report
 from duel.cards import CardDatabase  # noqa: E402
 from duel.deck_preview import DeckPreview  # noqa: E402
 from duel.combo_knowledge import ComboKnowledge, Recipe  # noqa: E402
@@ -105,6 +106,10 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question['kind'] == 'select_card' and question.get('hint') == '505':
+                    n = sum(s['kind'] == 'select_card' and bool(s.get('wire_fixture')) for s in samples)
+                    samples[-1]['wire_fixture'] = True
+                    return ['2', '1', '3', '99'][n]
                 if question['kind'] == 'sort_chain':
                     n = sum(s['kind'] == 'sort_chain' for s in samples)
                     assert question.get('order_semantics') == 'chain_link_ascending'
@@ -186,9 +191,15 @@ async def run(args, work: Path) -> dict:
                         raise ValueError(control_errors[-1])
                     return str(sum(s["kind"] == "select_option" for s in samples))
                 return "1,2" if question["kind"] == "select_card" else "1"
+            async def checked_generate(prompt):
+                try:
+                    return await generate(prompt)
+                except Exception as exc:
+                    control_errors.append(str(exc))
+                    raise
             # Repeated option menus deliberately receive different test choices.
             preview = DeckPreview(fingerprint="synthetic", roster="主卡组：40 张，额外卡组：15 张（合成构筑）", card_texts="PREGAME_FULL_CARD_TEXT")
-            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0, deck_preview=preview, combo_knowledge=synthetic_route_book())
+            bridge = BrainBridge(prefix=prefix, generate=checked_generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0, deck_preview=preview, combo_knowledge=synthetic_route_book())
             task = asyncio.create_task(bridge.run())
             try:
                 output = await process(command, 40)
@@ -210,12 +221,21 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 27 or bridge.stats.state_snapshots != 27 or bridge.stats.failed != 4 or bridge.stats.asked != 31 or bridge.stats.state_missing:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 30 or bridge.stats.state_snapshots != 31 or bridge.stats.failed != 5 or bridge.stats.asked != 35 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")
             guided = [row for row in bridge.history() if row.get("combo_route", {}).get("recommendations")]
             assert len(guided) == 1 and guided[0]["answer"] == "12" and guided[0]["combo_route"]["status"] == "awaiting_confirmation"
             result.update(route_guidance_actual_dll=True, route_guidance_waits_for_confirmation=True)
-            result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
+            audit = execution_report(prefix)
+            confirmed = [d for d in audit['decisions'] if d['status'] == 'client_selection_submitted']
+            assert len(confirmed) >= 3
+            latest = confirmed[-3:]
+            assert [d['wire_payload_hex'] for d in latest] == ['0101', '0100', '0102']
+            assert [d['final_selection']['selected'][0]['controller'] for d in latest] == [1, 0, 1]
+            assert latest[-1]['final_selection']['selected'][0]['sequence'] == 3
+            assert any(f['reason'] == 'turn_budget_exhausted' for f in audit['fallbacks'])
+            assert not any(d['server_acceptance_confirmed'] for d in audit['decisions'])
+            result.update(execution_audit=audit, stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result
     finally:
         if args.docker:

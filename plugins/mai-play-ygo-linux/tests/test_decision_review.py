@@ -33,6 +33,20 @@ def response(**changes):
     return json.dumps({"findings": [f]}, ensure_ascii=False)
 
 
+def test_missing_client_receipt_cannot_become_an_executed_model_mistake():
+    item=decision();item['execution']={'status':'unconfirmed','server_acceptance_confirmed':False}
+    evidence=build_evidence([item])
+    assert evidence['records'][0]['execution']['status']=='unconfirmed'
+    report,lessons=parse_review(response(),evidence,deck='龙女仆')
+    assert report['findings'][0]['verdict']=='uncertain' and not lessons
+
+
+def test_matching_selection_receipt_allows_candidate_review_without_claiming_server_resolution():
+    item=decision();item['execution']={'status':'client_selection_submitted','server_acceptance_confirmed':False}
+    report,lessons=parse_review(response(),build_evidence([item]),deck='龙女仆')
+    assert report['findings'][0]['candidate_checked'] and lessons
+
+
 def test_validated_review_is_retrieved_only_in_matching_scene(tmp_path):
     item = decision()
     evidence = build_evidence([item])

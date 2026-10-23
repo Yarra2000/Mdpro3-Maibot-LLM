@@ -1,0 +1,50 @@
+{
+  "fixture_kind": "partial_observed_selection",
+  "observed_at": "2026-10-23T22:08:40+08:00",
+  "source": "plugin selection log id=19, source=93039339, hint=505, observed model answer=1",
+  "full_state_available": false,
+  "server_execution_confirmed": false,
+  "reconstructed_fields": [
+    "min",
+    "max",
+    "cancelable",
+    "candidate_attack_defense_from_card_database"
+  ],
+  "observed_model_answer": "1",
+  "question": {
+    "id": "19",
+    "kind": "select_card",
+    "hint": "505",
+    "min": "1",
+    "max": "1",
+    "cancelable": "0",
+    "selection_source_status": "resolving",
+    "selection_source_card": "93039339",
+    "selection_source_player": "0",
+    "selection_source_location": "4",
+    "selection_source_description": "1488629425",
+    "selection_source_chain_index": "1",
+    "option": "1;93039339;灾厄之星 提·丰;2900;2900;0;4;0\n2;41232647;半龙女仆·龙女管家;3000;2000;1;4;3\n3;48658295;半龙女仆·贴身龙女;2000;3000;1;4;4"
+  },
+  "cards": {
+    "93039339": {
+      "name": "灾厄之星 提·丰",
+      "type_text": "怪兽 效果 超量",
+      "stats": "攻2900/守2900/星12",
+      "effect": "12星怪兽×2 这张卡在对方从额外卡组把2只以上的怪兽特殊召唤的回合以及那下个回合也能在自己场上的攻击力最高的怪兽上面重叠来超量召唤。这个方法特殊召唤过的回合，自己不能把怪兽召唤·特殊召唤。 ①：只要超量召唤的这张卡在怪兽区域存在，双方不能把攻击力3000以上的怪兽的效果发动。 ②：1回合1次，把这张卡1个超量素材取除才能发动。场上1只怪兽回到手卡。"
+    },
+    "41232647": {
+      "name": "半龙女仆·龙女管家",
+      "type_text": "怪兽 效果 融合",
+      "stats": "攻3000/守2000/星9",
+      "effect": "「半龙女仆」怪兽＋龙族怪兽 ①：自己·对方的准备阶段，以自己场上1只其他的「半龙女仆」怪兽为对象才能发动。比那只怪兽等级高1星或低1星的1只「半龙女仆」怪兽从自己的手卡·墓地守备表示特殊召唤。 ②：这张卡在怪兽区域存在的状态，自己场上的表侧表示的龙族怪兽回到自己手卡时，以对方场上1只怪兽为对象才能发动。那只怪兽破坏。"
+    },
+    "48658295": {
+      "name": "半龙女仆·贴身龙女",
+      "type_text": "怪兽 效果 融合",
+      "stats": "攻2000/守3000/星8",
+      "effect": "相同属性而等级不同的「半龙女仆」怪兽×2 从自己的场上以及墓地各把1只上记的卡除外的场合才能从额外卡组特殊召唤。这个卡名的①②的效果1回合各能使用1次。 ①：这张卡特殊召唤的场合才能发动。从卡组把1只4星以下的「半龙女仆」怪兽特殊召唤。 ②：自己·对方的准备阶段才能发动。自己的场上·除外状态的怪兽作为融合素材回到卡组，把1只龙族融合怪兽融合召唤。"
+    }
+  },
+  "regression_scope": "Prompt meaning and candidate/side/index transport; no claim of reproducing the entire game or proving an optimal move."
+}
