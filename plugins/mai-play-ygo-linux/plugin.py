@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from maibot_sdk import Command, EventHandler, Field, HookHandler, MaiBotPlugin, PluginConfigBase, Tool
+from .daily_duel import DailyDuelTools, DailyPracticeConfig
 from maibot_sdk.types import EventType, HookMode, HookOrder, ToolParameterInfo, ToolParamType
 
 import asyncio
@@ -910,6 +911,7 @@ class MaiPlayYgoConfig(PluginConfigBase):
     """
 
     plugin: PluginSectionConfig = Field(default_factory=PluginSectionConfig)
+    daily_practice: DailyPracticeConfig = Field(default_factory=DailyPracticeConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     duel: DuelConfig = Field(default_factory=DuelConfig)
     remote: RemoteConfig = Field(default_factory=RemoteConfig)
@@ -965,7 +967,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(LegacyQQTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
@@ -1506,6 +1508,7 @@ class MaiPlayYgo(LegacyQQTools, ReplayLearningTools, CardPoolTools, OcgBotTools,
         # 宿主那只 5 秒的预算是按整条 on_unload 算的，日志里没有耗时就只能靠猜。
         started = time.monotonic()
         self._unloading = True
+        self._daily_shutdown_now()
         slot = self._duel_slot
         if slot is not None:
             slot.phase = "closing"
@@ -1664,6 +1667,7 @@ class MaiPlayYgo(LegacyQQTools, ReplayLearningTools, CardPoolTools, OcgBotTools,
         stream_id = str(kwargs.get("stream_id") or "")
         if not stream_id:
             return self._tool_result(TOOL_START, "拿不到当前聊天流，无法开局。")
+        await self._yield_daily_practice()
         if self._duel_slot is not None or self._rooms or self._unloading:
             return await self._reply_duel_busy(stream_id)
         # 同一事件循环中，检查和赋值之间没有 await；并发请求不会同时通过。

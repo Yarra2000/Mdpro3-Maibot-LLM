@@ -1,6 +1,6 @@
 # OCG 原版复刻与小蓝打牌联动
 
-1.2.16 默认使用 [ocgbot-v2 0.2.10.6](https://github.com/fireinsect/nonebot-plugin-ocgbot-v2) 的原版 QQ 图片、文案和交互。参考提交 `634eeee319226fe409d35f77d6c5caa7c132ed1f`。无需运行 NoneBot；命令和模型工具共用 MaiBot 插件内的服务。
+1.2.17 默认使用 [ocgbot-v2 0.2.10.6](https://github.com/fireinsect/nonebot-plugin-ocgbot-v2) 的原版 QQ 图片、文案和交互。参考提交 `634eeee319226fe409d35f77d6c5caa7c132ed1f`。无需运行 NoneBot；命令和模型工具共用 MaiBot 插件内的服务。
 
 ## 安装与资源
 

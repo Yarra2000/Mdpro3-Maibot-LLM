@@ -6,6 +6,7 @@ from typing import Any
 
 
 _SECTIONS = {
+    "daily_practice": ("空闲电脑练习", "供日常 Agent 调用，与电脑对手练习；不发群消息，真人开房时自动让出对局名额。"),
     "plugin": ("开始使用", "QQ群发送 /打牌帮助 查看指令，/卡组列表 查看卡组编号。所有群合计只能开一局，创建、等人和收尾也占用名额。"),
     "remote": ("公共服务器连接", "启用后，群友连接下方服务器并输入群里公布的房间密码。本地模式的连接地址和端口不参与连接。"),
     "duel": ("对局、AI 开关与群聊", "先设置等待时间和 AI 开关，再调整播报与聊天记忆。模型任务和超时在「AI 与知识」页设置。"),
@@ -23,6 +24,11 @@ _SECTIONS = {
 # 宿主实际显示 hint；只写 description 会让填写说明在可视化页面消失。
 # 元组依次为：中文名称、填写说明、可选的控件展示属性。
 _FIELDS = {
+    "daily_practice": {
+        "enabled": ("允许空闲电脑练习", "允许日常 Agent 发起电脑练习，仍受每日局数和单局时长限制。"),
+        "max_games_per_day": ("每日最多局数", "北京时间每日最多发起几局；失败和中断也计入。", {"min": 1, "max": 12}),
+        "max_duration_seconds": ("单局最长时间（秒）", "达到时限后结束练习并清理进程。", {"min": 60, "max": 1800}),
+    },
     "card_pool": {
         "auto_update": ("自动更新卡池", "启动后在后台检查新卡，默认每 12 小时一次；失败保留旧卡池。"),
         "interval_hours": ("检查间隔（小时）", "上游校验值变化时才下载完整卡池；范围 1～168 小时。", {"min": 1, "max": 168}),
@@ -152,7 +158,7 @@ def improve_config_schema(schema: dict[str, Any]) -> dict[str, Any]:
     sections["llm"]["fields"]["decision_style"].update(
         ui_type="select", choices=["conservative", "normal", "aggressive", "保守", "平常", "激进"])
     result["layout"] = {"type": "tabs", "tabs": [
-        {"id": "play", "title": "开房与群聊", "sections": ["plugin", "remote", "duel"], "order": 0},
+        {"id": "play", "title": "开房与群聊", "sections": ["plugin", "remote", "duel", "daily_practice"], "order": 0},
         {"id": "ai", "title": "AI 与知识", "sections": ["llm", "combo_knowledge", "replay_learning"], "order": 1},
         {"id": "manage", "title": "面板与查卡", "sections": ["webui", "wiki", "ocg", "card_pool"], "order": 2},
         {"id": "advanced", "title": "高级设置", "sections": ["paths", "training"], "order": 3},
