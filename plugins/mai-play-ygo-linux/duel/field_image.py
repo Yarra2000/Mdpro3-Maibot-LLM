@@ -27,7 +27,7 @@
 
 from __future__ import annotations
 
-from .card_images import cache_dir_for, request_async as _request_card_pic
+from .card_images import cache_dir_for, picture_cache_dir, request_async as _request_card_pic
 from .cards import CardDatabase  # noqa: F401  类型提示用（卡名/卡种由调用方注入 details_of）
 
 import base64
@@ -346,8 +346,9 @@ def card_full_uri(card_id: int, *, pic_dir: Optional[Path] = None) -> str:
         pic_dir = cache_dir_for()
     if card_id <= 0:
         return ""
+    lookup_dir = picture_cache_dir(card_id, pic_dir)
     for suffix in (".jpg", ".png"):
-        path = Path(pic_dir) / f"{card_id}{suffix}"
+        path = lookup_dir / f"{card_id}{suffix}"
         if not path.is_file():
             continue
         try:

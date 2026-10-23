@@ -1,6 +1,7 @@
 """A shared temporary number must never reuse another image source's cache."""
 import base64
 import io
+import importlib
 import sys
 
 import pytest
@@ -109,3 +110,20 @@ async def test_explicit_custom_static_picture_still_wins(original, monkeypatch):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(jpeg('purple'))
     assert await instance._legacy_pic(TEMP_ID) == path
+
+
+def test_field_renderer_never_displays_old_source_picture(original, tmp_path, monkeypatch):
+    instance, _ = original
+    field = importlib.import_module(type(instance).__module__+'.duel.field_image')
+    queued = []
+    monkeypatch.setattr(field, '_request_card_pic', lambda *args: queued.append(args))
+    (tmp_path/f'{TEMP_ID}.jpg').write_bytes(jpeg('green'))
+    assert field.card_full_uri(TEMP_ID, pic_dir=tmp_path) == ''
+    assert queued == [(TEMP_ID, tmp_path)]
+    folder = pictures(instance).picture_cache_dir(TEMP_ID, tmp_path)
+    folder.mkdir()
+    (folder/f'{TEMP_ID}.jpg').write_bytes(jpeg('orange'))
+    uri = field.card_full_uri(TEMP_ID, pic_dir=tmp_path)
+    displayed = Image.open(io.BytesIO(base64.b64decode(uri.split(',', 1)[1]))).convert('RGB')
+    assert displayed.getpixel((0, 0))[0] > 200
+    assert len(queued) == 1
