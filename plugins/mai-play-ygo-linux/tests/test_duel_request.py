@@ -49,6 +49,82 @@ def test_chat_quotes_questions_and_negations_are_not_requests(host,text):
     assert not host[2].is_explicit_room_request(text)
 
 
+@pytest.mark.parametrize('text',[
+    '来找小蓝打牌','小蓝来打一局','小蓝，来打牌！','小蓝一起打牌吧',
+    '小蓝，和我打一局游戏王','小蓝跟我来一局','小蓝，我们来打一把吧',
+    '小蓝，来打一局吗？','小蓝来一局','洗衣龙女，陪我打一局',
+    '我来找小蓝打牌','我要找小蓝打牌','我想找小蓝打牌','找小蓝打一把',
+    '和小蓝打一局','我和小蓝来一局','我想和小蓝打牌','来找洗衣龙女仆打牌',
+    '小蓝，来打游戏王吧，我用MDPro3','小蓝，来打一局，用YGOMobile客户端',
+])
+async def test_bot_targeted_invitation_grants_exactly_one_tool_call(host,text):
+    plugin,_,module=host
+    assert module.is_explicit_room_request(text)
+    await plugin.on_duel_request_guard(incoming(text))
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['success']
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['request_required']
+    plugin._start_requested_duel.assert_awaited_once()
+
+
+@pytest.mark.parametrize('text',[
+    '来打牌','来打一局','一起打牌吧','我想打牌','小蓝在打牌','小蓝打牌真厉害',
+    '小蓝会打牌吗','小蓝能打牌吗','小蓝可以打牌吗','小蓝想打牌',
+    '小蓝别来打一局','小蓝不要来打牌','不想找小蓝打牌','不是来找小蓝打牌',
+    '小蓝不来打牌','小蓝我们不打牌','别找小蓝打牌','不用找小蓝打牌',
+    '明天来找小蓝打牌','下次来找小蓝打牌','以后找小蓝打牌','小蓝明天来打一局',
+    '小蓝等会来打牌','如果小蓝来打一局','要是能找小蓝打牌就好了',
+    '他来找小蓝打牌','有人来找小蓝打牌','我朋友来找小蓝打牌','让他找小蓝打牌',
+    '来找龙皇打牌','小蓝和龙皇打一局','小蓝帮我找龙皇打牌','找小蓝和龙皇打牌',
+    '他说小蓝来打一局','小蓝说来打一局','“来找小蓝打牌”','「小蓝来打一局」',
+    '> 小蓝来打一局','小蓝\n来打一局','小蓝来打一局是什么意思',
+    '小蓝：来打一局','小蓝:来打牌','小蓝：帮我开房',
+    '为什么来找小蓝打牌','小蓝来打一局了吗','我刚才来找小蓝打牌',
+    '小蓝来打一局，算了','小蓝，来打牌但是先别开房',
+    '小蓝用龙女仆别开房','小蓝用龙女仆不要开房',
+    '小蓝用龙女仆来打一局',  # Deck clauses are only supported by explicit room requests.
+])
+async def test_ambiguous_negated_quoted_future_and_third_party_invitations_never_grant(host,text):
+    plugin,_,module=host
+    assert not module.is_explicit_room_request(text)
+    await plugin.on_duel_request_guard(incoming(text))
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['request_required']
+    plugin._start_requested_duel.assert_not_called()
+    plugin._yield_daily_practice.assert_not_called()
+
+
+@pytest.mark.parametrize('text',['来打牌','来打一局','一起打游戏王吧'])
+async def test_play_invitation_requires_real_bot_mention_and_rejects_other_mentions(host,text):
+    plugin,_,module=host
+    assert not module.is_explicit_room_request(text)
+    assert module.is_explicit_room_request(text,mentioned_bot=True)
+    assert not module.is_explicit_room_request(text,mentioned_bot=True,mentioned_other=True)
+    parts=[{'type':'at','data':{'target_user_id':'999'}},{'type':'text','data':text}]
+    await plugin.on_duel_request_guard(incoming(segments=parts))
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['success']
+    parts.append({'type':'at','data':{'target_user_id':'555'}})
+    await plugin.on_duel_request_guard(incoming(mid='m2',segments=parts))
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['request_required']
+    plugin._start_requested_duel.assert_awaited_once()
+
+
+def test_configured_bot_names_are_literal_opponents(host):
+    check=host[2].is_explicit_room_request
+    assert check('来找蓝蓝+打牌',names=('蓝蓝+',))
+    assert check('蓝蓝+来打一局',names=('蓝蓝+',))
+    assert not check('来找蓝蓝打牌',names=('蓝蓝+',))
+
+
+@pytest.mark.parametrize('text',['来找小蓝打牌','小蓝来打一局'])
+async def test_invitation_reaches_existing_single_duel_pipeline(harness,text):
+    h=harness;h.plugin._yield_daily_practice=AsyncMock(return_value=False)
+    await h.plugin.on_duel_request_guard(incoming(text))
+    await h.plugin.tool_start_duel(stream_id='s1',group_id='222')
+    assert len(h.sessions)==1 and h.previews==1 and 's1' in h.plugin._rooms
+    await h.plugin.on_duel_request_guard(incoming(text,stream='other',group='333',mid='m2'))
+    assert (await h.plugin.tool_start_duel(stream_id='other',group_id='333'))['busy']
+    assert len(h.sessions)==1
+
+
 async def test_model_cannot_fabricate_authorization_or_interrupt_practice(host):
     plugin,ctx,_=host
     result=await plugin.tool_start_duel(stream_id='s1',group_id='222',user_id='111',
