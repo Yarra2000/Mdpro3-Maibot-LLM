@@ -1,0 +1,40 @@
+{
+  "version": "1.2.20",
+  "sample_client": "YGOMobile 3.13.8",
+  "format": "YRP2/0x1362",
+  "plugin_tests_passed": 733,
+  "plugin_tests_skipped": 4,
+  "root_tests_passed": 10,
+  "real_response_replays": 5,
+  "original_responses_verified": 1397,
+  "synthetic_answers": 0,
+  "uploaded_sample": {
+    "responses": 79,
+    "qualifying_strategy_cases": 0,
+    "end_observed": false
+  },
+  "other_real_replays": {
+    "responses": 1318,
+    "qualifying_strategy_cases": 20,
+    "matching_scene_fixtures": 20,
+    "actual_bridge_prompt_injections": 20
+  },
+  "linux_production_image": true,
+  "test_network": "disabled",
+  "real_sdk_file_hook": true,
+  "operator_enable_disable": true,
+  "cross_group_isolation": true,
+  "pending_duplicate_preserves_id": true,
+  "paid_model_calls": 0,
+  "qq_messages_sent": 0,
+  "model_weights_changed": false,
+  "engine": {
+    "abi": "legacy80-v2",
+    "core_commit": "3209cd866a55e8501a0ed358d3064d9ae0ae6b30",
+    "lua": "5.4.8",
+    "library_sha256": "2d62a3fd2fe5ad44c740a9de204173f8a02737651b3920d295970cc69b8d702c",
+    "cards_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "scripts_sha256": "25173f6b4cdb3177666b98342e60f80726e04bdec919d59143538a92f72ac697"
+  },
+  "limits": "Original recorded prefix only; no inferred winner or synthesized continuation. Cases are observations, not proof of optimal play. QQ delivery to a real group is not covered by this isolated test."
+}
