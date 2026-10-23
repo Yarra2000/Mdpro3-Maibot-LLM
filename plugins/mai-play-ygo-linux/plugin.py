@@ -11,6 +11,9 @@
 卡图优先用本机客户端的图。（原来还有第三个"自动识别群里的卡组码"的工具，
 2026-10-07 用户口径精简掉了：卡组码只走本插件的 `/加卡组` 指令导入。）
 
+**OCG 侧**（`ocgbot.py`）：为百科查询增加本地卡库、俗称与分页，并将 ocgbot-v2
+主要玩法移植为命令和 `ygo_ocg` 工具，共用对局卡组池；见 `OCGBOT.md`。
+
 **两个虚拟客户端是一体的**：对局内核 `ygopro.exe` 与出牌大脑 `WindBot.exe`
 都放在插件自己的 `clients/` 目录里（默认配置直接指向它们），拷到哪台机器都能跑。
 
@@ -90,6 +93,8 @@ from .train.runner import TrainingError, TrainingRunner, write_run_log
 from .train.store import TrainingStore
 from .webui import WebUIServer, resolve_api_key
 from .wiki import YugiohWikiTools
+from .ocgbot import OcgBotTools, OcgConfig
+from .card_pool_plugin import CardPoolConfig, CardPoolTools
 from .duel.session import (
     OUTCOME_ABORTED,
     OUTCOME_FINISHED,
@@ -908,6 +913,8 @@ class MaiPlayYgoConfig(PluginConfigBase):
     remote: RemoteConfig = Field(default_factory=RemoteConfig)
     llm: LlmConfig = Field(default_factory=LlmConfig)
     wiki: WikiConfig = Field(default_factory=WikiConfig)
+    ocg: OcgConfig = Field(default_factory=OcgConfig)
+    card_pool: CardPoolConfig = Field(default_factory=CardPoolConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
     webui: WebUiConfig = Field(default_factory=WebUiConfig)
     combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
@@ -955,11 +962,11 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
-    """麦麦玩游戏王：对局管家（开房/播报/查房）+ 百科检索（查卡/发卡图）。
+class MaiPlayYgo(CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+    """麦麦玩游戏王：对局管家、百科与 OCG 卡查/小游戏。
 
-    继承顺序有意为之：`YugiohWikiTools` 在前（它的 `@Tool` 方法与本体一起被
-    `dir(instance)` 采集到），`MaiBotPlugin` 在后（提供 `ctx` / `config` / 生命周期）。
+    OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
+    采集，`MaiBotPlugin` 提供 `ctx` / `config` / 生命周期。
     """
 
     config_model = MaiPlayYgoConfig
@@ -1053,6 +1060,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 而且起不来也不该拦住对局那半边（起失败的细节各自记日志）。
         self._restart_train_runner()
         self._restart_webui()
+
+        await self._restart_card_pool_updates()
 
     # ------------------------------------------------------------------ 面板与训练功能
 
@@ -1483,6 +1492,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         对局正常结束那条路仍然走 :meth:`DuelSession.stop` 的优雅收尾。
         """
 
+        await self._stop_card_pool_updates()
+        await self._ocg_shutdown()
         # ⚠ 这里原来还要收尾一批后台东西：`_background_tasks`（写展开流程的任务）、
         # `_training_task` / `_optimize_task`（训练·优化子进程）、`_invite_task`（约战循环）、
         # `_persist_room_task`（常驻房循环）。这些功能已按 2026-10-07 用户口径删除，
@@ -1554,6 +1565,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         del version
         if scope != "self":
             return
+        await self._stop_card_pool_updates()
+        await self._ocg_shutdown()
         # 卡库换实例时**房间在打就不能关旧的那个**（见 `_swap_card_db`）
         self._swap_card_db(CardDatabase(self._resolve_cards_cdb()))
         if self._deck_pool is not None:
@@ -1568,6 +1581,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         self._restart_train_runner()
         self._restart_webui()
         self._log_effective_config()
+
+        await self._restart_card_pool_updates()
 
     def _swap_card_db(self, fresh: CardDatabase) -> None:
         """换掉卡库实例（配置热更新走这里）。
@@ -2610,6 +2625,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             "\n"
             "示例：先发 /卡组列表，再发 /固定卡组 1，最后发 /开房。\n"
             "查看本帮助：/打牌帮助、/游戏王帮助 或 /ygo help\n"
+            "\nOCG 卡查与小游戏：/ocg帮助（查卡、随机一卡、今日卡运、猜卡、卡价、饼图与卡组查卡）\n"
             "<…> 是必填参数，[卡组名] 可省略，发送时不用带括号。"
         )
         sent = await self.ctx.send.text(help_text, stream_id)

@@ -55,11 +55,11 @@ CARD_IMAGE_CDN = "https://cdn.233.momobako.com/ygopro/pics"
 
 # 游戏王卡牌类型映射（位 → 中文）
 TYPE_MAP = {
-    1: "怪兽", 2: "魔法", 4: "陷阱", 16: "效果", 32: "融合", 64: "仪式", 128: "陷阱怪兽",
-    256: "灵魂", 512: "同盟", 1024: "二重", 2048: "调整", 4096: "同调", 8192: "衍生物",
-    16384: "速攻", 32768: "永续", 65536: "装备", 131072: "场地", 262144: "反击",
-    524288: "翻转", 1048576: "卡通", 2097152: "命运", 4194304: "XYZ", 8388608: "灵摆",
-    16777216: "特殊召唤", 33554432: "连接",
+    0x1: "怪兽", 0x2: "魔法", 0x4: "陷阱", 0x10: "通常", 0x20: "效果", 0x40: "融合",
+    0x80: "仪式", 0x100: "陷阱怪兽", 0x200: "灵魂", 0x400: "同盟", 0x800: "二重",
+    0x1000: "调整", 0x2000: "同调", 0x4000: "衍生物", 0x10000: "速攻", 0x20000: "永续",
+    0x40000: "装备", 0x80000: "场地", 0x100000: "反击", 0x200000: "翻转", 0x400000: "卡通",
+    0x800000: "XYZ", 0x1000000: "灵摆", 0x2000000: "特殊召唤", 0x4000000: "连接",
 }
 
 ATTRIBUTE_MAP = {1: "地", 2: "水", 4: "炎", 8: "风", 16: "光", 32: "暗", 64: "神"}
@@ -67,8 +67,9 @@ ATTRIBUTE_MAP = {1: "地", 2: "水", 4: "炎", 8: "风", 16: "光", 32: "暗", 6
 RACE_MAP = {
     1: "战士", 2: "魔法师", 4: "天使", 8: "恶魔", 16: "不死", 32: "机械", 64: "水",
     128: "炎", 256: "岩石", 512: "鸟兽", 1024: "植物", 2048: "昆虫", 4096: "雷",
-    8192: "龙", 16384: "兽", 32768: "鱼", 65536: "海龙", 131072: "爬虫类",
-    262144: "恐龙", 524288: "幻神兽", 1048576: "创造神",
+    8192: "龙", 16384: "兽", 32768: "兽战士", 65536: "恐龙", 131072: "鱼",
+    262144: "海龙", 524288: "爬虫类", 1048576: "念动力", 2097152: "幻神兽",
+    4194304: "创造神", 8388608: "幻龙", 16777216: "电子界", 33554432: "幻想魔",
 }
 
 
@@ -118,7 +119,7 @@ def format_card_info(card: Dict) -> str:
     lines.append("─" * 30)
 
     if "怪兽" in types:
-        level = data.get("level", 0)
+        level = int(data.get("level", 0)) & 0xFF
         atk = data.get("atk", 0)
         def_val = data.get("def", 0)
         race = decode_race(data.get("race", 0))
@@ -134,11 +135,11 @@ def format_card_info(card: Dict) -> str:
 
     lines.append("─" * 30)
 
-    desc = html.get("desc") or text.get("desc") or ""
+    desc = text.get("desc") or html.get("desc") or ""
     if desc:
         lines.append(desc)
 
-    pdesc = html.get("pdesc") or text.get("pdesc") or ""
+    pdesc = text.get("pdesc") or html.get("pdesc") or ""
     if pdesc:
         lines.extend(["", "【灵摆效果】", pdesc])
 
@@ -254,7 +255,7 @@ class YugiohWikiTools:
             logger.error("搜索卡牌失败: %s", error)
             return []
 
-        results = list(data.get("result", []))[:MAX_SEARCH_RESULTS]
+        results = list(data.get("result", []))
         self._set_cache(f"search:{keyword}", results)
         logger.info("搜索 '%s' 找到 %d 张卡", keyword, len(results))
         return results

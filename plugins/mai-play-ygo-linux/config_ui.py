@@ -13,6 +13,8 @@ _SECTIONS = {
     "combo_knowledge": ("Combo 路线参考", "将本地 JSON 路线作为决策参考。只在卡库和卡文指纹匹配时加载，不直接发送游戏动作。"),
     "webui": ("插件自带的卡组管理面板", "独立于麦麦插件管理，用于查看卡组、对局和训练记录。更改监听地址或端口后，请使用新地址访问。"),
     "wiki": ("查卡与卡图", "配置在线查卡服务。本地卡图优先，缺图时再使用在线资源。"),
+    "ocg": ("OCG 卡查与小游戏", "群内发送 /ocg帮助 查看功能。共用对局卡库与卡组池；个人卡运按北京时间计算。"),
+    "card_pool": ("卡池自动更新", "自动同步新卡资料，用于查卡、抽卡、卡运与猜卡。更新快照保存在宿主数据目录；新卡对局需客户端配套脚本。"),
     "paths": ("高级：客户端、卡库与卡图", "相对路径以服务器中的插件安装目录为基准。Docker 中填写容器可见的 Linux 路径，已有部署通常无需修改。"),
     "training": ("高级：训练实验", "准备好 WindBot 源码与编译环境后再启用。关闭时仍可查看历史记录，日常开房不受影响。"),
 }
@@ -20,6 +22,20 @@ _SECTIONS = {
 # 宿主实际显示 hint；只写 description 会让填写说明在可视化页面消失。
 # 元组依次为：中文名称、填写说明、可选的控件展示属性。
 _FIELDS = {
+    "card_pool": {
+        "auto_update": ("自动更新卡池", "启动后在后台检查新卡，默认每 12 小时一次；失败保留旧卡池。"),
+        "interval_hours": ("检查间隔（小时）", "上游校验值变化时才下载完整卡池；范围 1～168 小时。", {"min": 1, "max": 168}),
+        "endpoint": ("卡池数据源", "百鸽兼容 API 根地址，须提供 cards.zip 和 cards.zip.md5；仅允许公开 HTTPS。"),
+        "timeout": ("请求超时（秒）", "单次校验值或压缩包请求的等待上限。", {"min": 5, "max": 120}),
+    },
+    "ocg": {
+        "enabled": ("启用 OCG 功能", "启用卡查、抽卡、卡运、猜卡、卡价与萌卡统计；命令和工具共用此开关。"),
+        "random_cd": ("抽卡冷却（秒）", "同一玩家在当前会话的默认冷却，可用管理员命令单独设置。", {"min": 0, "max": 86400}),
+        "guess_cd": ("猜卡冷却（秒）", "同一玩家在当前会话开始下一轮猜卡的默认冷却。", {"min": 0, "max": 86400}),
+        "guess_timeout": ("猜卡时限（秒）", "到时自动揭晓答案；卸载和更改配置时清理未完成轮次。", {"min": 10, "max": 1800}),
+        "price_endpoint": ("卡价查询接口", "集换社兼容的 HTTPS 地址，不带查询参数；服务不可用时会提示失败。"),
+        "meta_endpoint": ("萌卡统计接口", "萌卡兼容的 HTTPS 地址，不带查询参数；显示接口的样本和更新时间。"),
+    },
     "plugin": {
         "enabled": ("启用打牌插件", "启用群内打牌、查卡指令和插件管理面板。"),
     },
@@ -128,7 +144,7 @@ def improve_config_schema(schema: dict[str, Any]) -> dict[str, Any]:
     result["layout"] = {"type": "tabs", "tabs": [
         {"id": "play", "title": "开房与群聊", "sections": ["plugin", "remote", "duel"], "order": 0},
         {"id": "ai", "title": "AI 与知识", "sections": ["llm", "combo_knowledge"], "order": 1},
-        {"id": "manage", "title": "面板与查卡", "sections": ["webui", "wiki"], "order": 2},
+        {"id": "manage", "title": "面板与查卡", "sections": ["webui", "wiki", "ocg", "card_pool"], "order": 2},
         {"id": "advanced", "title": "高级设置", "sections": ["paths", "training"], "order": 3},
     ]}
     return result
