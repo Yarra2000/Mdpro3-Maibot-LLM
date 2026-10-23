@@ -103,7 +103,7 @@ async def test_mode_three_is_original_header_then_full_picture(visual):
     parts=ctx.send.hybrids[-1]
     assert [p['type'] for p in parts]==['text','image']
     assert parts[0]['data']==f'卡片id:1  {js.cards[0].forbidden}\n 青眼白龙\n'
-    assert Image.open(io.BytesIO(base64.b64decode(parts[1]['data']))).size==(421,614)
+    assert Image.open(io.BytesIO(base64.b64decode(parts[1]['content']))).size==(421,614)
 
 
 async def test_mode_one_is_full_picture_then_verbatim_card_text(visual):
@@ -223,7 +223,7 @@ async def test_daily_uses_original_series_art_and_single_image_with_at(visual):
     assert result['success'] and result['notice_sent']
     parts=ctx.send.hybrids[-1]
     assert [p['type'] for p in parts]==['at','image']
-    rendered=Image.open(io.BytesIO(base64.b64decode(parts[1]['data'])))
+    rendered=Image.open(io.BytesIO(base64.b64decode(parts[1]['content'])))
     assert rendered.size==Image.open(instance._legacy_assets().path('images/daily_xilie.png')).size
     assert not ctx.send.messages
 

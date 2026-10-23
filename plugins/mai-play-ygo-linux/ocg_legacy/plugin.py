@@ -113,7 +113,7 @@ class LegacyQQTools:
         if len(segments)==1 and segments[0]["type"]=="text":
             return sent_ok(await self.ctx.send.text(segments[0]["data"],stream))
         if len(segments)==1 and segments[0]["type"]=="image":
-            return sent_ok(await self.ctx.send.image(segments[0]["data"],stream))
+            return sent_ok(await self.ctx.send.image(segments[0]["content"],stream))
         return sent_ok(await self.ctx.send.hybrid(segments,stream))
 
     async def _legacy_pic(self,card_id):

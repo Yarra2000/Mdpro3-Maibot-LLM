@@ -39,7 +39,8 @@ def sdk_segments(message) -> list[dict]:
             file = part.data["file"]
             if not file.startswith("base64://"):
                 raise ValueError("Resolve original media to a validated local image before sending")
-            result.append({"type": "image", "data": file.removeprefix("base64://")})
+            # SDK media content becomes Host binary_data; data is only its caption.
+            result.append({"type": "image", "content": file.removeprefix("base64://")})
         elif part.type == "at":
             result.append({"type": "at", "data": {"target_user_id": str(part.data["qq"])}})
         elif part.type == "reply":
