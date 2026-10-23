@@ -362,15 +362,17 @@ class BrainBridge:
         except OSError:
             return
 
-        key = (stat.st_mtime_ns, stat.st_size)
-        if self._last_key is not None and self._last_key[:2] == key:
-            return
-
         question = await self._read_question()
         if question is None:
             return
+        # Filesystems can give consecutive, equal-sized writes the same mtime.
+        # Check the engine's question ID too, or a fast answer can hide the next
+        # question. Keep repeated polls of the same question idempotent.
+        key = (stat.st_mtime_ns, stat.st_size, question.get("id", ""))
+        if self._last_key == key:
+            return
         # 受理：**先记指纹再干活**，避免问答期间反复读到同一个问题而重复发问
-        self._last_key = (stat.st_mtime_ns, stat.st_size, question.get("id", ""))
+        self._last_key = key
 
         kind = question["kind"]
         self._stats.asked += 1

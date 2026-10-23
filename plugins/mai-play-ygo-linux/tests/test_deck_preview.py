@@ -109,12 +109,7 @@ async def test_deck_and_plan_persist_on_every_question_and_in_evidence(tmp_path)
     prefix = tmp_path / "brain"
     bridge = BrainBridge(prefix=prefix, generate=generate, deck_preview=preview, cache_size=0)
     for qid in (1, 2):
-        question_path = Path(f"{prefix}.q")
-        question_path.write_text(f"id={qid}\nkind=select_yesno\nturn={qid}\noption=1;发动\noption=2;不发动\n", encoding="utf-8")
-        # The fake model answers immediately. Give each synthetic engine write
-        # a distinct timestamp even on filesystems with coarse clock resolution.
-        stamp = 1_700_000_000_000_000_000 + qid * 1_000_000_000
-        os.utime(question_path, ns=(stamp, stamp))
+        Path(f"{prefix}.q").write_text(f"id={qid}\nkind=select_yesno\nturn={qid}\noption=1;发动\noption=2;不发动\n", encoding="utf-8")
         await bridge._tick()
     assert len(prompts) == 2
     assert all("合成卡201 [201] ×1" in prompt and "先建立核心终场" in prompt for prompt in prompts)
@@ -122,6 +117,28 @@ async def test_deck_and_plan_persist_on_every_question_and_in_evidence(tmp_path)
     assert bridge.stats.answered == 2
     assert all(row["deck_preview_fingerprint"] == preview.fingerprint for row in bridge.history())
     assert all(row["deck_preview_status"] == "completed" for row in bridge.history())
+
+
+@pytest.mark.asyncio
+async def test_new_question_id_is_processed_even_when_timestamp_and_size_match(tmp_path):
+    prompts = []
+    async def generate(prompt):
+        prompts.append(prompt)
+        return "1"
+    prefix = tmp_path / "brain"
+    path = Path(f"{prefix}.q")
+    bridge = BrainBridge(prefix=prefix, generate=generate, cache_size=0)
+    stamp = 1_700_000_000_000_000_000
+    sizes = []
+    for qid in (1, 2):
+        path.write_text(f"id={qid}\nkind=select_yesno\noption=1;发动\noption=2;不发动\n", encoding="utf-8")
+        os.utime(path, ns=(stamp, stamp))
+        sizes.append(path.stat().st_size)
+        await bridge._tick()
+        await bridge._tick()  # An unchanged question must not call the model twice.
+    assert sizes[0] == sizes[1]
+    assert len(prompts) == bridge.stats.asked == bridge.stats.answered == 2
+    assert [row["decision_id"] for row in bridge.history()] == ["D1", "D2"]
 
 
 @pytest.mark.asyncio

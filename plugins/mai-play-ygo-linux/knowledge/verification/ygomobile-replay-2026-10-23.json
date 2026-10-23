@@ -2,7 +2,7 @@
   "version": "1.2.20",
   "sample_client": "YGOMobile 3.13.8",
   "format": "YRP2/0x1362",
-  "plugin_tests_passed": 733,
+  "plugin_tests_passed": 734,
   "plugin_tests_skipped": 4,
   "root_tests_passed": 10,
   "real_response_replays": 5,
