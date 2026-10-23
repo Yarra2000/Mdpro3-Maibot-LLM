@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 
@@ -14,7 +15,8 @@ def main():
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     if not args.skip_dependencies:
-        subprocess.run([sys.executable,'-m','pip','install','--target',str(args.data_dir/'ocgbot/python'),
+        installer=[sys.executable,'-m','pip'] if importlib.util.find_spec('pip') else [shutil.which('uv') or 'uv','pip']
+        subprocess.run([*installer,'install','--target',str(args.data_dir/'ocgbot/python'),
                         '-r',str(root/'requirements-ocg-original.txt')],check=True)
     # Load only resource resolution; setup does not start a plugin or send messages.
     spec=importlib.util.spec_from_file_location('ocg_asset_setup',root/'plugin.py',submodule_search_locations=[str(root)])
