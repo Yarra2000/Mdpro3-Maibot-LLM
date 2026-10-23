@@ -11,6 +11,7 @@ _SECTIONS = {
     "duel": ("对局、AI 开关与群聊", "先设置等待时间和 AI 开关，再调整播报与聊天记忆。模型任务和超时在「AI 与知识」页设置。"),
     "llm": ("模型接口与等待时间", "出牌可启用独立接口，单独填写 Base URL、API Key 和模型名；关闭时使用麦麦任务。预览与预热跟随出牌接口，总结、复盘和训练仍使用下方宿主任务。"),
     "combo_knowledge": ("Combo 路线参考", "将本地 JSON 路线作为决策参考。只在卡库和卡文指纹匹配时加载，不直接发送游戏动作。"),
+    "replay_learning": ("QQ群录像学习", "群文件导入录像，管理员选择一局中的参考方。观察案例只在本会话提供条件匹配参考，不等同于经过验证的Combo或模型训练。"),
     "webui": ("插件自带的卡组管理面板", "独立于麦麦插件管理，用于查看卡组、对局和训练记录。更改监听地址或端口后，请使用新地址访问。"),
     "wiki": ("查卡与卡图", "配置在线查卡服务。本地卡图优先，缺图时再使用在线资源。"),
     "ocg": ("OCG 卡查与小游戏", "群内发送 /ocg帮助 查看功能。共用对局卡库与卡组池；个人卡运按北京时间计算。"),
@@ -95,6 +96,12 @@ _FIELDS = {
         "max_recipes": ("每步最多参考路线数", "运行时采用 1～3 条，过多会增加模型输入长度。", {"min": 1, "max": 3}),
         "max_context_chars": ("路线参考字数预算", "每步注入资料的字符上限，运行时限制为 512～4000。", {"min": 512, "max": 4000, "step": 100}),
     },
+    "replay_learning": {
+        "enabled": ("接收QQ录像", "支持 .yrp3d / .yrp / .yrp2，单文件最多20MB。应答式录像仅保存待内核重放；不会伪造动作经验。"),
+        "use_examples": ("对局时参考已启用案例", "仅检索本会话由管理员启用、卡文指纹与当前候选条件匹配的案例，每步最多2条。随时关闭后续参考。"),
+        "max_files": ("最多收录文件数", "达到上限后拒绝新文件；管理员可在原会话发送 /删除录像 编号 释放容量。", {"min": 1, "max": 1000}),
+        "max_storage_mb": ("录像原件总容量（MB）", "默认512MB；同一会话重复上传不重复收录。案例数据库另占少量空间。", {"min": 20, "max": 4096}),
+    },
     "webui": {
         "enabled": ("启动卡组管理面板", "随插件启动独立面板，关闭后群内打牌指令仍可使用。"),
         "host": ("面板监听地址", "127.0.0.1 仅本机访问；Docker 中指容器本机。远程管理可用 SSH 转发。", {"placeholder": "127.0.0.1"}),
@@ -143,7 +150,7 @@ def improve_config_schema(schema: dict[str, Any]) -> dict[str, Any]:
         ui_type="select", choices=["conservative", "normal", "aggressive", "保守", "平常", "激进"])
     result["layout"] = {"type": "tabs", "tabs": [
         {"id": "play", "title": "开房与群聊", "sections": ["plugin", "remote", "duel"], "order": 0},
-        {"id": "ai", "title": "AI 与知识", "sections": ["llm", "combo_knowledge"], "order": 1},
+        {"id": "ai", "title": "AI 与知识", "sections": ["llm", "combo_knowledge", "replay_learning"], "order": 1},
         {"id": "manage", "title": "面板与查卡", "sections": ["webui", "wiki", "ocg", "card_pool"], "order": 2},
         {"id": "advanced", "title": "高级设置", "sections": ["paths", "training"], "order": 3},
     ]}

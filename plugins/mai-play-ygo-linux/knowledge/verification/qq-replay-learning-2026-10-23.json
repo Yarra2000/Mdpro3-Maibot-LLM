@@ -1,0 +1,16 @@
+{
+  "version": "1.2.15",
+  "tests": 612,
+  "new_replay_tests": 41,
+  "real_replay_files": 7,
+  "observed_cases": 16,
+  "matching_scene_fixture_injections": 16,
+  "linux_network_disabled_check": true,
+  "qq_hook_and_commands_verified_with_sdk": true,
+  "real_qq_delivery_not_yet_observed": true,
+  "paid_model_calls": 0,
+  "model_weights_changed": false,
+  "full_engine_replay_supported": false,
+  "scope": "Explicit same-link single-card selections and observed effect movements only",
+  "github_upload_pending": true
+}
