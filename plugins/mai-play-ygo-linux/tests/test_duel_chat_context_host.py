@@ -29,14 +29,40 @@ def native_contract():
     node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='PluginMessageUtils')
     module=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),node],type_ignores=[])
     exec(compile(ast.fix_missing_locations(module),str(path),'exec'),ns)
-    from src.plugin_runtime.hook_payloads import deserialize_prompt_messages,serialize_prompt_messages
-    return ns['PluginMessageUtils'],deserialize_prompt_messages,serialize_prompt_messages
+    # Importing the chat package starts Host database/emoji services. Extract
+    # only its pure conversion functions so the sandbox needs no live state.
+    def load(relative,name):
+        source=root/relative
+        node=next(n for n in ast.walk(ast.parse(source.read_text(encoding='utf-8-sig')))
+                  if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name==name)
+        node.decorator_list=[]
+        module=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),node],type_ignores=[])
+        exec(compile(ast.fix_missing_locations(module),str(source),'exec'),ns)
+        return ns[name]
+    from src.llm_models.payload_content.message import MessageBuilder,RoleType
+    from src.llm_models.payload_content.tool_option import normalize_tool_option
+    from src.core.tooling import ToolSpec
+    ns.update(MessageBuilder=MessageBuilder,RoleType=RoleType,normalize_tool_option=normalize_tool_option,ToolSpec=ToolSpec)
+    for name in ('_normalize_role','_append_content_parts','_build_tool_calls','_build_message_from_dict'):
+        load('src/services/llm_service.py',name)
+    serialize=load('src/plugin_runtime/hook_payloads.py','serialize_prompt_messages')
+    parameters=load('src/plugin_runtime/host/component_registry.py','_get_parameters_schema')
+    methods={name:staticmethod(load('src/plugin_runtime/component_query.py',name)) for name in (
+        '_build_tool_definition','_build_tool_parameters_schema','_get_tool_visibility','_build_tool_spec')}
+    query=type('ComponentQueryService',(),methods);ns['ComponentQueryService']=query
+    def tool_spec(metadata):
+        entry=SimpleNamespace(name='ygo_duel_start',plugin_id='mai-play-ygo-linux',metadata=metadata,
+            description=metadata.get('description') or metadata.get('brief_description'),parameters=metadata.get('parameters',[]),
+            parameters_raw=metadata.get('parameters_raw',{}),invoke_method='plugin.invoke_tool',legacy_component_type='')
+        entry._get_parameters_schema=lambda:parameters(entry)
+        return query._build_tool_spec(entry)
+    return ns['PluginMessageUtils'],lambda values:[ns['_build_message_from_dict'](v) for v in values],serialize,tool_spec
 
 
 @pytest.mark.parametrize('accept',[False,True])
 async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(host,native_contract,accept):
     plugin,ctx,_=host
-    utils,deserialize,serialize=native_contract
+    utils,deserialize,serialize,build_tool=native_contract
     parts=[{'type':'at','data':{'target_user_id':'999','target_user_nickname':'崭新的未来龙皇 小蓝'}},
            {'type':'text','data':' 来打牌'}]
     raw=incoming(segments=parts)
@@ -56,11 +82,8 @@ async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(hos
     assert components['ygo_duel_start']['metadata']['visibility']=='visible'
     assert components['ygo_duel_planner_context']['metadata']['hook']=='maisaka.planner.before_request'
     assert components['ygo_duel_reply_context']['metadata']['hook']=='maisaka.replyer.before_request'
-    from src.plugin_runtime.host.component_registry import ToolEntry
-    from src.plugin_runtime.component_query import ComponentQueryService
-    entry=ToolEntry('ygo_duel_start','TOOL','mai-play-ygo-linux',components['ygo_duel_start']['metadata'])
     # Use the Host's tool conversion as well as its final prompt round trip.
-    spec=ComponentQueryService._build_tool_spec(entry)
+    spec=build_tool(components['ygo_duel_start']['metadata'])
     assert spec.metadata['visibility']=='visible'
     tools=[spec.to_llm_definition()]
     history=[{'role':'system','content':'原有人设'}, {'role':'user','content':'@小蓝 来打牌'}]
