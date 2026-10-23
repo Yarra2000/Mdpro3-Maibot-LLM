@@ -243,3 +243,59 @@ async def test_unload_clears_real_hook_observation(host):
     assert plugin._room_requests
     await plugin.on_unload()
     assert not plugin._take_duel_request('s1','222')
+
+
+START_TOOL = {'type': 'function', 'function': {'name': 'ygo_duel_start', 'parameters': {'type': 'object'}}}
+
+
+async def test_planner_sees_capability_but_remains_free_to_reply_without_opening(host):
+    plugin,ctx,_=host
+    message=incoming('小蓝来打一局')
+    assert await plugin.on_duel_request_guard(message) is None
+    history=[{'role':'system','content':'原有人设'}, {'role':'user','content':'小蓝来打一局'}]
+    tools=[START_TOOL]
+    result=await plugin.on_duel_planner_context(messages=history,tool_definitions=tools,session_id='s1')
+    changed=result['modified_kwargs']
+    assert set(changed)=={'messages'}  # No forced tool list, tool call or command rewrite.
+    assert changed['messages'][:-1]==history
+    note=changed['messages'][-1]
+    assert note['role']=='system' and 'ygo_duel_start' in note['content']
+    assert '由你结合当前对话判断' in note['content'] and '不代表你已经接受或已经开房' in note['content']
+    assert len(history)==2 and tools==[START_TOOL] and message['raw_message'][0]['data']=='小蓝来打一局'
+    # A model choosing to chat does not cause any implicit room operation.
+    reply=await plugin.on_duel_reply_context(session_id='s1',extra_prompt='原有回复要求')
+    prompt=reply['modified_kwargs']['extra_prompt']
+    assert prompt.startswith('原有回复要求\n\n') and '遵循聊天模型根据对话作出的判断' in prompt
+    assert '不能据此声称已经开房' in prompt
+    plugin._start_requested_duel.assert_not_called()
+    plugin._yield_daily_practice.assert_not_called()
+    assert not ctx.send.messages and plugin._peek_duel_request('s1') is not None
+    # Opening only happens if the model later chooses the real tool.
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['success']
+    plugin._start_requested_duel.assert_awaited_once()
+    assert await plugin.on_duel_reply_context(session_id='s1') is None
+
+
+@pytest.mark.parametrize('tools',[None,[],[{'type':'function','function':{'name':'reply'}}], [{'function':None}]])
+async def test_planner_capability_note_respects_actual_tool_availability(host,tools):
+    plugin,_,_=host
+    await plugin.on_duel_request_guard(incoming())
+    assert await plugin.on_duel_planner_context(messages=[],tool_definitions=tools,session_id='s1') is None
+    assert plugin._peek_duel_request('s1') is not None
+    plugin._start_requested_duel.assert_not_called()
+
+
+@pytest.mark.parametrize('state',['ordinary','different_session','cancelled','consumed','expired','reloaded'])
+async def test_capability_context_requires_current_unconsumed_request(host,state,monkeypatch):
+    plugin,_,module=host
+    await plugin.on_duel_request_guard(incoming('今天吃什么' if state=='ordinary' else '小蓝来打一局'))
+    session='other' if state=='different_session' else 's1'
+    if state=='cancelled':await plugin.on_duel_request_guard(incoming('算了别开房',mid='m2'))
+    elif state=='consumed':assert plugin._take_duel_request('s1')
+    elif state=='reloaded':plugin._reset_duel_requests()
+    elif state=='expired':
+        now=module.time.monotonic()
+        monkeypatch.setattr(module.time,'monotonic',lambda:now+module.REQUEST_TTL+1)
+    assert await plugin.on_duel_planner_context(messages=[],tool_definitions=[START_TOOL],session_id=session) is None
+    assert await plugin.on_duel_reply_context(session_id=session) is None
+    plugin._start_requested_duel.assert_not_called()

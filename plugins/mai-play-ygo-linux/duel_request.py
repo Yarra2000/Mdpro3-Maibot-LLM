@@ -100,14 +100,62 @@ class DuelRequestTools:
         self._room_request_seen = {key: deadline for key, deadline in self._room_request_seen.items() if deadline > now}
 
     def _take_duel_request(self, stream_id: str, group_id: str = "") -> bool:
-        self._prune_duel_requests()
-        request = self._room_requests.get(stream_id)
-        if request is None or (group_id and group_id != request.group_id):
+        if self._peek_duel_request(stream_id, group_id) is None:
             return False
         # No await between checking and consuming: parallel model calls cannot
         # reuse one request, even if starting the room later fails.
         self._room_requests.pop(stream_id, None)
         return True
+
+    def _peek_duel_request(self, stream_id: str, group_id: str = ""):
+        """Read authorization for model context without consuming or executing it."""
+        self._prune_duel_requests()
+        request = self._room_requests.get(stream_id)
+        if request is None or (group_id and group_id != request.group_id):
+            return None
+        return request
+
+    @HookHandler("maisaka.planner.before_request", name="ygo_duel_planner_context",
+                 description="向聊天模型提供真实约战授权与开房能力，是否调用工具由模型判断",
+                 mode=HookMode.BLOCKING, order=HookOrder.LATE, timeout_ms=1000)
+    async def on_duel_planner_context(self, messages=None, tool_definitions=None, session_id="", **kwargs):
+        if not isinstance(messages, list) or self._peek_duel_request(str(session_id)) is None:
+            return None
+        # Respect the host's enabled/scope/tool filters. Never insert a tool
+        # that the current planner request did not actually receive.
+        if not isinstance(tool_definitions, list) or not any(
+            isinstance(item, dict) and isinstance(item.get("function"), dict)
+            and item["function"].get("name") == "ygo_duel_start" for item in tool_definitions
+        ):
+            return None
+        note = (
+            "[游戏王插件能力与请求状态] 当前群聊有一条近期真人明确开房或向你约战的请求，"
+            "已通过插件的入站校验，尚未被开房工具消费。这是可执行资格，不代表你已经接受或已经开房。"
+            "你已接入游戏王对战插件，可以通过本轮提供的 ygo_duel_start 建房，"
+            "由对战程序操控卡组，与使用 MDPro3 或 YGOMobile 的群友对战。"
+            "是否接受约战、是否调用工具，由你结合当前对话判断，也可以继续聊天或不接受。"
+            "若选择开房，无需再让用户重复确认；结果以工具返回为准，全局忙碌由工具检查。"
+            "角色的冒失、可爱或对规则不熟悉，不等于插件没有对战能力。"
+        )
+        return {"action": "continue", "modified_kwargs": {
+            "messages": [*messages, {"role": "system", "content": note}],
+        }}
+
+    @HookHandler("maisaka.replyer.before_request", name="ygo_duel_reply_context",
+                 description="回复约战时说明实际对战能力，保留聊天模型的接受或拒绝选择",
+                 mode=HookMode.BLOCKING, order=HookOrder.LATE, timeout_ms=1000)
+    async def on_duel_reply_context(self, session_id="", extra_prompt="", **kwargs):
+        if self._peek_duel_request(str(session_id)) is None:
+            return None
+        note = (
+            "[游戏王插件能力事实] 你已接入游戏王对战程序，具备与群友联机对战的能力。"
+            "当前约战的开房资格尚未被工具消费，不能据此声称已经开房或接受了约战。"
+            "是否接受、继续聊天或拒绝，遵循聊天模型根据对话作出的判断；"
+            "不要把角色性格或规则熟练程度说成不支持打牌，开房状态以真实工具结果为准。"
+        )
+        return {"action": "continue", "modified_kwargs": {
+            "extra_prompt": "\n\n".join(part for part in (str(extra_prompt or ""), note) if part),
+        }}
 
     @HookHandler("chat.receive.before_process", name="ygo_duel_request_guard",
                  description="记录群友明确开房或直接向小蓝约战的请求，拒绝普通聊天触发模型开房",

@@ -1,0 +1,81 @@
+"""Check real Host message serialization and model prompt payloads in its image."""
+import ast
+import base64
+import hashlib
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional
+
+import pytest
+
+from test_duel_request import host, incoming
+
+
+@pytest.fixture
+def native_contract():
+    root=Path(os.environ.get('MAIBOT_HOST_ROOT','/MaiMBot'))
+    path=root/'src/plugin_runtime/host/message_utils.py'
+    if not path.is_file():
+        pytest.skip('Native Host prompt contract is checked in the production image')
+    from src.common.data_models import message_component_data_model as models
+    ns=dict(vars(models),base64=base64,hashlib=hashlib,Any=Any,Dict=Dict,List=List,Optional=Optional,
+            MessageDict=dict,MessageInfoDict=dict,UserInfoDict=dict,GroupInfoDict=dict,
+            logger=logging.getLogger('native-duel-chat-test'))
+    tree=ast.parse(path.read_text(encoding='utf-8-sig'))
+    node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='PluginMessageUtils')
+    module=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),node],type_ignores=[])
+    exec(compile(ast.fix_missing_locations(module),str(path),'exec'),ns)
+    from src.plugin_runtime.hook_payloads import deserialize_prompt_messages,serialize_prompt_messages
+    return ns['PluginMessageUtils'],deserialize_prompt_messages,serialize_prompt_messages
+
+
+@pytest.mark.parametrize('accept',[False,True])
+async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(host,native_contract,accept):
+    plugin,ctx,_=host
+    utils,deserialize,serialize=native_contract
+    parts=[{'type':'at','data':{'target_user_id':'999','target_user_nickname':'崭新的未来龙皇 小蓝'}},
+           {'type':'text','data':' 来打牌'}]
+    raw=incoming(segments=parts)
+    message=SimpleNamespace(message_id=raw['message_id'],timestamp=datetime.fromtimestamp(float(raw['timestamp']),timezone.utc),
+        platform='qq',session_id='s1',raw_message=utils._message_sequence_from_dict(parts),
+        message_info=SimpleNamespace(user_info=SimpleNamespace(user_id='111',user_nickname='隔离玩家',user_cardname=''),
+            group_info=SimpleNamespace(group_id='222',group_name='隔离测试'),additional_config={'self_id':'999'}),
+        is_mentioned=True,is_at=True,is_emoji=False,is_picture=False,is_command=False,is_notify=False,
+        reply_to=None,processed_plain_text=None)
+    wire=utils._session_message_to_dict(message)
+    original=json.dumps(wire,ensure_ascii=False)
+    components={c['name']:c for c in plugin.get_components()}
+    async def invoke(name,**args):
+        return await getattr(plugin,components[name]['metadata']['handler_name'])(**args)
+    assert await invoke('ygo_duel_request_guard',message=wire) is None
+    assert json.dumps(wire,ensure_ascii=False)==original and not message.is_command
+    assert components['ygo_duel_start']['metadata']['visibility']=='visible'
+    assert components['ygo_duel_planner_context']['metadata']['hook']=='maisaka.planner.before_request'
+    assert components['ygo_duel_reply_context']['metadata']['hook']=='maisaka.replyer.before_request'
+    from src.plugin_runtime.host.component_registry import ToolEntry
+    from src.plugin_runtime.component_query import ComponentQueryService
+    entry=ToolEntry('ygo_duel_start','TOOL','mai-play-ygo-linux',components['ygo_duel_start']['metadata'])
+    # Use the Host's tool conversion as well as its final prompt round trip.
+    spec=ComponentQueryService._build_tool_spec(entry)
+    assert spec.metadata['visibility']=='visible'
+    tools=[spec.to_llm_definition()]
+    history=[{'role':'system','content':'原有人设'}, {'role':'user','content':'@小蓝 来打牌'}]
+    result=await invoke('ygo_duel_planner_context',messages=history,tool_definitions=tools,session_id='s1')
+    changed=json.loads(json.dumps(result))['modified_kwargs']
+    assert set(changed)=={'messages'}
+    restored=serialize(deserialize(changed['messages']))
+    assert restored[:-1]==history and 'ygo_duel_start' in restored[-1]['content']
+    plugin._start_requested_duel.assert_not_called()
+    # Simulate either legal model output. No paid model request or live room.
+    if accept:
+        assert (await invoke('ygo_duel_start',stream_id='s1',group_id='222'))['success']
+        plugin._start_requested_duel.assert_awaited_once()
+    else:
+        result=await invoke('ygo_duel_reply_context',session_id='s1',extra_prompt='本轮模型选择继续聊天')
+        assert '本轮模型选择继续聊天' in result['modified_kwargs']['extra_prompt']
+        plugin._start_requested_duel.assert_not_called()
+    assert not ctx.send.messages and not ctx.llm.calls
