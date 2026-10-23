@@ -3,13 +3,16 @@
 一个插件把"打牌"和"查牌"两件事都包了——原「游戏王对局管家」与「游戏王百科检索」
 两个插件合并而来，v1.0.0 起对外只有这一个插件：
 
-**对局侧**：群里有人说想打牌 → LLM 调用本插件的工具 → 插件自己起一个对局房间 →
+**对局侧**：群友明确要求小蓝开房 → 校验真实请求后 LLM 调用工具 → 插件起一个对局房间 →
 把服务器地址与房间密码发到群里 → 群友用 MDPro3 / YGOMobile 连进来和机器人打一局 →
 打完后把结果与过程复述发回群里，并写进 Maisaka 上下文让机器人后续聊天时知道刚才发生了什么。
 
 **百科侧**（`wiki.py` 的 `YugiohWikiTools` 混入）：两个 LLM 工具——查卡、发卡图；
 卡图优先用本机客户端的图。（原来还有第三个"自动识别群里的卡组码"的工具，
 2026-10-07 用户口径精简掉了：卡组码只走本插件的 `/加卡组` 指令导入。）
+
+**OCG 侧**（`ocgbot.py`）：为百科查询增加本地卡库、俗称与分页，并将 ocgbot-v2
+主要玩法移植为命令和 `ygo_ocg` 工具，共用对局卡组池；见 `OCGBOT.md`。
 
 **两个虚拟客户端是一体的**：对局内核 `ygopro.exe` 与出牌大脑 `WindBot.exe`
 都放在插件自己的 `clients/` 目录里（默认配置直接指向它们），拷到哪台机器都能跑。
@@ -36,6 +39,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from maibot_sdk import Command, EventHandler, Field, HookHandler, MaiBotPlugin, PluginConfigBase, Tool
+from .daily_duel import DailyDuelTools, DailyPracticeConfig
 from maibot_sdk.types import EventType, HookMode, HookOrder, ToolParameterInfo, ToolParamType
 
 import asyncio
@@ -53,16 +57,22 @@ import time
 import uuid
 
 from .duel import card_images
+from .config_ui import improve_config_schema
 from .duel.brain_bridge import BrainBridge
 from .duel.builtin_decks import builtin_decks
 from .duel.cards import CardDatabase, CardDatabaseError
+from .duel.combo_knowledge import load_knowledge
 # ⚠ 这里原来还有 `from .duel.knowledge import ...`（AI 打牌的知识库/决策日志）。
 # 2026-10-07 用户口径：AI 打牌整条链路去掉，`duel/knowledge.py` 也删了，所以这行没了。
 from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, parse_deck_code
 # ⚠ 这里原来还导入 `BUILTIN_GROUP`（"按内置卡组解析某副牌"的伪群号）：
 # 它的消费者是已删的 `/优化卡组` `/挑脚本` `/写打法` `/出牌模式`，所以一并去掉。
 from .duel.deckpool import DeckPool, DeckPoolError, StoredDeck
-from .duel.lessons import Lesson, LessonStore
+from .duel.deck_preview import DeckPreview, load_deck_preview
+from .duel.direct_model import DirectModelClient, DirectModelError, DirectModelSettings
+from .duel.selection_context import purpose as selection_purpose, source as selection_source
+from .duel.lessons import LessonStore
+from .duel.decision_review import build_evidence, review_prompt, parse_review, render_review
 from .duel.remote import RemoteDeckError, filter_deck
 from .duel.field_image import (
     BOARD_HEIGHT,
@@ -76,6 +86,7 @@ from .duel.windbot_decks import (
     AUTO_DECK_STYLE,
     GENERIC_DECK_STYLE,
     GENERIC_STYLE_NAME,
+    WIND_BOT_DECK_NAMES,
     load_available_decks,
     pick_best_match,
 )
@@ -83,6 +94,11 @@ from .train.runner import TrainingError, TrainingRunner, write_run_log
 from .train.store import TrainingStore
 from .webui import WebUIServer, resolve_api_key
 from .wiki import YugiohWikiTools
+from .ocgbot import OcgBotTools, OcgConfig
+from .card_pool_plugin import CardPoolConfig, CardPoolTools
+from .ocg_legacy.plugin import LegacyQQTools
+from .duel_request import DuelRequestTools, START_COMMAND
+from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
     OUTCOME_FINISHED,
@@ -173,7 +189,7 @@ class PluginSectionConfig(PluginConfigBase):
     __ui_order__ = 0
 
     enabled: bool = Field(default=False, description="是否启用插件")
-    config_version: str = Field(default="1.7.0", description="配置版本")
+    config_version: str = Field(default="1.9.0", description="配置版本")
     # 版本号提升是有意的：1.2.0 起新增 `[llm]`（三个用途的模型与超时）、`[training]`（训练功能）、
     # `[webui]`（插件自带面板）三节，并把 `duel.brain_model` / `duel.brain_timeout_ms`
     # 移成 `llm.decision_model` / `llm.decision_timeout_ms`（老键会被静默忽略）。
@@ -185,6 +201,7 @@ class PluginSectionConfig(PluginConfigBase):
     # 把一个厂商模型名当出厂默认，在别的机器上那个名字不存在，决策层一上来就必然失败。
     # 1.6.0 起 `[llm]` 再多一个 `search_model`（写脚本前联网查资料用，留空＝不联网）；
     # 1.7.0 起再加一个 `search_rounds`：>0 时给写作模型一个 web_search 工具，让它自己多轮检索。
+    # 1.8.0 新增可选 Combo JSON 知识；老配置缺少该节时保持关闭。
 
 
 class PathsConfig(PluginConfigBase):
@@ -331,21 +348,11 @@ class WikiConfig(PluginConfigBase):
 
 
 class LlmConfig(PluginConfigBase):
-    """模型配置：这一节**只写模型名**——填宿主 `config/model_config.toml` 里那个模型的 `name`
-    （`[[models]]` 里可以随意命名的那个字段），**不是 `model_identifier`**：
-    后者是发给供应商的标识符；两者常常不一样（`name` 是你自己起的名字，identifier 是发给供应商的那个串）。
-    写错会在调用时被宿主拒掉（`未找到名为 'xxx' 的模型`），插件把原因原样记进日志与训练记录。
+    """模型任务配置：填写宿主 model_task_config 的任务名，如 utils。
 
-    三个用途各管一件事，互不借用：
-
-    * **总结**——打完一局把机读复述写成一段人话（`duel.summarize_with_ai` 打开时才用）；
-    * **决策/出牌**——全权出牌时每一步选动作、阻抗时点选目标；
-    * **复盘**——打完一局分析自己的决策、写进知识库（`llm.review_model`）；
-    * **训练**——训练功能里的 combo 推演、写脚本与写结论。
-
-    模型名一律留空＝跟宿主的默认插件任务走：宿主把插件的默认任务定为 `utils`，
-    也就是 `[model_task_config.utils]` 那一组模型（不是"专门给插件配的一只"）。
-    超时时间由插件自己执行（宿主那侧没有超时参数），超时只影响这一次调用，不影响对局本身。
+    留空使用 utils；实际模型由任务的 model_list 选择。出牌、结果润色、
+    赛后复盘和训练可以分别使用不同任务，不填写 models 条目的模型名称。
+    等待上限同时受宿主和模型接口时限约束；超时不改变对局的合法动作。
     """
 
     __ui_label__ = "模型"
@@ -355,7 +362,7 @@ class LlmConfig(PluginConfigBase):
     summary_model: str = Field(
         default="",
         description=(
-            "【对局总结】用哪只模型。留空＝跟宿主的 utils 任务走。"
+            "【对局总结】填写宿主模型任务名（如 utils），不是 models 条目的模型名称。留空＝utils。"
             "这活儿是「把字段列表写成一段人话」，对智力要求低——胜负那一行由插件自己写在"
             "播报最前面，模型只负责润色，所以哪只都行"
         ),
@@ -371,7 +378,8 @@ class LlmConfig(PluginConfigBase):
     decision_model: str = Field(
         default="",
         description=(
-            "【AI 决策】用哪只模型。**必须是不思考的那种**（模型条目里 thinking = disabled）。"
+            "【AI 决策】填写宿主模型任务名（如 utils、planner），不是 models 条目的模型名称。留空＝utils。"
+            "实际模型由该任务的 model_list 选择。**必须是不思考的那种**（模型条目里 thinking = disabled）。"
             "对手回合的等待预算一共只有 15 秒，一次会思考的答复能花掉 13 秒；"
             "关掉思考之后通常是 1~2 秒档、答复就是干净的序号——"
             "所以这一档的等待上限默认 4000ms（2500 只适合 0.6~0.9 秒的模型）。"
@@ -391,6 +399,21 @@ class LlmConfig(PluginConfigBase):
             "调大之前想清楚：对手回合的等待预算一共只有 15 秒"
         ),
     )
+    decision_api_enabled: bool = Field(default=False, description="出牌、卡组预览和预热改用独立 Chat Completions 接口；关闭时使用宿主任务")
+    decision_api_base_url: str = Field(default="", description="独立接口 Base URL，通常以 /v1 结尾；自动追加 /chat/completions")
+    decision_api_key: str = Field(default="", repr=False, description="独立接口 API Key；仅保存在服务器配置中，不写日志或 Git；无鉴权的本地接口可留空")
+    decision_api_model: str = Field(default="", description="供应商的准确模型 ID；与宿主任务名不同")
+    decision_api_extra_body: str = Field(default="{}", description="可选 JSON 请求参数，例如供应商要求的关闭思考参数；不能覆盖消息、模型、流式开关、温度和额度")
+    deck_preview_enabled: bool = Field(
+        default=True,
+        description="【开局卡组预览】开房前让决策模型阅读本局整副实际卡表和卡文，生成简短打法提要。每局增加一次模型调用；后续每步决策携带全卡表计数与提要。",
+    )
+    deck_preview_timeout_seconds: float = Field(
+        default=20.0,
+        ge=0.1,
+        le=25.0,
+        description="【开局卡组预览】最多等待秒数（默认20，上限25）。预览超时或失败仍保留全卡表供后续判断，不阻止开房。",
+    )
     decision_style: str = Field(
         default="aggressive",
         description=(
@@ -406,7 +429,7 @@ class LlmConfig(PluginConfigBase):
     review_model: str = Field(
         default="",
         description=(
-            "【赛后复盘】用哪只模型分析这一局哪里打错、写知识库。"
+            "【赛后复盘】填写宿主模型任务名（如 utils），不是 models 条目的模型名称。"
             "建议用一只比出牌模型聪明的（复盘允许慢，不占回合时间）；"
             "留空＝跟宿主 utils 任务走。复盘只写知识库并注入上下文，默认不往群里刷"
         ),
@@ -468,6 +491,19 @@ class LlmConfig(PluginConfigBase):
             "写不完就整批白写（宁可多分几批）。这个额度用满时输出约 200~300 行 C#"
         ),
     )
+
+
+class ComboKnowledgeConfig(PluginConfigBase):
+    """版本绑定的路线参考资料，只有显式启用后才加入决策提示。"""
+
+    __ui_label__ = "Combo 知识"
+    __ui_icon__ = "book-open"
+    __ui_order__ = 6
+
+    enabled: bool = Field(default=False, description="启用 knowledge/ 中的 JSON 路线参考；需要卡库及卡文指纹完全匹配")
+    track_routes: bool = Field(default=True, description="跟踪1.1版路线的资源检查点、当前候选和受阻分支；LLM保留最终选择。关闭后只提供原有文字参考")
+    max_recipes: int = Field(default=2, description="每次最多加入几条匹配路线（运行期限制为 1～3）")
+    max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 
 
 class TrainingConfig(PluginConfigBase):
@@ -607,7 +643,7 @@ class DuelConfig(PluginConfigBase):
     # 现在只有"群里有人说要打才开房"这一条路径（见 `/开房` 与 `ygo_duel_start`）。
     join_timeout_seconds: int = Field(default=300, description="等群友进房间的秒数，超时自动收摊")
     max_duration_seconds: int = Field(default=3600, description="单局最长秒数，超时自动收摊")
-    max_concurrent_rooms: int = Field(default=1, description="同时允许存在的房间数上限")
+    max_concurrent_rooms: int = Field(default=1, description="旧配置兼容字段；全局始终只允许一局，创建、等人和清理期间也占用名额")
     time_limit: int = Field(default=180, description="传给内核的单回合思考时限（秒）")
     start_lp: int = Field(default=8000, description="初始生命值")
     start_hand: int = Field(default=5, description="初始手牌数")
@@ -876,13 +912,30 @@ class MaiPlayYgoConfig(PluginConfigBase):
     """
 
     plugin: PluginSectionConfig = Field(default_factory=PluginSectionConfig)
+    daily_practice: DailyPracticeConfig = Field(default_factory=DailyPracticeConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     duel: DuelConfig = Field(default_factory=DuelConfig)
     remote: RemoteConfig = Field(default_factory=RemoteConfig)
     llm: LlmConfig = Field(default_factory=LlmConfig)
     wiki: WikiConfig = Field(default_factory=WikiConfig)
+    ocg: OcgConfig = Field(default_factory=OcgConfig)
+    card_pool: CardPoolConfig = Field(default_factory=CardPoolConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
     webui: WebUiConfig = Field(default_factory=WebUiConfig)
+    combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
+    replay_learning: ReplayLearningConfig = Field(default_factory=ReplayLearningConfig)
+
+
+@dataclasses.dataclass(eq=False)
+class DuelSlot:
+    """从创建到清理持有同一个名额；对象身份防止旧任务释放新一局。"""
+
+    stream_id: str
+    opening_task: Optional[asyncio.Task] = None
+    session: Optional[DuelSession] = None
+    room_task: Optional[asyncio.Task] = None
+    cleanup_task: Optional[asyncio.Task] = None
+    phase: str = "opening"
 
 
 class ActiveRoom:
@@ -915,14 +968,19 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
-    """麦麦玩游戏王：对局管家（开房/播报/查房）+ 百科检索（查卡/发卡图）。
+class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+    """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
-    继承顺序有意为之：`YugiohWikiTools` 在前（它的 `@Tool` 方法与本体一起被
-    `dir(instance)` 采集到），`MaiBotPlugin` 在后（提供 `ctx` / `config` / 生命周期）。
+    OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
+    采集，`MaiBotPlugin` 提供 `ctx` / `config` / 生命周期。
     """
 
     config_model = MaiPlayYgoConfig
+
+    @classmethod
+    def build_config_schema(cls, **metadata: Any) -> Dict[str, Any]:
+        """使用宿主支持的标签页与控件展示配置，保持运行配置不变。"""
+        return improve_config_schema(super().build_config_schema(**metadata))
 
     def __init__(self) -> None:
         """初始化插件状态。"""
@@ -938,6 +996,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         `sqlite3.ProgrammingError: Cannot operate on a closed database`。
         """
         self._rooms: Dict[str, ActiveRoom] = {}
+        self._duel_slot: Optional[DuelSlot] = None
+        self._unloading = False
         # ⚠ 这里原来有一批"重活"与 AI 打牌的句柄：`_knowledge_cache`（知识库缓存）、
         # `_background_tasks`（导入卡组后写展开流程的后台任务）、`_training_task` / `_optimize_task`
         # / `_pick_task` / `_playbook_task`（训练·优化·挑脚本·写打法四条批任务的互斥锁）、
@@ -945,6 +1005,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 2026-10-08 的**阻抗决策层**是另一回事，所以这里重新有了一份句柄：每个房间一条
         # `(bridge, task)`，房间收摊时一起停（`_stop_room_brain`）。
         self._brains: Dict[str, Tuple[BrainBridge, "asyncio.Task[None]"]] = {}
+        self._direct_decision_client: Optional[DirectModelClient] = None
         #: 公共服已经明确拒过的卡组；下次开房优先跳过，避免反复撞同一副禁卡组。
         self._remote_rejected_decks: Set[int] = set()
         # 面板与训练功能（2026-10-08 新增）：面板是本插件自己的 HTTP 服务，
@@ -966,6 +1027,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     async def on_load(self) -> None:
         """准备卡组池与卡牌数据库，并检查外部程序路径是否配好。"""
 
+        self._reset_duel_requests()
+
+        self._unloading = False
         self._logger = self.ctx.logger
         self._loop = asyncio.get_running_loop()
         # 卡图缓存必须落在插件源码目录之外：写 `plugins/<id>/temp/` 会触发 MaiBot 的
@@ -1004,6 +1068,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 而且起不来也不该拦住对局那半边（起失败的细节各自记日志）。
         self._restart_train_runner()
         self._restart_webui()
+
+        await self._restart_card_pool_updates()
 
     # ------------------------------------------------------------------ 面板与训练功能
 
@@ -1308,7 +1374,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             generate=self._training_generate,
             # 卡库实例会被配置热更新换掉，所以给回调而不是给实例
             card_db=lambda: self._card_db,
-            active_rooms=lambda: len(self._rooms),
+            active_rooms=lambda: max(int(self._duel_slot is not None), len(self._rooms)),
             logger=self._logger,
             max_duels=int(self.config.training.max_duels_per_run),
             windbot_dirs=self._windbot_dirs_for_training,
@@ -1434,6 +1500,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         对局正常结束那条路仍然走 :meth:`DuelSession.stop` 的优雅收尾。
         """
 
+        self._reset_duel_requests()
+        self._unloading = True
+        await self._stop_card_pool_updates()
+        await self._ocg_shutdown()
         # ⚠ 这里原来还要收尾一批后台东西：`_background_tasks`（写展开流程的任务）、
         # `_training_task` / `_optimize_task`（训练·优化子进程）、`_invite_task`（约战循环）、
         # `_persist_room_task`（常驻房循环）。这些功能已按 2026-10-07 用户口径删除，
@@ -1442,6 +1512,22 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 计时是为了下次再有人问"为什么记了 plugin.shutdown 超时"时**有数可查**：
         # 宿主那只 5 秒的预算是按整条 on_unload 算的，日志里没有耗时就只能靠猜。
         started = time.monotonic()
+        self._unloading = True
+        self._daily_shutdown_now()
+        slot = self._duel_slot
+        if slot is not None:
+            slot.phase = "closing"
+            for task in (slot.opening_task, slot.room_task, slot.cleanup_task):
+                if task is not None and task is not asyncio.current_task() and not task.done():
+                    task.cancel()
+            # 创建阶段还没有 ActiveRoom，也必须关闭已启动的候选客户端。
+            if slot.session is not None:
+                try:
+                    slot.session.kill_now()
+                except Exception:  # noqa: BLE001  卸载仍须继续关闭其余资源
+                    if self._logger is not None:
+                        self._logger.exception("卸载时关闭创建中的房间失败")
+            self._stop_room_brain(slot.stream_id)
         for stream_id in list(self._rooms):
             room = self._rooms.pop(stream_id, None)
             if room is None:
@@ -1455,6 +1541,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             except Exception:  # noqa: BLE001  卸载阶段必须尽力清理，不能中断后续步骤
                 if self._logger is not None:
                     self._logger.exception("卸载时关闭房间失败：会话 %s", stream_id)
+        self._duel_slot = None
+        if self._direct_decision_client is not None:
+            await self._direct_decision_client.close()
+            self._direct_decision_client = None
         if self._deck_pool is not None:
             self._deck_pool.close()
             self._deck_pool = None
@@ -1486,6 +1576,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         del version
         if scope != "self":
             return
+        self._reset_duel_requests()
+        await self._stop_card_pool_updates()
+        await self._ocg_shutdown()
         # 卡库换实例时**房间在打就不能关旧的那个**（见 `_swap_card_db`）
         self._swap_card_db(CardDatabase(self._resolve_cards_cdb()))
         if self._deck_pool is not None:
@@ -1501,6 +1594,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         self._restart_webui()
         self._log_effective_config()
 
+        await self._restart_card_pool_updates()
+
     def _swap_card_db(self, fresh: CardDatabase) -> None:
         """换掉卡库实例（配置热更新走这里）。
 
@@ -1514,7 +1609,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         previous, self._card_db = self._card_db, fresh
         if previous is None:
             return
-        if self._rooms:
+        if self._rooms or self._duel_slot is not None:
             self._retired_card_dbs.append(previous)
             if self._logger is not None:
                 self._logger.info(
@@ -1526,7 +1621,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     def _close_retired_card_dbs(self) -> None:
         """房间都空了就把换下来的旧卡库关掉（每局收摊与卸载时各调一次）。"""
 
-        if self._rooms or not self._retired_card_dbs:
+        if self._rooms or self._duel_slot is not None or not self._retired_card_dbs:
             return
         for database in self._retired_card_dbs:
             try:
@@ -1542,13 +1637,19 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         brief_description=(
             "开一局游戏王对战：先把房间建好，再把服务器地址与房间密码发到群里，"
             "群友用 MDPro3 或 YGOMobile 连进来和机器人打一局。"
-            "当群聊里有人表示想打牌、想决斗、问有没有人来一局、想和机器人比一场时调用。"
-            "**直接调用即可，不要先问对方用哪个客户端**——两种客户端的接入信息完全一样，"
+            "仅在本群真人刚刚明确要求小蓝开房、建房，或直接向小蓝约战时调用，"
+            "例如「小蓝，帮我开个房」「来找小蓝打牌」「小蓝来打一局」或真人@小蓝说「来打牌」。"
+            "是否接受约战、是否使用此工具，由聊天模型结合对话决定；明确请求只提供执行资格，不会自动开房。"
+            "决定接受时无需让群友再说一遍开房。"
+            "明确约战资格最多保留十分钟，同一人的进度追问会保留原截止时间，取消或换话题会撤销。"
+            "普通聊天、仅说想打牌、未指向小蓝的泛泛约战、别人之间的邀请、引用和否定句都不算请求。"
+            "决定开房后无需先问对方用哪个客户端——两种客户端的接入信息完全一样，"
             "开好房后的指引里会同时写明两者的加入步骤。"
+            "全局只允许一局，准备和等人期间也算占用；忙碌提示由插件直接发送，收到 busy 返回时不要重复开房。"
             "如果对方已经说了用哪个客户端，就把它填进 platform；没说就留空。"
             "也不要在调用之前先回一句「我这就去建房间」——直接把房间建好再回话。"
-            "有人表示想打就直接开房，**不要反问「要不要打」「你确定吗」这类确认问题**——"
-            "房间建好、地址发出去之后再回话即可。"
+            "插件会检查真实入站请求，模型不能自行声明已获授权。request_required=true 时未开房，"
+            "不要重试、宣称开房成功或主动追问普通聊天的用户。明确请求通过校验后无需重复确认。"
         ),
         parameters=[
             ToolParameterInfo(
@@ -1572,7 +1673,98 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     async def tool_start_duel(
         self, platform: str = "", deck_name: str = "", **kwargs: Any
     ) -> Dict[str, Any]:
-        """开一局对战。"""
+        """先核对真实群友请求，再进行占位、停止练习或启动客户端。"""
+
+        stream_id = str(kwargs.get("stream_id") or "")
+        if not self._take_duel_request(stream_id, str(kwargs.get("group_id") or "")):
+            result = self._tool_result(TOOL_START, "本群没有近期有效的明确开房或直接向小蓝约战的请求，未创建房间。仅在真实群友明确要求开房或向小蓝约战时调用；不要把普通聊天当成请求，也不要主动追问或宣称已开房。")
+            result.update(success=False, request_required=True, notice_sent=False)
+            self._record_duel_outcome(stream_id, result)
+            return result
+        return await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
+
+    async def _start_requested_duel(self, platform: str = "", deck_name: str = "", **kwargs: Any) -> Dict[str, Any]:
+        """已验证的命令或模型请求共用的原子开房流程；不是公开工具。"""
+
+        stream_id = str(kwargs.get("stream_id") or "")
+        if not stream_id:
+            return dict(self._tool_result(TOOL_START, "拿不到当前聊天流，无法开局。"), success=False, room_created=False)
+        self._touch_duel_topic(stream_id)
+        await self._yield_daily_practice()
+        if self._duel_slot is not None or self._rooms or self._unloading:
+            result = await self._reply_duel_busy(stream_id)
+            result.update(success=False, room_created=False)
+            self._record_duel_outcome(stream_id, result)
+            return result
+        # 同一事件循环中，检查和赋值之间没有 await；并发请求不会同时通过。
+        slot = DuelSlot(stream_id, opening_task=asyncio.current_task())
+        self._duel_slot = slot
+        try:
+            result = await self._open_duel(slot, platform=platform, deck_name=deck_name, **kwargs)
+            result.setdefault('success', False)
+            result.setdefault('room_created', False)
+            self._record_duel_outcome(stream_id, result)
+            return result
+        except asyncio.CancelledError:
+            if slot.room_task is not None:
+                slot.room_task.cancel()
+            await self._close_duel_slot(slot)
+            raise
+        finally:
+            if slot.room_task is None and slot.phase != "closing":
+                await self._close_duel_slot(slot)
+
+    async def _reply_duel_busy(self, stream_id: str) -> Dict[str, Any]:
+        slot = self._duel_slot
+        if self._unloading or (slot is not None and slot.phase == "closing"):
+            note = "这局正在收尾，请等清理完成后再开房。"
+        elif slot is not None and slot.phase == "opening":
+            note = "小蓝正在创建房间，请稍等，暂时不能再开一局。"
+        elif slot is not None and not getattr(slot.session, "started", False):
+            note = "已经有人开了一局，正在等玩家加入。请等当前房间结束，发送 /查房 可以查看状态。"
+        else:
+            note = "已经有人在打了，请等这局结束。发送 /查房 可以查看当前状态。"
+        sent = False
+        try:
+            sent = bool(await self.ctx.send.text(note, stream_id))
+        except Exception:  # noqa: BLE001  回复失败仍不能让第二个请求开房
+            if self._logger is not None:
+                self._logger.exception("发送开房忙碌提示失败")
+        result = self._tool_result(TOOL_START, note)
+        result.update(busy=True, notice_sent=sent)
+        return result
+
+    async def _close_duel_slot(self, slot: DuelSlot) -> None:
+        """多个收尾入口共用一次清理；调用方被取消也不能提前释放名额。"""
+
+        if self._duel_slot is not slot:
+            return
+        slot.phase = "closing"
+        if slot.cleanup_task is None or (
+            slot.cleanup_task.done()
+            and (slot.cleanup_task.cancelled() or slot.cleanup_task.exception() is not None)
+        ):
+            slot.cleanup_task = asyncio.create_task(self._cleanup_duel_slot(slot))
+        await asyncio.shield(slot.cleanup_task)
+
+    async def _cleanup_duel_slot(self, slot: DuelSlot) -> None:
+        if self._duel_slot is not slot:
+            return
+        self._stop_room_brain(slot.stream_id)
+        if slot.session is not None:
+            # 失败时保留 closing 状态，后续取消可重试；不能带着旧进程放行新房间。
+            await slot.session.stop()
+        room = self._rooms.get(slot.stream_id)
+        if room is not None and room.session is slot.session:
+            self._rooms.pop(slot.stream_id, None)
+        if self._duel_slot is slot:
+            self._duel_slot = None
+        self._close_retired_card_dbs()
+
+    async def _open_duel(
+        self, slot: DuelSlot, platform: str = "", deck_name: str = "", **kwargs: Any
+    ) -> Dict[str, Any]:
+        """已占位的开房流程，入口为已验证请求后的 _start_requested_duel。"""
 
         try:
             stream_id = str(kwargs.get("stream_id") or "")
@@ -1587,15 +1779,6 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             problem = self._check_ready()
             if problem:
                 return self._tool_result(TOOL_START, problem)
-
-            if stream_id in self._rooms:
-                return self._tool_result(
-                    TOOL_START, "这个群已经有一局在进行了，先打完或者用取消工具收摊。"
-                )
-            if len(self._rooms) >= max(self.config.duel.max_concurrent_rooms, 1):
-                return self._tool_result(
-                    TOOL_START, f"当前已有 {len(self._rooms)} 个房间在跑，达到上限，等一局结束再来。"
-                )
 
             # **固定卡组优先于模型填的 `deck_name`**：用户实测"我固定的是卡通，打出来却是升辉月"——
             # `deck_name` 这个工具参数是**模型按上下文自己填的**（描述里写着"指定机器人用哪副卡组"），
@@ -1642,8 +1825,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                             exe,
                         )
                 # 决策层要在 session.start() 之前起：BrainFile 是 WindBot 的启动参数。
-                brain_prefix = await self._start_room_brain(stream_id, deck)
-                config = self._build_session_config(stream_id, brain_prefix, deck)
+                # 先确定公共服过滤后的实际卡表，预览与 WindBot 必须读同一份。
+                config = self._build_session_config(stream_id, None, deck)
+                brain_prefix = await self._start_room_brain(stream_id, deck, session_config=config)
+                config.brain_file = brain_prefix
                 candidate = DuelSession(
                     config,
                     group_id=group_id,
@@ -1652,11 +1837,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                     card_db=self._card_db,
                     logger=self._logger,
                 )
+                slot.session = candidate
                 try:
                     candidate_info = await candidate.start()
                 except ProcessError as exc:
-                    self._stop_room_brain(stream_id)
-                    await candidate.stop()
                     return self._tool_result(
                         TOOL_START,
                         f"房间开不起来：{exc}。请检查插件配置里的 ygopro 路径与工作目录。",
@@ -1683,6 +1867,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                     self._remote_rejected_decks.add(deck.deck_id)
                 self._stop_room_brain(stream_id)
                 await candidate.stop()
+                slot.session = None
                 if deck is None:
                     break
 
@@ -1695,7 +1880,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
             deck_label = deck.display_name if deck is not None else DEFAULT_WINDBOT_DECK
             deck_id = deck.deck_id if deck is not None else 0
-            task = asyncio.create_task(self._run_room(session, stream_id, group_id, deck_id=deck_id))
+            task = asyncio.create_task(self._run_room(session, stream_id, group_id, deck_id=deck_id, slot=slot))
+            slot.room_task = task
+            slot.phase = "active"
             # ⚠ 这里原来会记住"最近一次开过房的群"（`_invite_stream_id`），供主动约战与常驻房
             # 把消息发到真实聊天流；这两项已按 2026-10-07 用户口径删除，所以这行没了。
             # 卡组名一并记进房间：`/查房` 跨群列房间时要能说清每个房间是哪副牌
@@ -1708,14 +1895,25 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 info, platform, deck_note if deck is None else ""
             )
             # 房间信息由插件直接发出，避免口令经过模型转述被写错
-            await self.ctx.send.text(announcement, stream_id)
+            try:
+                notice_sent = bool(await self.ctx.send.text(announcement, stream_id))
+            except Exception:
+                notice_sent = False
+                if self._logger is not None:
+                    self._logger.warning("房间已创建，但连接信息发送失败；工具仍返回真实房间信息", exc_info=True)
             # 用哪副牌**不再播报**（每次开房都提示一次太吵，牌在 /卡组详情 里能看）；
             # 但"随机池是空的 / 没找到叫 X 的卡组"这类说明要留着——它告诉群友怎么把牌放进池子
-            return self._tool_result(
+            result = self._tool_result(
                 TOOL_START,
-                f"房间已经开好，地址与口令已经发到群里了：\n{announcement}\n"
+                ("房间已经开好，地址与口令已经发到群里了：\n" if notice_sent else
+                 "房间已经开好，但群消息发送未确认成功。真实连接信息：\n") + f"{announcement}\n"
                 "请提醒群友按上面的信息连进来，打完我会播报结果。",
             )
+            result.update(success=True, room_created=True, notice_sent=notice_sent, room={
+                'host': getattr(info, 'host', ''), 'port': getattr(info, 'advertised_port', 0),
+                'password': getattr(info, 'password', ''), 'remote': bool(getattr(info, 'remote', False)),
+            })
+            return result
         except Exception as exc:  # noqa: BLE001  工具层必须把失败原因交回给模型
             if self._logger is not None:
                 self._logger.exception("开局失败")
@@ -1898,7 +2096,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         chat_scope="all",
     )
     async def tool_lesson_search(self, query: str = "", deck: str = "", **kwargs: Any) -> Dict[str, Any]:
-        """给聊天用的知识库检索：只返回复盘确认过的条目。"""
+        """给聊天检索历史教训，同时标明候选核验状态。"""
 
         del kwargs
         if self._lessons is None:
@@ -1915,7 +2113,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         lines = []
         for item in items:
             tags = f"（{item.tags}）" if item.tags else ""
-            lines.append(f"- [{item.deck or '通用'}]{tags} {item.lesson}")
+            checked = "候选已核验，策略建议" if item.validated else "旧条目，尚未核验"
+            lines.append(f"- [{item.deck or '通用'}]{tags}（{checked}）{item.lesson}")
         return self._tool_result(TOOL_LESSONS, "对局知识库：\n" + "\n".join(lines))
 
     @Tool(
@@ -1975,6 +2174,23 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         """收摊当前房间。"""
 
         stream_id = str(kwargs.get("stream_id") or "")
+        slot = self._duel_slot
+        if slot is not None and slot.stream_id == stream_id:
+            slot.phase = "closing"
+            task = slot.opening_task if slot.room_task is None else slot.room_task
+            if task is not None and task is not asyncio.current_task() and not task.done():
+                task.cancel()
+                # 等创建任务停止分配资源，再开始清理；创建任务自身也会进入共用清理。
+                if slot.room_task is None:
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+            try:
+                await self._close_duel_slot(slot)
+            except Exception as exc:  # noqa: BLE001  清理失败继续占位，可再次取消重试
+                return self._tool_result(TOOL_STOP, f"收摊失败，名额仍保留：{type(exc).__name__}: {exc}")
+            return self._tool_result(TOOL_STOP, "这局已经关掉了。想再打随时说一声。")
         room = self._rooms.pop(stream_id, None)
         if room is None:
             return self._tool_result(TOOL_STOP, "现在没有进行中的对局。")
@@ -2074,7 +2290,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
     @EventHandler(
         "ygo_deck_file_pre",
-        description="在消息预处理阶段收取群文件 .ydk（比 ON_MESSAGE 更早，避免被防抖/规划吞掉）",
+        description="在预处理阶段收取群文件卡组与录像，避免被防抖或规划吞掉",
         event_type=EventType.ON_MESSAGE_PRE_PROCESS,
         intercept_message=True,
         weight=210,
@@ -2088,7 +2304,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
     @EventHandler(
         "ygo_deck_file",
-        description="自动收取群文件里的 .ydk 卡组并导入卡组池",
+        description="收取群文件里的录像与 .ydk 卡组，分别归档学习或导入卡组池",
         event_type=EventType.ON_MESSAGE,
         intercept_message=True,
         weight=200,
@@ -2101,6 +2317,9 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         del kwargs
         if not isinstance(message, dict):
             return {"continue_processing": True}
+        replay_result = await self._receive_replay_file(message, stream_id)
+        if replay_result is not None:
+            return replay_result
         raw = message.get("raw_message")
         processed = str(message.get("processed_plain_text") or "")
         fileish = (
@@ -2162,7 +2381,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     @HookHandler(
         "chat.receive.before_process",
         name="ygo_deck_file_hook",
-        description="在消息进入命令/模型前接住群文件 .ydk 并导入",
+        description="在消息进入命令或模型前接住群文件卡组与录像",
         mode=HookMode.BLOCKING,
         order=HookOrder.EARLY,
         timeout_ms=30000,
@@ -2408,9 +2627,68 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     #（决策日志本身也存在已删的 duel/knowledge.py 里），所以整块删掉了。
 
     @Command(
+        "ygo_cmd_review", description="查看本群最近一局的具体决策复盘",
+        pattern=r"^\s*/(?:对局复盘|打牌复盘)\s*$",
+    )
+    async def cmd_review(self, stream_id: str = "", **kwargs: Any) -> Tuple[bool, str, int]:
+        del kwargs
+        report = self._lessons.latest_review(stream_id) if self._lessons is not None else None
+        text = render_review(report) if report else "本会话暂无对局复盘。完成一局并开启「赛后复盘」后，可在这里查看具体决策和改进建议。"
+        sent = await self.ctx.send.text(text, stream_id)
+        return bool(sent), "已发送对局复盘" if sent else "对局复盘发送失败", 1
+
+    @Command(
+        "ygo_cmd_help",
+        description="发送游戏王打牌插件的群内使用帮助",
+        pattern=r"^\s*/(?:打牌帮助|游戏王帮助|(?i:ygo\s+help))\s*$",
+    )
+    async def cmd_help(
+        self, stream_id: str = "", **kwargs: Any
+    ) -> Tuple[bool, str, int]:
+        """直接向当前会话发送帮助，不依赖模型、卡库或对局状态。"""
+
+        del kwargs
+        help_text = (
+            "【游戏王 · 打牌帮助】\n"
+            "直接在群里发送以下指令：\n"
+            "所有群合计同时只能开一局，创建、等人和收尾期间也占用名额。\n"
+            "\n"
+            "开局与观战\n"
+            "/开房：开一局；/开局 也可以\n"
+            "收到房间信息后，在 MDPro3 / YGOMobile 中连接公告里的服务器，输入房间密码并准备。"
+            "如果你是房主，请点开始。\n"
+            "/查房：查看房间和当前局面（也可用 /战况、/局面）\n"
+            "/对局复盘：查看本群上一局的具体决策、改进建议和系统问题\n"
+            "发送 .yrp3d / .yrp 群文件：收录录像；/录像学习 [编号]：查看解析和案例\n"
+            "管理员 /学习录像 <编号> <1|2|0> [局号]：参考1/2方，0停用；多局须指定局号\n"
+            "管理员 /删除录像 <编号>：删除本群该录像及案例\n"
+            "\n"
+            "卡组\n"
+            "/卡组列表：查看编号；/卡组详情 <编号>：查看详情\n"
+            "/加卡组 <卡组码> [卡组名]：投稿；也可直接发送 .ydk 文件\n"
+            "/随机池：查看随机卡组\n"
+            "/加入随机 <编号|全部>、/移出随机 <编号|全部>\n"
+            "/固定卡组 <编号>：指定机器人卡组\n"
+            "/固定卡组 随机：恢复随机抽取\n"
+            "卡组池全局共享；随机池和固定选择会影响所有群。\n"
+            "\n"
+            "管理员指令\n"
+            "/删卡组 <编号或卡组名>：删除投稿（含其他群投稿）\n"
+            "/清空卡组：只清空本群投稿\n"
+            "/对局名字 <新名字|默认>：修改游戏内名字，所有群下一局生效\n"
+            "\n"
+            "示例：先发 /卡组列表，再发 /固定卡组 1，最后发 /开房。\n"
+            "查看本帮助：/打牌帮助、/游戏王帮助 或 /ygo help\n"
+            "\nOCG 卡查与小游戏：/ocg帮助（查卡、随机一卡、今日卡运、猜卡、卡价、饼图与卡组查卡）\n"
+            "<…> 是必填参数，[卡组名] 可省略，发送时不用带括号。"
+        )
+        sent = await self.ctx.send.text(help_text, stream_id)
+        return bool(sent), "已发送打牌帮助" if sent else "打牌帮助发送失败", 1
+
+    @Command(
         "ygo_cmd_start",
         description="直接开一局（不依赖模型的判断）",
-        pattern=r"^/(?:开房|开局)\s*\S*",
+        pattern=START_COMMAND.pattern,
     )
     async def cmd_start(
         self, text: str = "", stream_id: str = "", group_id: str = "", **kwargs: Any
@@ -2422,12 +2700,19 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         """
 
         del kwargs
+        if not START_COMMAND.fullmatch(text):
+            return False, "不是明确的开房命令", 0
+        self._prune_duel_requests()
+        self._room_requests.pop(stream_id, None)
         parts = text.strip().split(maxsplit=1)
         target = parts[1].strip().lower() if len(parts) > 1 else ""
         platform = target if target in (PLATFORM_MDPRO3, PLATFORM_YGOMOBILE) else ""
-        result = await self.tool_start_duel(platform=platform, stream_id=stream_id, group_id=group_id)
+        result = await self._start_requested_duel(platform=platform, stream_id=stream_id, group_id=group_id)
         note = str(result.get("content") or "")
-        if stream_id not in self._rooms:
+        if result.get("busy"):
+            if not result.get("notice_sent"):
+                await self.ctx.send.text(note, stream_id)
+        elif stream_id not in self._rooms:
             # 没开成：原因要发到群里。开成了的话房间信息由开局流程自己发过了
             await self.ctx.send.text(note or "开局失败，原因不明。", stream_id)
         return True, note.splitlines()[0] if note else "已处理", 1
@@ -3003,7 +3288,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         return not (session.deck_error or session.bot_lost_before_start)
 
     async def _run_room(
-        self, session: DuelSession, stream_id: str, group_id: str, *, deck_id: int = 0
+        self, session: DuelSession, stream_id: str, group_id: str, *, deck_id: int = 0,
+        slot: Optional[DuelSlot] = None,
     ) -> None:
         """在后台等一局打完，然后播报结果并写进机器人上下文。"""
 
@@ -3074,12 +3360,15 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             if self._logger is not None:
                 self._logger.exception("播报对局结果失败：群 %s", group_id)
         finally:
-            self._rooms.pop(stream_id, None)
-            # 阻抗决策层跟着房间一起收摊：先撤答复任务（它还在轮询问答文件），再关房间。
-            # 收摊时会打一行计数（问了/答了/超时/失败各几次）——这是下一局复盘"决策层到底
-            # 有没有在工作"的凭据，别删。
-            self._stop_room_brain(stream_id)
-            await session.stop()
+            if slot is not None:
+                await self._close_duel_slot(slot)
+            else:
+                # 兼容直接使用此回调的旧测试/调用者；只清理自己对应的房间。
+                room = self._rooms.get(stream_id)
+                if room is not None and room.session is session:
+                    self._rooms.pop(stream_id, None)
+                self._stop_room_brain(stream_id)
+                await session.stop()
             # 房间空了：配置热更新期间换下来的旧卡库现在可以关了
             self._close_retired_card_dbs()
             if self._logger is not None:
@@ -3207,7 +3496,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             result = await asyncio.wait_for(
                 self.ctx.llm.generate(
                     prompt=prompt,
-                    model=llm.summary_model.strip(),
+                    model=llm.summary_model.strip() or "utils",
                     max_tokens=SUMMARY_MAX_TOKENS,
                 ),
                 timeout=max(float(llm.summary_timeout_ms) / 1000.0, 1.0),
@@ -3439,12 +3728,13 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             return False
         return bool(self.config.duel.brain_idle_choice)
 
-    async def _start_room_brain(self, stream_id: str, deck: Optional[StoredDeck] = None) -> Optional[Path]:
+    async def _start_room_brain(
+        self, stream_id: str, deck: Optional[StoredDeck] = None, *, session_config: Optional[SessionConfig] = None
+    ) -> Optional[Path]:
         """起这一局的答复任务，返回问答前缀；不起时返回 None（调用方据此不起决策层）。
 
-        **是 async 的、而且会在开房之前把预热走完**：预热与第一次提问撞在一起时，那条提问会
-        被在途的预热拖过等待上限（实测：走插件真实链路的一局里唯一一次提问就是这个原因超时的）。
-        预热本身最多等 ``_WARMUP_LIMIT_SECONDS``，超时就放弃（正式提问有熔断兜底）。
+        开房前先让模型读全卡组；这次调用同时预热，完成或到达上限后才启动 WindBot。
+        无法取得可靠卡表时只走原有预热，不猜测或沿用其他房间的构筑。
         """
 
         wants_target, wants_gate = self._brain_switches_for(deck)
@@ -3456,18 +3746,43 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             self._stop_room_brain(stream_id)
 
         prefix = self._brain_prefix(stream_id)
+        preview = None
+        if self.config.llm.deck_preview_enabled:
+            actual_file = session_config.bot_deck_file if session_config is not None else None
+            if actual_file is None and deck is not None:
+                actual_file = deck.ydk_path
+            if actual_file is None and session_config is not None:
+                stem = WIND_BOT_DECK_NAMES.get(session_config.windbot_deck)
+                windbot_dir = session_config.remote_windbot_dir or session_config.windbot_dir
+                if stem is not None:
+                    actual_file = windbot_dir / "Decks" / f"{stem}.ydk"
+            if actual_file is not None:
+                snapshot = Path(f"{prefix}.deck.ydk")
+                preview = await self._preview_room_deck(actual_file, snapshot_path=snapshot)
+                if preview is not None and session_config is not None:
+                    # 默认脚本卡组也明确传同一张卡表，不让预览与进房资源走两条路径。
+                    session_config.bot_deck_file = snapshot
+            elif self._logger is not None:
+                self._logger.warning("【开局卡组预览】未确定实际卡表，跳过预览")
         # ⚠ Python 侧的等模型上限要比 WindBot 那边**短 400 毫秒**：超时必须由这一侧先发现
         # 并记账（`timed_out` 计数是排查"决策层是不是在拖时间"的唯一凭据），否则 WindBot
         # 已经放弃、这边还在等，日志里什么都看不见。
         timeout = max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5)
-        extra_context = ()
+        lesson_provider = None
         if self._lessons is not None:
-            try:
-                extra_context = tuple(
-                    self._lessons.context_lines(deck.display_name if deck is not None else "")
-                )
-            except Exception:  # noqa: BLE001 知识库读失败不影响本局
-                extra_context = ()
+            store = self._lessons
+            deck_name = deck.display_name if deck is not None else ""
+            fingerprint = preview.fingerprint if preview is not None else ""
+            lesson_provider = lambda question: store.context_for_question(deck_name, question, fingerprint)
+        knowledge = None
+        if self.config.combo_knowledge.enabled:
+            knowledge = load_knowledge(
+                Path(__file__).resolve().parent / "knowledge",
+                self._card_db,
+                logger=self._logger,
+                max_recipes=self.config.combo_knowledge.max_recipes,
+                max_chars=self.config.combo_knowledge.max_context_chars,
+            )
         bridge = BrainBridge(
             prefix=prefix,
             generate=self._brain_generate,
@@ -3475,23 +3790,25 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             logger=self._logger,
             timeout=timeout,
             style=self.config.llm.decision_style,
-            extra_context=extra_context,
+            lesson_provider=lesson_provider,
+            replay_provider=self._replay_context_provider(stream_id),
+            combo_knowledge=knowledge,
+            deck_preview=preview,
+            route_engine_enabled=self.config.combo_knowledge.track_routes,
         )
         task = asyncio.create_task(bridge.run(), name=f"mai-play-ygo-brain-{stream_id}")
         self._brains[stream_id] = (bridge, task)
-        # 预热一次并**等它走完再开房**：首次调用要多付约 1.2 秒（宿主懒加载模型配置 + 建连），
-        # 而 WindBot 一进房就开始打——不预热则一局的第一次提问最容易白等。
-        # ⚠ 但也不能把它挂成"后台任务"就算了：那样它会和第一次正式提问**在途撞车**，
-        # 反而把那次提问拖过等待上限（走插件真实链路的一局里就是这样超时掉的）。
-        # 所以这里 await，并且加一个上限——预热本身不值得让开局等太久。
-        try:
-            await asyncio.wait_for(self._warmup_brain(stream_id), timeout=_WARMUP_LIMIT_SECONDS)
-        except asyncio.TimeoutError:
-            if self._logger is not None:
-                self._logger.warning(
-                    "决策层预热超过 %.0f 秒仍未返回，不再等它（正式提问有自己的超时与熔断）",
-                    _WARMUP_LIMIT_SECONDS,
-                )
+        # 全卡组预览已经走过同一个模型通道，不再重复问“就绪”。无法读到卡表或显式
+        # 关闭预览时才走旧预热；仍须等它走完，避免与第一条正式问题争用模型连接。
+        if preview is None:
+            try:
+                await asyncio.wait_for(self._warmup_brain(stream_id), timeout=_WARMUP_LIMIT_SECONDS)
+            except asyncio.TimeoutError:
+                if self._logger is not None:
+                    self._logger.warning(
+                        "决策层预热超过 %.0f 秒仍未返回，不再等它（正式提问有自己的超时与熔断）",
+                        _WARMUP_LIMIT_SECONDS,
+                    )
         if self._logger is not None:
             self._logger.info(
                 "LLM 决策层已启动：前缀 %s｜全权出牌 %s｜目标选择 %s｜闸门 %s｜模型 %s｜档位 %s｜等答复上限 %.1fs",
@@ -3499,11 +3816,49 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
                 "开" if wants_idle else "关",
                 "开" if wants_target else "关",
                 "开" if wants_gate else "关",
-                self.config.llm.decision_model.strip() or "（跟宿主 utils 任务）",
+                self._decision_model_label(),
                 bridge.style,
                 timeout,
             )
         return prefix
+
+    async def _preview_room_deck(self, path: Path, *, snapshot_path: Optional[Path] = None) -> Optional[DeckPreview]:
+        """开房前读一遍全卡组；失败保留卡表，不能把预览摘要当成固定动作。"""
+
+        try:
+            preview = load_deck_preview(path, self._card_db)
+            if snapshot_path is not None:
+                # 固定读取到的同一份卡表；保留原始顺序给引擎，但不把顺序提供给模型。
+                snapshot_path.write_text(preview.deck_text, encoding="utf-8", newline="\n")
+        except (OSError, UnicodeError, ValueError, DeckCodeError, CardDatabaseError) as exc:
+            if self._logger is not None:
+                self._logger.warning("【开局卡组预览】读取失败：%s", exc)
+            return None
+        started = time.monotonic()
+        try:
+            result = await asyncio.wait_for(
+                self._decision_generate(
+                    prompt=preview.review_prompt(),
+                    max_tokens=1000,
+                    timeout=float(self.config.llm.deck_preview_timeout_seconds),
+                ),
+                timeout=float(self.config.llm.deck_preview_timeout_seconds),
+            )
+            text = result.get("response") if isinstance(result, dict) and result.get("success") else None
+            preview = preview.with_summary(text, status="completed") if isinstance(text, str) and text.strip() else preview.with_summary("", status="failed")
+        except asyncio.TimeoutError:
+            preview = preview.with_summary("", status="timed_out")
+        except Exception:  # noqa: BLE001  模型不可用不阻断开房，完整卡表仍进入后续决策
+            preview = preview.with_summary("", status="failed")
+            if self._logger is not None:
+                self._logger.warning("【开局卡组预览】模型调用失败", exc_info=True)
+        if self._logger is not None:
+            self._logger.info(
+                "【开局卡组预览】状态 %s｜构筑 %s｜缺卡文 %s｜截断卡文 %s｜%.2fs｜提要 %s",
+                preview.status, preview.fingerprint[:12], len(preview.missing_codes),
+                len(preview.truncated_codes), time.monotonic() - started, preview.summary or "（无，后续仍提供全卡表）",
+            )
+        return preview
 
     async def _warmup_brain(self, stream_id: str) -> None:
         """开局前把模型这条路"走通一次"，免得第一次真正的提问撞上冷启动。
@@ -3516,11 +3871,10 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
 
         started = time.monotonic()
         try:
-            await self.ctx.llm.generate(
+            await self._decision_generate(
                 prompt="回复两个字：就绪",
-                model=self.config.llm.decision_model.strip(),
-                temperature=0.0,
                 max_tokens=8,
+                timeout=_WARMUP_LIMIT_SECONDS,
             )
         except Exception:  # noqa: BLE001  预热失败不该影响开局：正式提问会自己超时熔断
             if self._logger is not None:
@@ -3545,6 +3899,30 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         if self._logger is not None:
             self._logger.info("阻抗决策层已收摊：%s", stats)
 
+    def _decision_model_label(self) -> str:
+        llm = self.config.llm
+        return "独立接口" if llm.decision_api_enabled else (llm.decision_model.strip() or "utils")
+
+    async def _decision_generate(self, prompt: str, *, max_tokens: int, timeout: float) -> dict:
+        """预览、预热、每步决策使用同一通道；失败不偷换到宿主模型。"""
+        llm = self.config.llm
+        if not llm.decision_api_enabled:
+            if self._direct_decision_client is not None:
+                await self._direct_decision_client.close()
+                self._direct_decision_client = None
+            return await self.ctx.llm.generate(
+                prompt=prompt, model=llm.decision_model.strip() or "utils",
+                temperature=0.0, max_tokens=max_tokens,
+            )
+        settings = DirectModelSettings(llm.decision_api_base_url, llm.decision_api_key,
+                                       llm.decision_api_model, llm.decision_api_extra_body)
+        if self._direct_decision_client is not None and self._direct_decision_client.settings != settings:
+            await self._direct_decision_client.close()
+            self._direct_decision_client = None
+        if self._direct_decision_client is None:
+            self._direct_decision_client = DirectModelClient(settings)
+        return await self._direct_decision_client.generate(prompt, max_tokens=max_tokens, timeout=timeout)
+
     async def _brain_generate(self, prompt: str) -> Optional[str]:
         """把决策层的问题交给宿主模型，返回答复文本。
 
@@ -3553,14 +3931,20 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         回去比不答更坏（它会被当成决策层的主张）。
         """
 
-        model = self.config.llm.decision_model.strip()
+        # 宿主 capability 的 model 参数解析的是任务名；空串会取首个任务，未必是 utils。
+        model = self._decision_model_label()
         try:
-            result = await self.ctx.llm.generate(
+            result = await self._decision_generate(
                 prompt=prompt,
-                model=model,
-                temperature=0.0,
                 max_tokens=int(self.config.duel.brain_max_tokens),
+                timeout=max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5),
             )
+        except asyncio.TimeoutError:
+            raise  # 由 BrainBridge 统一记录超时并让脚本接手。
+        except DirectModelError as exc:
+            if self._logger is not None:
+                self._logger.warning("决策层调用失败：%s", exc)
+            return None
         except Exception:  # noqa: BLE001  模型不可用不该让对局出问题
             if self._logger is not None:
                 self._logger.exception("决策层调用模型失败")
@@ -3580,57 +3964,6 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         return text
 
 
-    @staticmethod
-    def _review_lessons_from_text(text: str, *, deck: str) -> List[Lesson]:
-        """把模型的复盘 JSON 收成 ``Lesson``；解析不了就返回空（绝不把自由文本当教训）。"""
-
-        raw = str(text or "").strip()
-        if raw.startswith("```"):
-            lines = [line for line in raw.splitlines() if not line.strip().startswith("```")]
-            raw = "\n".join(lines).strip()
-        start = raw.find("{")
-        end = raw.rfind("}")
-        if start < 0 or end <= start:
-            return []
-        try:
-            data = json.loads(raw[start : end + 1])
-        except (TypeError, ValueError):
-            return []
-        items = data.get("lessons") if isinstance(data, dict) else None
-        if not isinstance(items, list):
-            return []
-        result: List[Lesson] = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            situation = " ".join(str(item.get("situation") or "").split())
-            mistake = " ".join(str(item.get("mistake") or "").split())
-            fix = " ".join(str(item.get("fix") or "").split())
-            if not fix and not mistake:
-                continue
-            lesson = f"{situation}：{fix}" if situation and fix else (fix or mistake)
-            if len(lesson) < 6:
-                continue
-            tags = item.get("tags") or []
-            if isinstance(tags, list):
-                tags_text = ",".join(str(tag) for tag in tags if str(tag).strip())
-            else:
-                tags_text = str(tags)
-            try:
-                confidence = float(item.get("confidence") or 0.5)
-            except (TypeError, ValueError):
-                confidence = 0.5
-            result.append(
-                Lesson(
-                    lesson=lesson[:800],
-                    deck=deck,
-                    tags=tags_text[:200],
-                    evidence=mistake[:1200],
-                    confidence=max(0.0, min(1.0, confidence)),
-                )
-            )
-        return result
-
     async def _review_decisions(
         self, stream_id: str, result_data: Dict[str, object], summary: List[str]
     ) -> str:
@@ -3645,88 +3978,41 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         entry = self._brains.get(stream_id)
         if entry is None:
             return ""
-        history = entry[0].history()
+        history = entry[0].audited_history()
         if not history:
             return ""
         deck_name = str(result_data.get("deck_name") or "")
-        winner = result_data.get("winner_is_self")
-        verdict = "我方获胜" if winner is True else ("我方落败" if winner is False else "胜负未知")
-        turns = result_data.get("turns")
-        lines: List[str] = [
-            "你是游戏王对局复盘教练。下面是一局真实对局的结果、机读复述，以及当时 LLM 每一步的选择。",
-            "只分析「当时有合法替代、且对局势影响较大」的决策；不要因为输了就判定每一步都错。",
-            "如果某步决策合理但结果不好，也要明确说“没问题”。",
-            "",
-            f"【结果】{verdict}；回合数 {turns if turns is not None else '未知'}；卡组 {deck_name or '未知'}",
-            "【机读复述】" + "；".join(str(line) for line in summary[:8]),
-            "",
-            "【LLM 决策记录】",
-        ]
-        for index, item in enumerate(history[-30:], start=1):
-            question = item.get("question") or {}
-            kind = item.get("kind") or question.get("kind") or "?"
-            answer = item.get("answer") or ""
-            options = str(question.get("option") or "").splitlines()
-            if kind == "attack_target":
-                options = [
-                    f"{i + 1}. {name}"
-                    for i, name in enumerate(str(question.get("choice_names") or "").split(","))
-                    if name.strip()
-                ]
-            option_text = " / ".join(option.strip()[:110] for option in options[:10])
-            state = (
-                f"turn={question.get('turn', '?')} my_lp={question.get('my_lp', '?')} "
-                f"opp_lp={question.get('opp_lp', '?')} my_phase={question.get('my_phase', '?')}"
-            )
-            lines.append(
-                f"#{index} kind={kind} answer={answer}; {state}; "
-                f"选项={option_text or '（无）'}"
-            )
-        lines.extend(
-            [
-                "",
-                "返回一个 JSON 对象，不要 Markdown 代码块、不要别的内容：",
-                '{"lessons":[{"situation":"具体局面","mistake":"当时错在哪","fix":"下次怎么做",'
-                '"tags":["卡组/卡名/局面标签"],"confidence":0.0}]}',
-                '写 3~5 条，必须具体到卡/动作；没有明显错误就返回 {"lessons":[]}。',
-            ]
-        )
-        prompt = "\n".join(lines)
-        model = self.config.llm.review_model.strip()
+        evidence = build_evidence(history, self._card_db)
+        prompt = review_prompt(evidence, result_data, summary)
+        model = self.config.llm.review_model.strip() or "utils"
+        report = {"status": "model_unavailable", "findings": [], "learned": 0}
+        lessons = []
         try:
             result = await asyncio.wait_for(
-                self.ctx.llm.generate(
-                    prompt=prompt,
-                    model=model,
-                    temperature=0.2,
-                    max_tokens=1400,
-                ),
+                self.ctx.llm.generate(prompt=prompt, model=model, temperature=0.2, max_tokens=3500),
                 timeout=max(float(self.config.llm.review_timeout_ms) / 1000.0, 1.0),
             )
-        except Exception:  # noqa: BLE001 复盘失败不能影响赛果
+            if isinstance(result, dict) and result.get("success", False):
+                report, lessons = parse_review(str(result.get("response") or ""), evidence, deck=deck_name)
+        except Exception:  # 复盘不可用也要保留本局证据，不能影响赛果。
             if self._logger is not None:
-                self._logger.exception("赛后复盘调用模型失败")
-            return ""
-        if not isinstance(result, dict) or not result.get("success", False):
-            if self._logger is not None:
-                self._logger.warning("赛后复盘请求被拒绝：%s", result)
-            return ""
-        lessons = self._review_lessons_from_text(
-            str(result.get("response") or ""), deck=deck_name
-        )
-        if not lessons:
-            if self._logger is not None:
-                self._logger.info("赛后复盘没有产出可入库的教训（模型没按 JSON 回答）")
-            return ""
+                self._logger.warning("赛后复盘模型未完成；本局记录保留，未生成教训")
+        report.update({"deck": deck_name, "result": result_data, "summary": summary[:12],
+                       "coverage": {"total": evidence["total"], "included": len(evidence["included"]),
+                                    "omitted": evidence["omitted"]},
+                       "transport_issues": evidence["transport_issues"], "evidence": evidence["records"],
+                       "card_texts": evidence["card_texts"], "omitted_card_texts": evidence["omitted_card_texts"]})
         try:
-            added = self._lessons.add_many(lessons)
-        except Exception:  # noqa: BLE001
+            report["learned"] = self._lessons.add_many(lessons)
+            self._lessons.save_review(stream_id, report)
+        except Exception:
             if self._logger is not None:
-                self._logger.exception("赛后复盘写知识库失败")
+                self._logger.exception("赛后复盘保存失败")
             return ""
         if self._logger is not None:
-            self._logger.info("赛后复盘：写入 %s 条教训（模型 %s）", added, model or "（宿主 utils）")
-        return "\n".join(f"- {item.lesson}" for item in lessons[:3])
+            self._logger.info("赛后复盘：状态 %s，覆盖 %s/%s 步，新增 %s 条场景教训",
+                              report["status"], len(evidence["included"]), evidence["total"], report["learned"])
+        return render_review(report)
 
     def _on_room_event(self, event: str, payload: Dict[str, object]) -> None:
         """把房间事件记进日志（不往群里刷消息，避免打扰）。"""

@@ -40,3 +40,4 @@ collect_ignore: list[str] = (
 # （自动预热，见 `duel/card_images.py`），而用例里用的多是假卡号——联网只会拖慢测试、
 # 顺便往 `temp/card_pics/` 塞垃圾文件。关掉之后只读缓存（出图退化成兜底卡面）。
 os.environ.setdefault("MAIPLAYYGO_NO_PIC_FETCH", "1")
+os.environ.setdefault("MAIPLAYYGO_NO_POOL_FETCH", "1")

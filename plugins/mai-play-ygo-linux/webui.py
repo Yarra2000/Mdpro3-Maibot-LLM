@@ -602,6 +602,9 @@ class _PanelHandler(BaseHTTPRequestHandler):
             if path == "/api/rooms":
                 self._send_json(self._api_rooms())
                 return
+            if path == "/api/daily":
+                self._send_json(self.server.panel.plugin.schedule_daily_action(action="status"))
+                return
             if path == "/api/training":
                 self._send_json(self._api_training())
                 return
@@ -635,6 +638,9 @@ class _PanelHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/training/start":
                 self._send_json(self._post_training_start(_json_body(raw)))
+                return
+            if path == "/api/daily":
+                self._send_json(self.server.panel.plugin.schedule_daily_action(**_json_body(raw)))
                 return
             if path == "/api/training/stop":
                 self._send_json(self._post_training_stop(_json_body(raw)))

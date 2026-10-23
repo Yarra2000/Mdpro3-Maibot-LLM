@@ -1,10 +1,16 @@
 # 小蓝 · 龙女仆对局扩展
 
+现已将 ocgbot-v2 主要功能移植并合并到打牌插件，提供命令、LLM 工具和现有卡组池联动。发送 `/ocg帮助` 使用查卡、抽卡、卡运、猜卡、卡价与饼图，`/卡组查卡 <编号>` 查看小蓝的卡组。安装与兼容说明见 [OCG 卡查与联动](plugins/mai-play-ygo-linux/OCGBOT.md)。
+
+资料卡池默认每 12 小时自动检查更新，新卡同步后进入查卡、抽卡、卡运与猜卡；`/卡池状态` 查看结果，管理员 `/更新卡池` 立即检查。实际对局仍需客户端配套的新卡脚本。
+
+QQ群发送录像后，可按局选择参考方，从证据明确的选卡窗口收录观察案例，后续在本群条件匹配时提供出牌参考；用 `/录像学习` 查看记录。格式支持与指令见 [QQ群录像学习](plugins/mai-play-ygo-linux/REPLAY_LEARNING.md)。
+
 为已部署的 MaiBot 增加可维护的龙女仆策略数据、对局适配和回归测试。
 
-已导入用户指定的 `mai-play-ygo-linux` 插件源码，位于 `plugins/mai-play-ygo-linux/`，其 manifest 声明版本为 1.1.0。包含对局、模型桥接、WebUI、训练、执行器扩展及测试；MaiBot 和 MDPro3 主体代码、客户端二进制、生产配置与日志未纳入。导入范围和安装要求见 [源码导入说明](plugins/mai-play-ygo-linux/SOURCE_IMPORT.md)。
+已从用户指定部署导入 `mai-play-ygo-linux` 1.1.0 源码，位于 `plugins/mai-play-ygo-linux/`，当前开发版为 1.2.23。包含对局、模型桥接、WebUI、训练、执行器扩展及测试；MaiBot 和 MDPro3 主体代码、客户端二进制、生产配置与日志未纳入。导入范围和安装要求见 [源码导入说明](plugins/mai-play-ygo-linux/SOURCE_IMPORT.md)。群内发送 `/打牌帮助` 可查看指令；独立模型接口的配置见[插件说明](plugins/mai-play-ygo-linux/README.md#llm-全权出牌与赛后复盘实验)。
 
-根目录的 Combo JSON 是本项目此前拟定的格式草案，不是 MaiBot 内置配置格式，目前尚未接入导入插件的执行器。
+根目录的 Combo JSON 是此前拟定的执行格式草案，目前仍未接入。现已另行实现插件内的 [Combo 知识格式与五条基础路线](plugins/mai-play-ygo-linux/knowledge/README.md)：作为参考资料接入现有 LLM 决策，默认关闭，需要准确卡库绑定；不直接生成游戏动作。
 
 首阶段目标：让协作者能拉取项目、编写策略草案、运行校验、提交对局问题；完成适配后再进行实际联机测试。
 
@@ -50,9 +56,11 @@ python3 -m venv .venv
 
 Linux 环境准备、两种协议对应的依赖、只读版本清单与测试范围见 [运行环境与验证](plugins/mai-play-ygo-linux/RUNTIME_SETUP.md)。
 
+完整插件回归环境：`python -m pip install -r requirements-plugin-tests.txt`，然后运行 `python -m pytest plugins/mai-play-ygo-linux/tests -q --asyncio-mode=auto`。测试使用合成资源，不要求下载客户端二进制；真实客户端通道另用知识说明中的离线探针验证。
+
 ## 当前边界
 
-- 已有插件实现保留原样；尚未将根目录 Combo 草案接入其中，也没有据此评估胜率改善。
+- Combo 知识已接入决策提示；根目录旧执行草案仍未接入，也没有据此评估胜率改善。
 - 模板保持禁用，卡号、卡库和规则版本均待核对。
-- CI 检查草案数据、插件 Python 语法和协议测试；完整对局测试仍需要宿主及客户端依赖。
+- CI 检查数据、插件语法与 Windows/Linux 插件回归；真实规则结算和对局强度仍需客户端测试。
 - 导入插件保留原始许可证；根目录新增内容的许可证待项目所有者确定。

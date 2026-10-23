@@ -11,7 +11,7 @@
 [plugin]
 # 插件：插件基础配置。
 enabled = false  # 是否启用插件（复制成 config.toml 后改成 true）
-config_version = "1.7.0"  # 配置版本（1.7.0 起 [llm] 多一个 search_rounds：给写作模型一个 web_search 工具、自己多轮检索；1.6.0 起 [llm] 多一个 search_model：写脚本前联网查资料；1.5.0 起 decision_timeout_ms 默认 4000，配 2 秒档的决策模型；1.4.0 起 decision_model 默认留空＝跟 utils 任务走；1.3.0 起 [llm] 多一个 training_script_max_tokens）
+config_version = "1.9.0"  # 配置版本：新增开局整体卡组预览；Combo 知识仍默认关闭
 
 [paths]
 # 运行环境：两个虚拟客户端与数据文件的位置（默认都在插件自带的 clients/ 里）
@@ -66,6 +66,9 @@ windbot_dir = "clients/windbot-0x1362"
 
 
 [llm]
+# 开房前阅读实际全卡组，生成简短打法提要；每局增加一次模型调用。
+deck_preview_enabled = true
+deck_preview_timeout_seconds = 20.0  # 到达上限后继续开房，后续仍带完整卡表
 # 模型：这一节**只写模型名**——填宿主 `config/model_config.toml` 里那个模型的 `name`
 # （`[[models]]` 里你可以随意命名的那个字段），**不是 `model_identifier`**：
 # 后者是发给供应商的标识符；两者常常不一样（`name` 是你自己起的名字，identifier 是发给供应商的那个串）。
@@ -77,14 +80,29 @@ summary_model = ""  # 【对局总结】把机读复述写成一段人话；这�
 summary_timeout_ms = 60000  # 【对局总结】等模型的上限（毫秒）。总结额度是 16384 token，思考型模型会先想一大段，给短了会稳定超时（群里看起来就是"没有 AI 总结"）
 review_model = ""  # 【赛后复盘】建议用比出牌模型聪明的；留空跟 utils
 review_timeout_ms = 25000  # 单次复盘上限（毫秒）
-decision_model = ""  # 【AI 决策/出牌】阻抗决策层用哪只。**必须是不思考的那种**：对手回合的等待预算只有 15 秒，会思考的答复光"想"就超时。留空＝跟 utils 走。选好后量一次单次耗时（tools/brain_model_probe.py），再按它配下面的超时
+decision_model = ""  # 【AI 决策/出牌】填写宿主任务名（如 utils），不能填 qwen3-30b 等模型条目名。**必须是不思考的那种**：对手回合的等待预算只有 15 秒，会思考的答复光"想"就超时。留空＝跟 utils 走。选好后量一次单次耗时（tools/brain_model_probe.py），再按它配下面的超时
 decision_timeout_ms = 4000  # 【AI 决策】WindBot 等答复的上限（毫秒）；Python 侧自动取这个值再减 400，好让超时由插件先发现并记账。⚠ 要跟所选模型配：1~2 秒档的模型配 4000ms，0.6~0.9 秒档的 2500ms 就够（配小了会在边缘反复超时）
+# 独立接口仅用于出牌、开局卡组预览和预热；总结/复盘/训练仍使用各自宿主任务。
+decision_api_enabled = false
+decision_api_base_url = ""  # 例如 https://api.example.com/v1；自动追加 /chat/completions
+decision_api_key = ""  # 在服务器本地填写；不要将真实密钥提交到 Git
+decision_api_model = ""  # 供应商模型 ID，不是 utils 等宿主任务名
+decision_api_extra_body = "{}"  # 可选 JSON 对象，按供应商要求设置关闭思考等参数
 decision_style = "aggressive"  # 决策档位：conservative / normal / aggressive（也认 保守/平常/激进）；只改提示词，不用重编译 exe
 training_model = ""  # 【训练功能】读卡文推 combo、写脚本、复盘、写结论用哪只。⚠ 要填**不思考**的（在 model_config.toml 里把 thinking 关掉）：宿主对插件的单次模型调用有 30 秒硬超时（cap.call），会思考的模型光"想"就超时；留空＝跟 utils 走
 training_timeout_ms = 25000  # 【训练功能】单次等模型的上限（毫秒）。**给不大**：宿主那侧 30 秒就断（cap.call），给 120000 也无效；给 25 秒是为了让失败由插件先发现，并在记录里说清"是模型太慢、该换哪只"
 training_script_max_tokens = 4096  # 【写脚本】一次让模型写多少 token（默认 4096）。脚本是分批写的（每批 8 张卡的处理函数、一次调用一批），所以这个数决定"一批能写多细"，不是整份脚本的长度上限（总长＝批数 × 每批）。想更细可以调大，但**别超 8000**：宿主对插件单次调用有 30 秒硬超时，写不完整批白写
 search_rounds = 4  # 【写脚本·联网检索】最多让模型自己查几次（默认 4；0＝不用工具、退回「问一次那只联网模型」）。填了 search_model 之后：>0 时写作模型会拿到一个 web_search 工具，自己决定查什么（先查卡组名 → 查到系列再查 combo → 再查关键卡用法），每次检索交给 search_model 那只模型执行；资料与「实际查了什么」都存 train/research/
 search_model = ""  # 【写脚本·联网资料】用哪只**能联网检索**的模型（同样填宿主 model_config.toml 里的 `name`，不是 model_identifier）。写脚本/迭代时先用它查资料，把资料喂给 training_model 那只写手（资料存 train/research/，**卡文仍是唯一依据**）。⚠ **不是每只模型都能联网**：很多厂商的官方 API 只有纯生成（DeepSeek 官方就没有联网版），要另挂一只带检索的模型；选的时候先用一句"最近一个月有什么新公告"试一下，答得出当月的才叫能联网。留空＝不联网，脚本照旧只按卡文与 combo 推演写
+
+[combo_knowledge]
+track_routes = true         # 条件、候选匹配与资源检查点跟踪；关闭后仅提供文字参考
+# knowledge/ 下的 JSON 是本地策略参考，进入现有 LLM 提示；不直接发送游戏动作。
+# 每局开始固定一份快照，只按自己已知手牌/场面匹配；卡库或卡文不匹配时不加载。
+# 默认关闭，先在测试实例验证；一局中修改文件到下一局才生效。
+enabled = false
+max_recipes = 2
+max_context_chars = 1800
 
 [wiki]
 # 百科检索：查卡 / 发卡图
@@ -107,3 +125,30 @@ enabled = true  # 是否随插件一起启动面板
 host = "127.0.0.1"  # 监听地址。默认只监听本机（面板能看到卡组池与日志，不该默认对外）；想让手机/别的机器访问再改 0.0.0.0，改之前先确认密钥足够长且端口不暴露在公网
 port = 17912  # 监听端口；被别的程序占用时面板启动失败并记一条 warning（对局不受影响），换一个空闲端口即可
 api_key = ""  # 面板密钥。留空＝按「环境变量 YGO_WEBUI_KEY → 自动生成」取；自动生成的密钥写在插件数据目录的 webui_key.txt，登录页会告诉你去看那个文件。**别把密钥提交进版本库**
+[ocg]
+# 命令和 ygo_ocg 工具共用原版 QQ 样式与交互。
+enabled = true
+legacy_qq = true
+static_path = ""  # 留空使用原版默认资源；外部字体和卡运系列图缓存于数据目录。
+use_web_pic = false  # 与上游默认一致；需要在线补全整卡图时设 true。
+random_cd = 10
+guess_cd = 20
+guess_timeout = 30
+price_endpoint = "https://api.jihuanshe.com/api/market/search/match-product"
+meta_endpoint = "https://sapi.moecube.com:444/ygopro/analytics/deck/type"
+
+[card_pool]
+# 同步百科资料卡池；新卡实际对局仍需客户端配套脚本。
+auto_update = true
+interval_hours = 12
+endpoint = "https://ygocdb.com/api/v0/"
+timeout = 20
+
+[replay_learning]
+# 直接发送QQ录像文件，管理员 /学习录像 编号 1或2 [局号] 后才启用观察案例。
+enabled = true
+use_examples = true
+max_files = 100
+max_storage_mb = 512
+yrp_enabled = true
+yrp_engine_dir = "clients/replay-core"

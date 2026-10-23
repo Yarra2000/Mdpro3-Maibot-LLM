@@ -1,0 +1,18 @@
+{
+  "success": true,
+  "debug_build": true,
+  "release_publish": true,
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "windbot_sha256": "15d1123b643af14211a7d87e1b7adfa3095f6c310ab57a99bbbe357c3fb157ed",
+  "production_files_modified": false,
+  "combined_source_inputs": 184,
+  "original_production_dll_sha256": "703476260a7f10c7844b6097facc082b7a0845d606dbb717d211c5bdce7e1543",
+  "production_dll_still_matches_baseline": true,
+  "overlay_patch_sha256": "a53db453a32237002155ae7668f9cfe1c0757f14c3a019a278457b35a250e8fd",
+  "source_check": {
+    "missing": [],
+    "changed": [],
+    "unexpected_build_inputs": []
+  },
+  "real_game_or_model_service_used": false
+}

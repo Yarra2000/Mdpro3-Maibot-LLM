@@ -1,5 +1,7 @@
 # 运行依赖基线（2026-10-22）
 
+20:35 实战发现公共服 WindBot 的 `select_option` 分支把效果描述编号发给服务器，导致 `MSG_RETRY` 并退出。当前完整补丁已修正为发送从零开始的菜单下标；此前历史补丁可从 `backup/pre-select-option-fix-2026-10-22` 分支恢复。源码清单及局面增量的基线绑定已同步更新。构建、旧 DLL 失败复现和新 DLL 八次离线问答结果见 [选项响应热修复](select-option-fix-2026-10-22.json)。该测试检查实际响应报文，无公共服连接或真实模型调用，不代表棋力改善或消除供应商限流。
+
 通过已有 SSH 主机密钥校验连接服务器，在实际 MaiBot Docker 容器内执行只读采集。检查脚本经 stdin 运行，没有安装到容器、修改配置或重启服务。采集使用容器 `/MaiMBot/.venv/bin/python`，配置来自安装目录 `config.toml`；未导出配置全文或任何密钥。
 
 | 项目 | 采集结果 |
@@ -89,3 +91,51 @@ docker run --rm -v "$PWD/rebuilt:/src" -w /src \
 `/tmp/windbot-full/publish/WindBot.dll` 与线上 DLL 哈希一致。重建发生在单独的临时目录，没有替换生产客户端、改动插件配置或重启服务。构建有旧 SQLite API 的弃用警告，无编译错误。
 
 下一步在测试实例验证 Brain 问答、选卡和超时行为，再接入龙女仆 Combo。发布时保留独立的 Decks、Dialogs、卡库、SQLite 库和许可证；不要直接把测试产物覆盖到生产目录。
+
+## 实时局面客户端构建
+
+前面的183个输入和原DLL记录保留为历史基线。实时局面功能另用增量 [`public-board-snapshot.patch`](../executors/public-board-snapshot.patch)，在已恢复的完整公共服补丁之上新增 `BrainState.cs` 并修改 `MaiBotBrain.cs`、`ClientCard.cs`、`GameAI.cs`。对应的 [`public-board-snapshot-manifest.json`](../executors/public-board-snapshot-manifest.json) 绑定原完整补丁和每个输入修改前后的SHA-256；合并后检查184个构建输入，不覆盖原清单。
+
+在新的临时目录中克隆固定上游提交后执行：
+
+```bash
+git clone --no-checkout https://github.com/IceYGO/windbot.git state-windbot
+git -C state-windbot checkout dec0535f8669dca01457a898890a968139711b19
+python3 "$PLUGIN/tools/prepare_state_windbot.py" state-windbot
+python3 "$PLUGIN/tools/check_public_windbot_source.py" state-windbot --board-snapshot
+```
+
+`prepare_state_windbot.py` 要求HEAD为固定提交且工作区干净，先规范化行尾，再依次应用原完整补丁和新增量，并验证两次输入清单；不可对生产运行目录使用。随后用前述固定.NET SDK镜像构建Debug并发布Release/Linux x64。不要混入旧版 `executors/MaiBotBrain.cs`，也不要重复叠加旧的四个执行器补丁。Windows/Mono旧项目不在本增量验证范围内。
+
+新客户端仍需要运行包原有的Decks、Dialogs、实际卡库、原生SQLite库、许可证等，`dotnet publish` 输出本身不代表这些依赖已经全部具备。请在隔离实例中组装运行包，并把 Python 插件与新客户端一起测试；旧 DLL 不会自动产生新局面信息。
+
+局面离线探针不使用生产资源或模型服务：
+
+```bash
+python3 "$PLUGIN/tools/board_state_contract.py" \
+  --windbot-dir /absolute/path/to/state-windbot/publish \
+  --docker --output /tmp/board-state-contract.json
+```
+
+Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及五类 `.q/.a` 问答和Python提示，不替代真实网络包重放、真实卡片规则结算或胜率评估。
+
+本次结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。没有替换线上客户端、运行配置或重启服务。CI另从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
+
+### EffectYn 来源修复（1.2.6）
+
+上述记录是历史基线。当前局面增量补丁另包含效果确认来源修复：`GameBehavior.OnSelectEffectYn` 传递来源卡与未经兼容转换的描述编号，`AskSimpleChoice` 将控制者、区域与序号一并写入问题。Python 从卡库提示列解析效果，无法解析时保留编号与来源卡文，不猜效果顺序。清单扩展为5个变更文件，合并后仍是184个构建输入；原完整基线不改动，重建命令保持不变。
+
+最新测试记录见 [效果来源修复](effect-context-fix-2026-10-22.json)。实际 DLL 探针共11次问答，新增同一卡的两个效果和墓地触发，验证真实报文的“发动/不发动”值为1/0；原选项下标0/1/2与隐藏身份遮挡检查继续执行。旧 DLL 能复现缺少来源的问题，新 DLL 全部通过。这里只验证信息传递与响应契约，不据此声称棋力或胜率提升。
+
+
+### LLM 先后攻选择（1.2.11）
+
+当前实时局面增量同时包含 `GameAI.OnSelectHand` 的模型选择入口和服务端开局顺序确认。`select_turn_order` 在发手牌前不附局面；`first_player` 是可选的服务器确认字段，不能把候选选择或当前行动方当作实际先后手。基线、SDK镜像和184项输入校验方法保持不变，Python与DLL需一起更新。
+
+构建和测试记录见 [先后攻选择验证](turn-order-llm-2026-10-23.json)。实际DLL探针累计31次问答，新增先/后攻的真实响应报文、空模型答复和非法选项回退、关闭全权模式，以及开局确认与换局重置；四次主动失败中另两次来自既有发动/排序回退测试。回归共504项通过。这些检查验证接线与行为边界，不代表真实模型接口恢复或胜率提升。
+
+### 客户端执行审计（1.2.27）
+
+当前增量新增 `Game/AI/DecisionTrace.cs` 并修改实际响应发送入口 `YGOSharp.Network/YGOClient.cs`，可重建源码输入为185项。固定上游基线与 SDK 镜像沿用；校验清单与补丁 SHA 同步更新，私有运行包仅替换已核验的公共服 DLL。构建与35次实际 DLL 问答验证见[执行审计记录](decision-execution-audit-2026-10-23.json)。新增验证检查普通选卡的实际报文、双方座位、同名卡位置、合法自选、非法答案回退、预算回退和审计不可写时行为保持。合成夹具使用受控答复，不代表真实模型棋力或整局胜率。
+
+独立的[实际接口离线检查](typhon-offline-model-probe-2026-10-23.json)仅使用部分观察夹具：各请求一次，旧提示选我方提·丰，更新后选对方龙女管家。保存模型配置ID、输入指纹、规范化选项及明确边界，不保存凭据、接口地址或内部推理。该检查与35次受控答复的客户端契约测试分别计数，不能混称为真实整局对战。

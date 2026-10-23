@@ -40,7 +40,7 @@ for extra in (_HOST_ROOT, *_SDK_CANDIDATES):
     if extra.is_dir() and str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
-# 一副合法的测试卡组（40 主卡组 + 3 额外 + 1 副卡组）
+# 满足大小约束的合成测试卡组（40 主卡组 + 3 额外 + 1 副卡组），不是实战构筑。
 MAIN = [89631139, 89631139, 89631139] + [100000000 + index for index in range(37)]
 EXTRA = [100200001, 100200002, 100200002]
 SIDE = [100300001]
@@ -71,6 +71,13 @@ def make_cards_cdb(path: Path, card_ids: List[int]) -> Path:
     connection.commit()
     connection.close()
     return path
+
+
+def make_import_fixture(root: Path) -> Tuple[Path, str]:
+    """导入通路使用自己的卡库和卡表，不读取部署目录的内置牌组。"""
+    database = make_cards_cdb(root / "import-cards.cdb", sorted(set(MAIN) | set(EXTRA) | set(SIDE)))
+    lines = ["#main"] + list(map(str, MAIN)) + ["#extra"] + list(map(str, EXTRA)) + ["!side"] + list(map(str, SIDE))
+    return database, "\n".join(lines) + "\n"
 
 
 def _sdk_available() -> bool:
@@ -423,17 +430,21 @@ def test_plugin_imports_without_plugin_root_on_sys_path() -> None:
     script = (
         "import importlib.util, sys\n"
         "from pathlib import Path\n"
-        f"plugin_dir = Path(r'{_PLUGIN_ROOT}')\n"
-        f"host_root = Path(r'{_HOST_ROOT}')\n"
-        f"install_root = Path(r'{_INSTALL_ROOT}')\n"
+        f"plugin_dir = Path({_PLUGIN_ROOT.as_posix()!r})\n"
+        f"host_root = Path({_HOST_ROOT.as_posix()!r})\n"
+        f"install_root = Path({_INSTALL_ROOT.as_posix()!r})\n"
         "for extra in (host_root, install_root / 'python-overrides',\n"
         "              install_root / 'python-env' / 'Lib' / 'site-packages'):\n"
         "    if extra.is_dir() and str(extra) not in sys.path:\n"
         "        sys.path.insert(0, str(extra))\n"
         "assert str(plugin_dir) not in sys.path, '这个测试的前提是插件根目录不在 sys.path 上'\n"
-        "name = 'plugins.mai-play-ygo'\n"
+        "import types\n"
+        "name = 'isolated_host_plugin'\n"
+        "package = types.ModuleType(name)\n"
+        "package.__path__ = [str(plugin_dir)]\n"
+        "sys.modules[name] = package\n"
         "spec = importlib.util.spec_from_file_location(\n"
-        "    name + '.plugin', plugin_dir / 'plugin.py', submodule_search_locations=[str(plugin_dir)])\n"
+        "    name + '.plugin', plugin_dir / 'plugin.py')\n"
         "module = importlib.util.module_from_spec(spec)\n"
         "sys.modules[spec.name] = module\n"
         "spec.loader.exec_module(module)\n"
@@ -442,7 +453,7 @@ def test_plugin_imports_without_plugin_root_on_sys_path() -> None:
         "# （原来这里还导 train.ai_brain / train.plan / train.llm / duel.playbook：\n"
         "# AI 打牌 / 计划 / 打法数据已按 2026-10-07 用户口径删除，那几个包也没了。）\n"
         "import importlib\n"
-        "for sub in ('duel.session', 'duel.netguard', 'duel.gate', 'duel.recorder', 'duel.field_image'):\n"
+        "for sub in ('duel.session', 'duel.netguard', 'duel.gate', 'duel.recorder', 'duel.field_image', 'duel.combo_knowledge'):\n"
         "    importlib.import_module(name + '.' + sub)\n"
         "print('ok')\n"
     )
@@ -520,7 +531,7 @@ async def test_duel_start_reports_missing_config() -> None:
         )
         await instance.on_load()
         try:
-            result = await instance.tool_start_duel(
+            result = await instance._start_requested_duel(
                 platform="mdpro3", stream_id="stream-1", group_id="111"
             )
             content = str(result["content"])
@@ -529,12 +540,12 @@ async def test_duel_start_reports_missing_config() -> None:
 
             # 不传 platform 也必须能开局：群里禁止提问时，模型没法先问客户端，
             # 原先 platform 必填会让它卡在「不敢问也不敢猜」上（实测：只说去建房却没建）
-            fallback = await instance.tool_start_duel(stream_id="stream-1", group_id="111")
+            fallback = await instance._start_requested_duel(stream_id="stream-1", group_id="111")
             assert "没配好" in str(fallback["content"]) or "未填写" in str(fallback["content"])
 
             # 模型有时会把「不用指定」写成这些字样，也要当成没填而不是报参数错
             for filler in ("空", "未指定", "无"):
-                result = await instance.tool_start_duel(
+                result = await instance._start_requested_duel(
                     platform=filler, stream_id="stream-1", group_id="111"
                 )
                 assert "没配好" in str(result["content"]) or "未填写" in str(result["content"])
@@ -566,7 +577,7 @@ async def test_duel_start_reports_bad_paths() -> None:
         )
         await instance.on_load()
         try:
-            result = await instance.tool_start_duel(
+            result = await instance._start_requested_duel(
                 platform="ygomobile", stream_id="stream-2", group_id="111"
             )
             content = str(result["content"])
@@ -1377,7 +1388,10 @@ async def test_config_update_keeps_the_card_db_alive_while_a_room_runs() -> None
         return
 
     with tempfile.TemporaryDirectory() as directory:
-        instance, _context = make_plugin(Path(directory))
+        root = Path(directory)
+        cdb = make_cards_cdb(root / "cards.cdb", [89631139])
+        config = {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}}
+        instance, _context = make_plugin(root, config)
         await instance.on_load()
         try:
             old_db = instance._card_db
@@ -1391,7 +1405,7 @@ async def test_config_update_keeps_the_card_db_alive_while_a_room_runs() -> None
                 deck_name="升鹏月",
             )
 
-            await instance.on_config_update("self", {}, "1.3.0")
+            await instance.on_config_update("self", config, "1.3.0")
             assert instance._card_db is not old_db, "配置热更新要换上新的卡库实例"
             assert instance._retired_card_dbs == [old_db], "旧卡库要挂起来，而不是当场关掉"
 
@@ -1882,6 +1896,47 @@ def _make_fake_windbot(root: Path) -> Path:
     return root / "windbot"
 
 
+async def test_help_command_routes_and_replies_to_the_requesting_group() -> None:
+    """普通群友可直接查看帮助；未初始化对局资源时仍回复原会话。"""
+
+    import re
+    from unittest.mock import AsyncMock
+
+    if not _sdk_available():
+        print("      （跳过：未找到 maibot_sdk）")
+        return
+
+    with tempfile.TemporaryDirectory() as directory:
+        instance, context = make_plugin(Path(directory))
+        # 不调用 on_load：帮助不能依赖卡组池、卡库或模型初始化。
+        assert instance._deck_pool is None
+        command = next(c for c in instance.get_components() if c["name"] == "ygo_cmd_help")
+        metadata = command["metadata"]
+        assert command["type"] == "COMMAND"
+        assert metadata.get("permission") in (None, "", "user")
+        pattern = metadata["command_pattern"]
+        for text in ("/打牌帮助", "/游戏王帮助", "/ygo help", " /YGO HELP\n"):
+            assert re.match(pattern, text), text
+        for text in ("/帮助", "/开房", "我想看/打牌帮助", "/打牌帮助一下", "/ygo helper"):
+            assert not re.match(pattern, text), text
+
+        context.send.text = AsyncMock(return_value=True)
+        handled, note, level = await instance.cmd_help(stream_id="qq-group-123", group_id="123")
+        assert handled and level == 1 and "已发送" in note
+        context.send.text.assert_awaited_once()
+        message, target = context.send.text.call_args.args
+        assert target == "qq-group-123"
+        for usage in ("/开房", "/查房", "/加卡组", "/固定卡组 随机", "管理员", "全局共享"):
+            assert usage in message
+        assert context.llm.calls == []
+
+        context.send.text.reset_mock()
+        context.send.text.return_value = False
+        handled, note, _ = await instance.cmd_help(stream_id="qq-group-456")
+        assert not handled and "失败" in note
+        assert context.send.text.call_args.args[1] == "qq-group-456"
+
+
 async def test_start_command_reports_problem_instead_of_silence() -> None:
     """`/开房` 要能不走模型直接开局；配置不全时把原因发到群里，而不是静默失败。"""
 
@@ -1906,14 +1961,14 @@ async def test_start_command_reports_problem_instead_of_silence() -> None:
         await instance.on_load()
         try:
             # 没配路径：指令要把「没配好」的原因发出去
-            handled, reason, _level = await instance.cmd_start(stream_id="s1", group_id="111")
+            handled, reason, _level = await instance.cmd_start(text="/开房", stream_id="s1", group_id="111")
             assert handled is True
             assert context.send.messages, "失败原因必须发到群里，否则群里只看到命令被吃掉"
             assert "没配好" in context.send.messages[-1] or "未填写" in context.send.messages[-1]
             assert "没配好" in reason or "未填写" in reason, reason
 
-            # 平台参数是可选的说法微调，写错/不写都不该报错
-            for text in ("/开房", "/开房 ygomobile", "/开房 随便写的", "/开局"):
+            # 平台参数可省略，完整命令支持明确指定客户端。
+            for text in ("/开房", "/开房 ygomobile", "/开局"):
                 handled, _reason, _level = await instance.cmd_start(
                     text=text, stream_id="s1", group_id="111"
                 )
@@ -2132,6 +2187,32 @@ async def test_llm_section_reaches_summary_and_decision_calls() -> None:
             await instance.on_unload()
 
 
+async def test_default_llm_calls_use_utils_task_instead_of_empty_or_model_name() -> None:
+    """按真实宿主的任务名契约拒绝空串；预览/预热/决策仍须成功。"""
+
+    if not _sdk_available():
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        instance, context = make_plugin(Path(directory))
+        calls = []
+
+        async def generate(prompt, *, model, **kwargs):
+            calls.append(model)
+            if model != "utils":
+                return {"success": False, "error": f"未找到名为 `{model}` 的模型配置"}
+            return {"success": True, "response": "1"}
+
+        context.llm.generate = generate
+        deck = Path(directory) / "probe.ydk"
+        deck.write_text("#main\n89631139\n#extra\n!side\n", encoding="utf-8")
+        preview = await instance._preview_room_deck(deck)
+        assert preview is not None and preview.status == "completed"
+        await instance._warmup_brain("probe")
+        assert await instance._brain_generate("只回复1") == "1"
+        assert await instance._write_summary("回合数 1", {"turns": 1, "winner_is_self": False}) == "1"
+        assert calls == ["utils"] * 4
+
+
 async def test_summary_times_out_instead_of_hanging_the_announcement() -> None:
     """总结卡住时要按 `llm.summary_timeout_ms` 收手（返回空串让播报退化），不能一直挂着。"""
 
@@ -2318,12 +2399,13 @@ async def test_qq_deck_file_handler_imports(tmp_path: Path) -> None:
     """ON_MESSAGE 收到 .ydk 文件后导入并回执，且不再交给模型。"""
 
     import base64
-    instance, context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk").read_text(
-            encoding="utf-8"
-        )
         message = {
             "raw_message": [
                 {"type": "file", "data": {"name": "qq蓝眼.ydk", "base64": base64.b64encode(ydk.encode()).decode()}}
@@ -2343,12 +2425,13 @@ async def test_qq_deck_file_hook_aborts_and_imports(tmp_path: Path) -> None:
     """真正生效的 before_process Hook：.ydk 命中后 abort，不再进入模型。"""
 
     import base64
-    instance, context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk").read_text(
-            encoding="utf-8"
-        )
         message = {
             "raw_message": [
                 {"type": "file", "data": {"name": "hook蓝眼.ydk", "base64": base64.b64encode(ydk.encode()).decode()}}
@@ -2369,12 +2452,14 @@ async def test_qq_deck_file_hook_aborts_and_imports(tmp_path: Path) -> None:
 async def test_schedule_deck_import_uses_same_path_as_command(tmp_path: Path) -> None:
     """面板导入走 /加卡组 同一份逻辑：合法 .ydk 能进池，坏文本给出可读错误。"""
 
-    instance, _context = make_plugin(tmp_path / "data")
+    cdb, ydk = make_import_fixture(tmp_path)
+    instance, _context = make_plugin(
+        tmp_path / "data",
+        {"plugin": {"config_version": "1.8.0"}, "paths": {"cards_cdb": str(cdb)}},
+    )
     await instance.on_load()
     try:
-        ydk = (Path(__file__).resolve().parent.parent / "clients/windbot/Decks/AI_BlueEyes.ydk")
-        assert ydk.is_file(), ydk
-        message = await instance._deck_import(ydk.read_text(encoding="utf-8"), "面板导入测试")
+        message = await instance._deck_import(ydk, "面板导入测试")
         assert "已收下" in message, message
         assert any(deck.display_name == "面板导入测试" for deck in instance._deck_pool.list_decks(""))
 
@@ -2408,11 +2493,15 @@ async def test_wait_deck_accepted_distinguishes_rejection(tmp_path: Path) -> Non
 async def test_remote_full_control_wires_brain_flags(tmp_path: Path) -> None:
     """公共服模式下，idle 全权开关要真的把 BrainFile/BrainIdle/BrainFull/Budget 传进会话。"""
 
+    # 本例只检查标志传递，用独立卡表，不依赖未入库的 WindBot 资源。
+    windbot = tmp_path / "windbot"
+    (windbot / "Decks").mkdir(parents=True)
+    (windbot / "Decks/AI_BlueEyes.ydk").write_text("#main\n89631139\n#extra\n!side\n", encoding="utf-8")
     instance, _context = make_plugin(
         tmp_path / "data",
         {
             "plugin": {"enabled": True, "config_version": "1.7.0"},
-            "remote": {"enabled": True, "host": "mygo.superpre.pro", "port": 888},
+            "remote": {"enabled": True, "host": "mygo.superpre.pro", "port": 888, "windbot_dir": str(windbot), "filter_banlist": False},
             "duel": {"brain_idle_choice": True, "brain_max_idle_per_turn": 17},
         },
     )
@@ -2438,28 +2527,37 @@ async def test_review_decisions_writes_lessons(tmp_path: Path) -> None:
 
     instance, context = make_plugin(tmp_path / "data")
     instance._lessons = LessonStore(tmp_path / "lessons.db")
-    context.llm.reply = (
-        '{"lessons":[{"situation":"对手只有一只怪","mistake":"先进了战阶",'
-        '"fix":"先用效果遮蒙者再进战阶","tags":["阻抗"],"confidence":0.8}]}'
-    )
-    fake_bridge = SimpleNamespace(
-        history=lambda: [
-            {
-                "kind": "idle_action",
-                "question": {"turn": "2", "option": "1. 进入战斗阶段", "my_lp": "8000"},
-                "answer": "1",
-            }
-        ]
-    )
-    instance._brains["s1"] = (fake_bridge, None)  # type: ignore[assignment]
-
+    from test_decision_review import decision, response
+    context.llm.reply = response()
+    fake_bridge = SimpleNamespace(audited_history=lambda: [{**decision(), 'execution': {'status':'client_selection_submitted','server_acceptance_confirmed':False}}])
+    instance._brains["s1"] = (fake_bridge, None)
     text = await instance._review_decisions(
         "s1", {"deck_name": "彩虹", "winner_is_self": False, "turns": 3}, ["测试复述"]
     )
-    assert "效果遮蒙者" in text
-    hits = instance._lessons.search("遮蒙者", deck="彩虹")
-    assert hits and "效果遮蒙者" in hits[0].lesson
-    assert context.llm.calls and context.llm.calls[-1]["model"] == ""
+    assert "D10" in text and "启动资源" in text and "建议" in text
+    hits = instance._lessons.search("启动资源", deck="彩虹")
+    assert hits and hits[0].validated
+    assert context.llm.calls[-1]["model"] == "utils"
+    assert instance._lessons.latest_review("s1")["learned"] == 1
+    await instance.cmd_review(stream_id="s1")
+    assert "D10" in context.send.messages[-1]
+    await instance.cmd_review(stream_id="another-group")
+    assert "暂无对局复盘" in context.send.messages[-1]
+
+
+async def test_review_failure_is_saved_without_inventing_lessons(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from duel.lessons import LessonStore
+    from test_decision_review import decision
+    instance, context = make_plugin(tmp_path / "data")
+    instance._lessons = LessonStore(tmp_path / "lessons.db")
+    instance._brains["s1"] = (SimpleNamespace(audited_history=lambda: [{**decision(), 'execution': {'status':'client_selection_submitted','server_acceptance_confirmed':False}}]), None)
+    context.llm.fail = True
+    text = await instance._review_decisions("s1", {"deck_name": "龙女仆"}, [])
+    assert "未返回有效报告" in text
+    saved = instance._lessons.latest_review("s1")
+    assert saved["status"] == "model_unavailable" and len(saved["evidence"]) == 1
+    assert not instance._lessons.search("", deck="龙女仆")
 
 
 def test_open_message_default_has_no_bot_name(tmp_path: Path) -> None:

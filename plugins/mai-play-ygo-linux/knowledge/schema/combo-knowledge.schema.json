@@ -1,0 +1,643 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Version-bound Combo knowledge and guided route plans 1.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "enabled",
+    "mode",
+    "revision",
+    "card_database_sha256",
+    "cards",
+    "rules",
+    "recipes"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "mode": {
+      "const": "advisory"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "card_database_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "cards": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "fingerprint"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\u0000-\\u001f]+$"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "pattern": "^[^\\u0000-\\u001f]+$"
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "priority",
+          "kinds",
+          "turn_player",
+          "phases",
+          "entry",
+          "uses",
+          "steps",
+          "guards",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\u0000-\\u001f]+$"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 9,
+            "items": {
+              "enum": [
+                "idle_action",
+                "select_card",
+                "select_option",
+                "select_yesno",
+                "select_effectyn",
+                "chain_choice",
+                "negate_gate",
+                "battle_action",
+                "select_sum",
+                "chain_action",
+                "sort_chain"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "turn_player": {
+            "enum": [
+              "self",
+              "opponent",
+              "either"
+            ]
+          },
+          "phases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                16,
+                32,
+                64,
+                128,
+                256,
+                512
+              ]
+            },
+            "uniqueItems": true
+          },
+          "entry": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cards",
+                "zones",
+                "min"
+              ],
+              "properties": {
+                "cards": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                  },
+                  "uniqueItems": true
+                },
+                "zones": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "enum": [
+                      "hand",
+                      "mine",
+                      "my_spell"
+                    ]
+                  },
+                  "uniqueItems": true
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              }
+            }
+          },
+          "uses": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "uniqueItems": true
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f]+$"
+            }
+          },
+          "guards": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f]+$"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "maxLength": 160,
+              "pattern": "^https://www\\.db\\.yugioh-card\\.com/yugiohdb/"
+            }
+          },
+          "plan": {
+            "$ref": "#/$defs/plan"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "not"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cards": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                  },
+                  "maxItems": 32,
+                  "minItems": 1
+                },
+                "zones": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "hand",
+                      "monster",
+                      "spell",
+                      "grave",
+                      "banished"
+                    ]
+                  }
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "refs",
+                "zones",
+                "min",
+                "max"
+              ]
+            }
+          },
+          "required": [
+            "cards"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  16,
+                  32,
+                  64,
+                  128,
+                  256,
+                  512
+                ]
+              },
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "phases"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chain_empty": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "chain_empty"
+          ]
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "idle_action",
+              "chain_action",
+              "select_effectyn",
+              "select_card"
+            ]
+          }
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "operation": {
+          "enum": [
+            "",
+            "Summon",
+            "SpSummon",
+            "Activate",
+            "SetSpell"
+          ]
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647
+          },
+          "maxItems": 8
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32,
+              64
+            ]
+          },
+          "maxItems": 32
+        },
+        "descriptions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647
+          },
+          "maxItems": 8
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
+        "confirm": {
+          "$ref": "#/$defs/condition"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kinds",
+        "cards",
+        "operation",
+        "source",
+        "hints",
+        "locations",
+        "descriptions",
+        "when",
+        "confirm",
+        "optional"
+      ]
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "requires": {
+          "$ref": "#/$defs/condition"
+        },
+        "complete": {
+          "$ref": "#/$defs/condition"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "maxItems": 12
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "$ref": "#/$defs/condition"
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "when",
+              "next"
+            ]
+          },
+          "maxItems": 4
+        },
+        "next": {
+          "type": "string"
+        },
+        "on_blocked": {
+          "type": "string"
+        },
+        "protect": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "requires",
+        "complete",
+        "actions",
+        "branches",
+        "next",
+        "on_blocked",
+        "protect"
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/condition"
+        },
+        "start": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "required": [
+        "entry",
+        "start",
+        "nodes"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.1.0"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "required": [
+                "plan"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "not": {
+                "required": [
+                  "plan"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "success": true,
+  "idle": 1,
+  "yesno": 1,
+  "selected_codes": [
+    32600024,
+    15848542
+  ],
+  "windbot_sha256": "703476260a7f10c7844b6097facc082b7a0845d606dbb717d211c5bdce7e1543",
+  "stats": {
+    "asked": 3,
+    "answered": 3,
+    "cached": 0,
+    "timed_out": 0,
+    "failed": 0,
+    "unsupported": 0,
+    "knowledge_injected": 3,
+    "kind_idle_action": 1,
+    "kind_select_card": 1,
+    "kind_select_yesno": 1
+  },
+  "samples": [
+    {
+      "kind": "idle_action",
+      "knowledge_present": true
+    },
+    {
+      "kind": "select_card",
+      "knowledge_present": true
+    },
+    {
+      "kind": "select_yesno",
+      "knowledge_present": true
+    }
+  ],
+  "knowledge_revision": "58341ffe3b8dc70eb2b14de69520486fe98484fdd7ba7c429442a69415ace647",
+  "model_calls": 0,
+  "game_server_connections": 0
+}

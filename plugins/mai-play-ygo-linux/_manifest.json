@@ -1,9 +1,9 @@
 {
   "manifest_version": 2,
-  "version": "1.1.0",
+  "version": "1.2.27",
   "id": "mai-play-ygo-linux",
   "name": "麦麦玩游戏王（Linux / 公共服）",
-  "description": "在 Linux 上让麦麦连现成的 YGOPro 公共服打牌：默认连 mygo.superpre.pro:888（协议 0x1362），用随机房间密码占房主，群友在 MDPro3 里选同一台服务器、输同一个密码加入，人齐后麦麦自动开始；不需要把任何本地端口映射到宿主机。也支持本地开房模式：用 MDPro3 的 libygoserver.so（0x1361）加自带 WindBot 起本地房间（需要映射闸门端口）。公共服会按自己的禁限卡表检查卡组，插件开局前会按本机 lflist.conf 剔禁卡、截断限量、补满 40 张主卡组，避免带禁卡被服务器踢出。另带 LLM 全权出牌（可单独配置出牌/复盘模型，留空跟 utils）、赛后复盘与可检索知识库、查卡、发卡图、卡组池、/查房 棋盘图与一个本机只读面板（默认 127.0.0.1:17912，含详细使用说明）；训练台默认关闭。随包 libygoserver 来自 MDPro3（GPL-3.0）、WindBot 来自 IceYGO/windbot（MIT，含 0x1361 与 0x1362 两份），卡库/脚本/卡表为社区资料，来源见 clients/ 下各 README。",
+  "description": "在 Linux 上通过 WindBot 与群友进行游戏王对战，支持公共服和 MDPro3 libygoserver 本地房间。提供 LLM 出牌、实时局面、复盘、卡组管理与 OCG 卡查、随机一卡、卡运、猜卡、卡价和饼图；命令与模型工具均可触发，共用小蓝卡组池。发送 /打牌帮助 或 /ocg帮助 查看指令。",
   "author": {
     "name": "erhan111119",
     "url": "https://github.com/erhan111119"
@@ -28,6 +28,10 @@
   "capabilities": [
     "send.text",
     "send.image",
+    "send.hybrid",
+    "send.forward",
+    "config.get",
+    "api.call",
     "llm.generate",
     "llm.generate_with_tools",
     "maisaka.context.append",

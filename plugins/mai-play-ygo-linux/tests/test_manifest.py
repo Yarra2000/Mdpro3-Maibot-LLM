@@ -109,6 +109,10 @@ def test_no_capability_used_but_never_declared_by_hallucination() -> None:
         # 查房出图（2026-10-07）：宿主渲染 HTML → PNG，再把图发到群里
         "render.html2png",
         "send.image",
+        "send.hybrid",
+        "send.forward",
+        "config.get",
+        "api.call",
     }, (
         f"清单声明了意料之外的能力：{sorted(declared)}，请确认代码真的会用"
     )
@@ -165,11 +169,13 @@ def test_config_model_builds_and_matches_toml() -> None:
     # 出厂默认写一个厂商模型名，在别的机器上一上来就会"未找到名为 xxx 的模型"。
     # 1.6.0 起 `[llm]` 多一个 search_model（写脚本前联网查资料用；默认留空＝不联网）；
     # 1.7.0 起再加 search_rounds（>0 时给写作模型一个 web_search 工具，自己多轮检索）。
-    assert defaults.plugin.config_version == "1.7.0"
+    # 1.8.0 新增可选 Combo 知识；默认关闭，老配置继续按原流程运行。
+    # 1.9.0 新增开局全卡组预览，沿用已有模型配置。
+    assert defaults.plugin.config_version == "1.9.0"
 
     with (_PLUGIN_ROOT / "config.toml.example").open("rb") as handle:
         toml_data = tomllib.load(handle)
-    assert set(toml_data) >= {"plugin", "paths", "duel", "llm", "training", "webui", "wiki"}, (
+    assert set(toml_data) >= {"plugin", "paths", "duel", "llm", "training", "webui", "wiki", "combo_knowledge"}, (
         "配置模板缺少必要的配置节"
     )
     assert toml_data["plugin"]["config_version"] == defaults.plugin.config_version, (
@@ -179,7 +185,7 @@ def test_config_model_builds_and_matches_toml() -> None:
     # 模板里出现的键必须在模型里有对应字段，否则是写错了名字
     model_fields = set(config_model.model_fields)
     assert set(toml_data) <= model_fields, f"配置模板存在模型里没有的节：{set(toml_data) - model_fields}"
-    for section in ("paths", "duel", "llm", "training", "webui", "wiki"):
+    for section in ("paths", "duel", "llm", "training", "webui", "wiki", "combo_knowledge"):
         section_model = config_model.model_fields[section].annotation
         assert section_model is not None
         assert set(toml_data[section]) <= set(section_model.model_fields), (
@@ -281,7 +287,7 @@ def test_plugin_exposes_expected_tools() -> None:
 
     # 卡组管理的指令必须注册出来，且破坏性操作要声明管理员权限
     commands = {item["name"]: item for item in components if item.get("type") == "COMMAND"}
-    for expected in ("ygo_cmd_deck_list", "ygo_cmd_deck_add", "ygo_cmd_deck_delete", "ygo_cmd_deck_fix"):
+    for expected in ("ygo_cmd_help", "ygo_cmd_deck_list", "ygo_cmd_deck_add", "ygo_cmd_deck_delete", "ygo_cmd_deck_fix"):
         assert expected in commands, f"缺少指令 {expected}，实际有 {sorted(commands)}"
     # 只留核心功能（2026-10-07 用户口径）：训练调优 / AI 打牌 / 复盘这几条指令已经删掉，
     # 不该再被注册出来（模型或群友都不该看到入口）
@@ -373,13 +379,13 @@ def test_linux_runtime_is_declared_in_manifest_and_readme() -> None:
     assert "不依赖 Wine" in readme
 
 
-def test_packaged_binaries_have_a_licensing_stance() -> None:
-    """随包二进制/卡库的许可要有明确结论，不能只写"请自行判断"。"""
+def test_external_clients_have_a_licensing_stance() -> None:
+    """源码仓库保留外部客户端的来源和许可说明，不要求二进制在仓库内。"""
 
     readme = (_PLUGIN_ROOT / "README.md").read_text(encoding="utf-8")
     assert "许可与随包内容" in readme, "README 要写明随包内容的许可结论"
     assert "cards.cdb" in readme and "GPL-3.0" in readme and "GPL-2.0" in readme and "MIT" in readme
-    for relative in ("clients/ygopro/README.md", "clients/windbot/README.md"):
+    for relative in ("clients/ygopro/README.md", "dependency-notes/windbot-local.original.md"):
         text = (_PLUGIN_ROOT / relative).read_text(encoding="utf-8")
         assert "cards.cdb" in text or "WindBot" in text
     assert "MDPro3" in (_PLUGIN_ROOT / "clients/ygopro/README.md").read_text(encoding="utf-8")

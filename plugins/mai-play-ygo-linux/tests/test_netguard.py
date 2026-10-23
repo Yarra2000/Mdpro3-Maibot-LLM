@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List
+from unittest.mock import patch
 
 import sys
 
@@ -84,7 +85,9 @@ def test_public_addresses_pass() -> None:
 
     assert is_public_host("8.8.8.8")
     assert is_public_host("1.1.1.1")
-    assert validate_url("https://example.com/search") == "https://example.com/search"
+    # 域名解析使用固定公网地址，测试不受本机代理/DNS 环境影响。
+    with patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]):
+        assert validate_url("https://example.com/search") == "https://example.com/search"
 
 
 def test_redirect_limit_is_small() -> None:
@@ -110,12 +113,17 @@ def test_connect_time_check_blocks_private_target() -> None:
             self.sock = None
             self._tunnel_host = None
 
-    for host in ("localhost", "127.0.0.1", "169.254.169.254", "192.168.1.1", "[::1]"):
-        try:
-            _pinned_connect(_FakeConnection(host), allow_private_host=False)
-        except UnsafeUrlError:
-            continue
-        raise AssertionError(f"{host} 应当在连接前被拦下")
+    # HTTPConnection.host 已去掉 IPv6 方括号；固定解析结果，避免平台 DNS 差异。
+    for host in ("localhost", "127.0.0.1", "169.254.169.254", "192.168.1.1", "::1"):
+        address = "127.0.0.1" if host == "localhost" else host
+        infos = [(10, 1, 6, "", (address, 80, 0, 0))] if ":" in address else [(2, 1, 6, "", (address, 80))]
+        with patch("socket.getaddrinfo", return_value=infos), patch("socket.socket") as create_socket:
+            try:
+                _pinned_connect(_FakeConnection(host), allow_private_host=False)
+            except UnsafeUrlError:
+                create_socket.assert_not_called()
+            else:
+                raise AssertionError(f"{host} 应当在连接前被拦下")
 
     # 走代理隧道时目标地址校验不到，必须明确拒绝而不是照常连
     tunnel = _FakeConnection("127.0.0.1")

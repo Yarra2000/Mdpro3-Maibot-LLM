@@ -13,5 +13,7 @@ logs/
 data/
 backups/
 *.log
+*.decisions.jsonl
+*.trace.jsonl
 .DS_Store
 Thumbs.db

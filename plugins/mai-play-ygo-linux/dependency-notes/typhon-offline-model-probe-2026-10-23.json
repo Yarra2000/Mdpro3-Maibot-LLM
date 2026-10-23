@@ -1,0 +1,38 @@
+{
+  "scope": "partial observed selection only; not a full-state game or win-rate comparison",
+  "model_id": "deepseek-flash",
+  "results": [
+    {
+      "variant": "baseline",
+      "answer": "1",
+      "seconds": 0.89,
+      "prompt_sha256": "dc1c016d0546492abe3bc25e54c416911bc8808fc39241d88abd0cf8e6405001"
+    },
+    {
+      "variant": "updated",
+      "answer": "2",
+      "seconds": 0.835,
+      "prompt_sha256": "2b568bb4d7cc741ebc42d48dafe1fb09c841188025718c395698a6f49b18038e"
+    }
+  ],
+  "provider_requests": 2,
+  "chat_messages_sent": 0,
+  "rooms_opened": 0,
+  "baseline_commit": "85607678611235e960b0c07bf8c9754aa0f2a42d",
+  "updated_prompt_commit": "12186b6c104825c3173a4f011ee567a42aa9029e",
+  "fixture": "tests/fixtures/typhon-self-bounce-2026-10-23.json",
+  "fixture_sha256_lf": "7f71a34f0430b87a1e33aad26cbeeef85c3e4d84da1db6a84367204dd7280bb2",
+  "baseline_choice": {
+    "index": 1,
+    "card": 93039339,
+    "name": "灾厄之星 提·丰",
+    "controller": 0
+  },
+  "updated_choice": {
+    "index": 2,
+    "card": 41232647,
+    "name": "半龙女仆·龙女管家",
+    "controller": 1
+  },
+  "limits": "One request per variant, same configured endpoint, temperature=0, max_tokens=256. Partial observed options plus current card texts; historical full board unavailable. No statistical or optimal-play/win-rate claim. No game response sent."
+}

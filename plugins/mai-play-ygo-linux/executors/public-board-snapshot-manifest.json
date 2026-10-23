@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "snapshot_version": 1,
+  "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
+  "patch_sha256": "00f250b4865fca0b54d6cc75087878da5be99f007ffc589a38470df890b2ac5c",
+  "files": [
+    {
+      "path": "Game/AI/BrainState.cs",
+      "before_sha256_lf": null,
+      "sha256_lf": "d3c562d1fb3b724e66597a2ec588411a63aadc44e3f6a43a5d61b7ea4b3e3748"
+    },
+    {
+      "path": "Game/AI/MaiBotBrain.cs",
+      "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
+      "sha256_lf": "f2937fb0b9b560d005d1f3da342574f7ddeb222880bc90750c39f1cfb4a9620c"
+    },
+    {
+      "path": "Game/ClientCard.cs",
+      "before_sha256_lf": "4ee3a25f96f0e3b817f1d041506bc08654798787d6ebcf1aeef9e17aad4a03fe",
+      "sha256_lf": "53741194500f9278922f8e4ed7ceafeec6b6dbcf2127d6d67e1c79112cd79238"
+    },
+    {
+      "path": "Game/GameAI.cs",
+      "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
+      "sha256_lf": "ed577a1ff285d296b512b38d01d740a7d9e19b2bbe93cbf8d5f1a11f97de38a4"
+    },
+    {
+      "path": "Game/GameBehavior.cs",
+      "before_sha256_lf": "a2823f3b7db65747503123843152baae6338ab26b0e3433e88c79854365a493a",
+      "sha256_lf": "dde0a3f313680abc761770063bf794c97ff6e1b8904ba65aaac0a412bf731c2d"
+    },
+    {
+      "path": "Game/AI/DecisionTrace.cs",
+      "before_sha256_lf": null,
+      "sha256_lf": "8621c163844c254c7f6a3fa1c29acc0cd133053ff4268f69d21b0b9062cc7f4f"
+    },
+    {
+      "path": "YGOSharp.Network/YGOClient.cs",
+      "before_sha256_lf": "120f469b374877d220fd46ee3adcf1e87a2a5e027bc9de8bb6a139109bf18c6a",
+      "sha256_lf": "570b0587bd0bea8fc38148adb939626dd1299655f1f505b42745385f27a508fd"
+    }
+  ],
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "target_framework": "net8.0",
+  "notes": "State schema v1 with bounded per-game question, client answer, selection and queued wire receipts. Wire submission is not server acceptance."
+}

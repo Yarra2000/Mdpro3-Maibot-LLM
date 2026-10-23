@@ -1,0 +1,1114 @@
+diff --git a/Game/AI/BrainState.cs b/Game/AI/BrainState.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/BrainState.cs
+@@ -0,0 +1,274 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Runtime.CompilerServices;
++using System.Text.Json;
++using WindBot.Game;
++using YGOSharp.OCGWrapper.Enums;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>每次问模型时从客户端状态取快照；历史只保存事件当时已知的值。</summary>
++    public static class BrainState
++    {
++        private sealed class Observation
++        {
++            internal int Sequence;
++            internal int? FirstPlayer;
++            internal readonly List<Dictionary<string, object>> Events = new List<Dictionary<string, object>>();
++            internal int[] LastLifePoints;
++        }
++
++        private static readonly ConditionalWeakTable<Duel, Observation> Observations = new ConditionalWeakTable<Duel, Observation>();
++        private static readonly HashSet<string> ContextKeys = new HashSet<string>
++        {
++            "state", "turn", "phase", "my_phase", "my_lp", "opp_lp", "hand", "mine", "my_spell", "theirs", "their_spell",
++            "grave_mine", "grave_theirs", "banish_mine", "banish_theirs", "chain", "chain_depth", "their_seen",
++            "last_summon", "last_summon_player"
++        };
++
++        public static void Reset(Duel duel)
++        {
++            if (duel != null)
++                Observations.Remove(duel);
++        }
++
++        /// <summary>Only call after MSG_START has set IsFirst; lobby seats and requested choices are not authoritative.</summary>
++        public static void ConfirmTurnOrder(Duel duel)
++        {
++            if (duel != null)
++                Get(duel).FirstPlayer = duel.IsFirst ? 0 : 1;
++        }
++
++        private static Observation Get(Duel duel)
++        {
++            return Observations.GetValue(duel, key => new Observation());
++        }
++
++        public static void Note(Duel duel, string kind, int player, ClientCard card = null)
++        {
++            if (duel == null)
++                return;
++            Observation log = Get(duel);
++            Dictionary<string, object> item = new Dictionary<string, object>
++            {
++                { "seq", ++log.Sequence }, { "kind", kind }, { "player", player },
++                { "turn", duel.Turn }, { "phase", (int)duel.Phase }
++            };
++            if (card != null && (player == 0 || player == 1))
++            {
++                string zone = ZoneName(card.Location);
++                // 发动消息本身公开了发动卡；移动、盖放和抽牌不能借此公开身份。
++                item["card"] = Card(card, player, zone, card.Sequence, kind == "chain_activated");
++            }
++            log.Events.Add(item);
++            if (log.Events.Count > 12)
++                log.Events.RemoveAt(0);
++        }
++
++        public static void NoteMove(Duel duel, ClientCard card, int previousPlayer, int previousLocation, int player, int location)
++        {
++            Note(duel, "move", player, card);
++            if (duel == null)
++                return;
++            Dictionary<string, object> item = Get(duel).Events.Last();
++            item["from_player"] = previousPlayer;
++            item["from_zone"] = ZoneName((CardLocation)previousLocation);
++            item["to_zone"] = ZoneName((CardLocation)location);
++        }
++
++        private static string ZoneName(CardLocation location)
++        {
++            switch (location)
++            {
++                case CardLocation.Hand: return "hand";
++                case CardLocation.MonsterZone: return "monster";
++                case CardLocation.SpellZone: return "spell";
++                case CardLocation.Grave: return "grave";
++                case CardLocation.Removed: return "banished";
++                case CardLocation.Extra: return "extra_faceup";
++                case CardLocation.Deck: return "deck";
++                case CardLocation.Overlay: return "overlay";
++                default: return "none";
++            }
++        }
++
++        private static bool Visible(ClientCard card, int player, string zone)
++        {
++            if (card == null || card.Id <= 0 || zone == "deck" || zone == "none" || zone == "overlay")
++                return false;
++            if (zone == "grave")
++                return true;
++            if (zone == "extra_faceup")
++                return card.IsFaceup();
++            if (player == 0)
++                return true;
++            return zone != "hand" && card.IsFaceup();
++        }
++
++        private static Dictionary<string, object> Card(ClientCard card, int player, string zone, int sequence, bool activation = false)
++        {
++            bool known = card.Id > 0 && (activation || Visible(card, player, zone));
++            Dictionary<string, object> result = new Dictionary<string, object>
++            {
++                { "zone", zone }, { "controller", player }, { "sequence", sequence },
++                { "position", card.Position }, { "known", known }, { "code", known ? card.Id : 0 }
++            };
++            if (!known)
++                return result; // 即使 ClientCard 缓存过旧卡号，也不把隐藏卡的属性带出去。
++            result["name"] = card.Name ?? "";
++            result["owner"] = card.Owner == 0 || card.Owner == 1 ? card.Owner : -1;
++            result["attack"] = Queried(card, Query.Attack) ? (object)card.Attack : null;
++            result["defense"] = Queried(card, Query.Defence) ? (object)card.Defense : null;
++            result["level"] = Queried(card, Query.Level) ? (object)card.Level : null;
++            result["rank"] = Queried(card, Query.Rank) ? (object)card.Rank : null;
++            result["link"] = Queried(card, Query.Link) ? (object)card.LinkCount : null;
++            result["lscale"] = Queried(card, Query.LScale) ? (object)card.LScale : null;
++            result["rscale"] = Queried(card, Query.RScale) ? (object)card.RScale : null;
++            result["disabled"] = Queried(card, Query.Status) ? (object)(card.Disabled != 0) : null;
++            result["attacked"] = card.Attacked;
++            result["special_summoned"] = card.IsSpecialSummoned;
++            result["overlays"] = Queried(card, Query.OverlayCard) ? (object)card.Overlays.ToArray() : null;
++            result["counters"] = card.CountersKnown ? (object)card.Counters.OrderBy(pair => pair.Key).Select(pair => new Dictionary<string, int> { { "type", pair.Key }, { "count", pair.Value } }).ToArray() : null;
++            return result;
++        }
++
++        private static bool Queried(ClientCard card, Query query)
++        {
++            return (card.ObservedQueryFlags & (int)query) != 0;
++        }
++
++        private static List<Dictionary<string, object>> Zone(IList<ClientCard> cards, int player, string zone)
++        {
++            List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
++            if (cards == null || player == 1 && zone == "hand")
++                return result;
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                if (card != null && (zone != "extra_faceup" || card.IsFaceup()))
++                    result.Add(Card(card, player, zone, i));
++            }
++            return result;
++        }
++
++        private static object Count(IList<ClientCard> cards)
++        {
++            return cards == null ? null : (object)cards.Count(card => card != null);
++        }
++
++        private static Dictionary<string, object> Player(ClientField field, int player)
++        {
++            return new Dictionary<string, object>
++            {
++                { "side", player }, { "lp", field == null ? null : (object)field.LifePoints },
++                { "counts", new Dictionary<string, object>
++                    {
++                        { "hand", Count(field == null ? null : field.Hand) },
++                        { "deck", Count(field == null ? null : field.Deck) },
++                        { "extra", Count(field == null ? null : field.ExtraDeck) },
++                        { "monster", Count(field == null ? null : field.MonsterZone) },
++                        { "spell", Count(field == null ? null : field.SpellZone) },
++                        { "grave", Count(field == null ? null : field.Graveyard) },
++                        { "banished", Count(field == null ? null : field.Banished) }
++                    }
++                },
++                { "zones", new Dictionary<string, object>
++                    {
++                        { "hand", Zone(field == null ? null : field.Hand, player, "hand") },
++                        { "monster", Zone(field == null ? null : field.MonsterZone, player, "monster") },
++                        { "spell", Zone(field == null ? null : field.SpellZone, player, "spell") },
++                        { "grave", Zone(field == null ? null : field.Graveyard, player, "grave") },
++                        { "banished", Zone(field == null ? null : field.Banished, player, "banished") },
++                        { "extra_faceup", Zone(field == null ? null : field.ExtraDeck, player, "extra_faceup") }
++                    }
++                }
++            };
++        }
++
++        public static string Capture(Duel duel)
++        {
++            if (duel == null)
++                return null;
++            Observation log = Get(duel);
++            int[] life = duel.Fields.Select(field => field == null ? -1 : field.LifePoints).ToArray();
++            if (log.LastLifePoints != null)
++            {
++                for (int i = 0; i < 2; ++i)
++                {
++                    if (life[i] >= 0 && log.LastLifePoints[i] >= 0 && life[i] != log.LastLifePoints[i])
++                    {
++                        Note(duel, "lp_change", i);
++                        log.Events.Last()["delta"] = life[i] - log.LastLifePoints[i];
++                    }
++                }
++            }
++            log.LastLifePoints = life;
++            List<Dictionary<string, object>> chain = new List<Dictionary<string, object>>();
++            if (duel.CurrentChainInfo != null)
++            {
++                foreach (ChainInfo info in duel.CurrentChainInfo)
++                {
++                    if (info != null)
++                        chain.Add(new Dictionary<string, object> { { "code", info.ActivateId }, { "player", info.ActivatePlayer }, { "location", (int)info.ActivateLocation }, { "sequence", info.ActivateSequence }, { "description", info.ActivateDescription } });
++                }
++            }
++            return JsonSerializer.Serialize(new Dictionary<string, object>
++            {
++                { "version", 1 }, { "turn", duel.Turn }, { "turn_player", duel.Player }, { "first_player", log.FirstPlayer }, { "phase", (int)duel.Phase },
++                { "chain_depth", duel.CurrentChain == null ? 0 : duel.CurrentChain.Count },
++                { "solving_chain_index", duel.SolvingChainIndex }, { "chain", chain },
++                { "players", new object[] { Player(duel.Fields[0], 0), Player(duel.Fields[1], 1) } },
++                { "event_seq", log.Sequence }, { "events", log.Events.ToArray() }
++            });
++        }
++
++        /// <summary>所有问答入口共用；替换旧局面行，旧版 Python 也只能读到安全的区域摘要。</summary>
++        public static void Append(List<string> lines, Duel duel)
++        {
++            lines.RemoveAll(line => ContextKeys.Contains(line.Split('=')[0]));
++            string state = Capture(duel);
++            if (state == null)
++                return;
++            lines.Add("state=" + state);
++            lines.Add("turn=" + duel.Turn);
++            lines.Add("phase=" + (int)duel.Phase);
++            lines.Add("my_phase=" + (duel.Player == 0 ? "1" : "0"));
++            for (int player = 0; player < 2; ++player)
++            {
++                ClientField field = duel.Fields[player];
++                if (field == null)
++                    continue;
++                lines.Add((player == 0 ? "my_lp=" : "opp_lp=") + field.LifePoints);
++                string[] prefixes = player == 0 ? new string[] { "hand", "mine", "my_spell" } : new string[] { "", "theirs", "their_spell" };
++                IList<ClientCard>[] zones = new IList<ClientCard>[] { field.Hand, field.MonsterZone, field.SpellZone };
++                string[] names = new string[] { "hand", "monster", "spell" };
++                for (int i = 0; i < zones.Length; ++i)
++                {
++                    if (prefixes[i] == "" || zones[i] == null)
++                        continue;
++                    List<Dictionary<string, object>> cards = Zone(zones[i], player, names[i]);
++                    if (cards.Count == 0)
++                        lines.Add(prefixes[i] + "=（空）");
++                    foreach (Dictionary<string, object> card in cards)
++                    {
++                        bool known = (bool)card["known"];
++                        string name = known ? ((string)card["name"]).Replace("\n", " ").Replace("\r", " ").Replace(";", " ") : "未知盖卡";
++                        lines.Add(prefixes[i] + "=" + card["code"] + ";" + name + ";" + (known ? card["attack"] : null) + ";" + (known ? card["defense"] : null) + ";" + card["position"]);
++                    }
++                }
++                lines.Add((player == 0 ? "grave_mine=" : "grave_theirs=") + Count(field.Graveyard));
++                lines.Add((player == 0 ? "banish_mine=" : "banish_theirs=") + Count(field.Banished));
++            }
++            lines.Add("chain_depth=" + (duel.CurrentChain == null ? 0 : duel.CurrentChain.Count));
++            if (duel.CurrentChainInfo != null)
++            {
++                foreach (ChainInfo info in duel.CurrentChainInfo)
++                {
++                    if (info != null)
++                        lines.Add("chain=" + info.ActivateId + ";;" + info.ActivatePlayer);
++                }
++            }
++        }
++    }
++}
+diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
+--- a/Game/AI/MaiBotBrain.cs
++++ b/Game/AI/MaiBotBrain.cs
+@@ -105,6 +105,45 @@
+         /// <summary>`AskChainChoice` 的"我不发表意见，交给脚本"返回值。</summary>
+         public static readonly int NoOpinion = int.MinValue;
+
++        // Full control owns the whole activation window, including a single optional
++        // trigger and an open chain. A deliberate pass must never fall through to scripts.
++        public static int AskFullChainChoice(IList<ClientCard> cards, IList<int> descs,
++            IList<bool> forces, int timing, Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled || duel == null
++                || cards == null || cards.Count == 0 || descs == null || forces == null
++                || cards.Count != descs.Count || cards.Count != forces.Count)
++                return NoOpinion;
++            int budgetLeft = BudgetLeft(duel);
++            if (budgetLeft <= 0)
++                return NoOpinion;
++            bool mandatory = false;
++            for (int i = 0; i < forces.Count; ++i)
++                mandatory |= forces[i];
++            _seq++;
++            List<string> lines = new List<string> { "id=" + _seq, "kind=chain_action",
++                "cancelable=" + (mandatory ? "0" : "1"), "timing=" + timing };
++            AppendContext(lines, null, duel);
++            for (int i = 0; i < cards.Count; ++i)
++            {
++                ClientCard card = cards[i];
++                lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name + ";"
++                    + card.Attack + ";" + card.Defense + ";desc=" + descs[i]
++                    + ";controller=" + card.Controller + ";location=" + (int)card.Location
++                    + ";sequence=" + card.Sequence + ";forced=" + (forces[i] ? "1" : "0"));
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
++            int pick;
++            if (!int.TryParse(answer, out pick))
++                return NoOpinion;
++            if (pick == 0 && !mandatory)
++                return -1;
++            if (pick < 1 || pick > cards.Count || (mandatory && !forces[pick - 1]))
++                return NoOpinion;
++            return pick - 1;
++        }
++
+         /// <summary>这一卡号是不是被决策层在**当前这次链上提问**里否决了。</summary>
+         private static readonly List<int> _chainVetoedIds = new List<int>();
+
+@@ -189,7 +228,7 @@
+
+             _seq++;
+             string answer = AskRaw(
+-                _seq, BuildChainQuestion(_seq, cards, descs, negateIndexes, duel), budgetLeft);
++                _seq, BuildChainQuestion(_seq, cards, descs, negateIndexes, duel), budgetLeft, duel);
+             if (string.IsNullOrEmpty(answer))
+                 return NoOpinion;
+             int split = answer.IndexOf(';');
+@@ -290,6 +329,7 @@
+             if (!string.IsNullOrEmpty(configured))
+             {
+                 _path = configured;
++                DecisionTrace.Configure(_path);
+                 _enabled = true;
+             }
+             _timeoutMs = Config.GetInt("BrainTimeoutMs", 40000);
+@@ -327,7 +367,7 @@
+             if (budgetLeft <= 0)
+                 return "";
+             _seq++;
+-            return AskRaw(_seq, BuildQuestion(_seq, kind, card, choices, duel), budgetLeft);
++            return AskRaw(_seq, BuildQuestion(_seq, kind, card, choices, duel), budgetLeft, duel);
+         }
+
+         /// <summary>
+@@ -366,7 +406,7 @@
+
+             _seq++;
+             string answer = AskRaw(
+-                _seq, BuildDisableQuestion(_seq, candidates, sourceCard, duel), budgetLeft);
++                _seq, BuildDisableQuestion(_seq, candidates, sourceCard, duel), budgetLeft, duel);
+             int choice;
+             if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
+                 return null;
+@@ -465,7 +505,25 @@
+         /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
+         /// 返回 0 表示不干预；1..N 对应 labels。
+         /// </summary>
+-        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel)
++        public static int AskTurnOrder(Duel duel)
++        {
++            Init();
++            if (!_enabled || _tripped || !_fullControlEnabled || string.IsNullOrEmpty(_path) || duel == null)
++                return 0;
++            // Pregame: no opening hand, turn player or confirmed first player exists yet.
++            // Use the configured per-step timeout, independently of in-duel turn budgets.
++            _seq++;
++            List<string> lines = new List<string> {
++                "id=" + _seq, "kind=select_turn_order", "stage=pregame",
++                "option=1;我方先攻", "option=2;我方后攻"
++            };
++            string answer = AskRaw(_seq, lines, _timeoutMs, duel, false);
++            int pick;
++            return int.TryParse(answer, out pick) && (pick == 1 || pick == 2) ? pick : 0;
++        }
++
++        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel,
++            ClientCard sourceCard = null, int effectDescription = -1, IList<int> descriptions = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+@@ -481,9 +539,22 @@
+             lines.Add("id=" + _seq);
+             lines.Add("kind=" + kind);
+             AppendContext(lines, null, duel);
++            if (sourceCard != null)
++            {
++                lines.Add("card=" + sourceCard.Id);
++                lines.Add("card_name=" + (sourceCard.Name ?? "").Replace('\r', ' ').Replace('\n', ' '));
++                lines.Add("effect_player=" + sourceCard.Controller);
++                lines.Add("effect_location=" + (int)sourceCard.Location);
++                lines.Add("effect_sequence=" + sourceCard.Sequence);
++                lines.Add("effect_description=" + effectDescription);
++            }
+             for (int i = 0; i < labels.Count; ++i)
++            {
+                 lines.Add("option=" + (i + 1) + ";" + labels[i]);
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++                if (descriptions != null && i < descriptions.Count)
++                    lines.Add("option_description=" + (i + 1) + ";" + descriptions[i]);
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             int pick;
+             if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
+                 return 0;
+@@ -520,7 +591,7 @@
+                 lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
+                     + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
+             }
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             if (string.IsNullOrEmpty(answer))
+                 return null;
+             int[] used = new int[cards.Count];
+@@ -583,7 +654,7 @@
+                 lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
+                     + ";" + card.OpParam1 + ";" + card.OpParam2);
+             }
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             if (string.IsNullOrEmpty(answer))
+                 return null;
+             answer = answer.Trim();
+@@ -607,7 +678,7 @@
+         /// <summary>
+         /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
+         /// </summary>
+-        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel)
++        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel, IList<string> orderingCards = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+@@ -622,10 +693,15 @@
+             List<string> lines = new List<string>();
+             lines.Add("id=" + _seq);
+             lines.Add("kind=" + kind);
++            if (kind == "sort_chain")
++                lines.Add("order_semantics=chain_link_ascending");
+             AppendContext(lines, null, duel);
+             for (int i = 0; i < labels.Count; ++i)
+                 lines.Add("option=" + (i + 1) + ";" + labels[i]);
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (orderingCards != null)
++                foreach (string card in orderingCards)
++                    lines.Add("ordering_card=" + card);
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             if (string.IsNullOrEmpty(answer))
+                 return null;
+             string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
+@@ -668,7 +744,7 @@
+             AppendContext(lines, null, duel);
+             for (int i = 0; i < labels.Count; ++i)
+                 lines.Add("option=" + (i + 1) + ";" + labels[i]);
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             int pick;
+             if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
+                 return 0;
+@@ -684,13 +760,13 @@
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+-                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 20)
+-                return null;
++                || string.IsNullOrEmpty(_path) || cards == null || cards.Count == 0 || cards.Count > 255)
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             if (duel == null)
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             int budgetLeft = BudgetLeft(duel);
+             if (budgetLeft <= 0)
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             _seq++;
+             List<string> lines = new List<string>();
+             lines.Add("id=" + _seq);
+@@ -701,17 +777,30 @@
+             lines.Add("hint=" + hint);
+             lines.Add("tribute=" + (isTribute ? "1" : "0"));
+             AppendContext(lines, null, duel);
++            // Only an explicitly resolving chain identifies this selection's source.
++            // An earlier activation/last chain card can be unrelated to a cost or summon.
++            ChainInfo resolving = duel.GetCurrentSolvingChainInfo();
++            lines.Add("selection_source_status=" + (resolving != null ? "resolving" : "unknown"));
++            if (resolving != null)
++            {
++                lines.Add("selection_source_card=" + resolving.ActivateId);
++                lines.Add("selection_source_player=" + resolving.ActivatePlayer);
++                lines.Add("selection_source_location=" + (int)resolving.ActivateLocation);
++                lines.Add("selection_source_description=" + resolving.ActivateDescription);
++                lines.Add("selection_source_chain_index=" + duel.SolvingChainIndex);
++            }
+             for (int i = 0; i < cards.Count; ++i)
+             {
+                 ClientCard card = cards[i];
+                 if (card == null)
+                     continue;
+                 lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
+-                    + ";" + card.Attack + ";" + card.Defense);
+-            }
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++                    + ";" + card.Attack + ";" + card.Defense
++                    + ";" + card.Controller + ";" + (int)card.Location + ";" + card.Sequence);
++            }
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             if (string.IsNullOrEmpty(answer))
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+             answer = answer.Trim();
+             if (answer == "0" || answer.Equals("no", StringComparison.OrdinalIgnoreCase))
+                 return cancelable ? new List<ClientCard>() : null;
+@@ -721,18 +810,19 @@
+             {
+                 int index;
+                 if (!int.TryParse(part, out index) || index < 1 || index > cards.Count)
+-                    return null;
++                    { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+                 ClientCard card = cards[index - 1];
+                 if (card == null || selected.Contains(card))
+-                    return null;
++                    { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
+                 selected.Add(card);
+             }
+             if (selected.Count < min || selected.Count > max)
+-                return null;
++                { DecisionTrace.Fallback("select_card", "not_available_or_invalid", duel); return null; }
++            DecisionTrace.Selection("selection_decoded", cards, selected);
+             return selected;
+         }
+
+-        public static int AskIdleChoice(IList<string> labels, bool hasCardOption)
++        public static int AskIdleChoice(IList<string> labels, bool hasCardOption, IList<string> actionCards = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_idleChoiceEnabled
+@@ -750,7 +840,10 @@
+                 _idleUsed = 0;
+             }
+             if (_idleUsed >= _maxIdlePerTurn)
+-                return 0;
++            {
++                DecisionTrace.Fallback("idle_action", "idle_limit_reached", duel);
++                return 0;
++            }
+             int budgetLeft = BudgetLeft(duel);
+             if (budgetLeft <= 0)
+                 return 0;
+@@ -761,9 +854,12 @@
+             lines.Add("id=" + _seq);
+             lines.Add("kind=idle_action");
+             AppendContext(lines, null, duel);
++            if (actionCards != null)
++                foreach (string action in actionCards)
++                    lines.Add("action_card=" + action);
+             for (int i = 0; i < labels.Count; ++i)
+                 lines.Add("option=" + (i + 1) + ";" + labels[i]);
+-            string answer = AskRaw(_seq, lines, budgetLeft);
++            string answer = AskRaw(_seq, lines, budgetLeft, duel);
+             int pick;
+             if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
+                 return 0;
+@@ -786,18 +882,26 @@
+                 _spentMs = 0;
+                 _turnBudget = duel.Player == 0 ? _budgetMs : _oppBudgetMs;
+             }
+-            return _turnBudget - _spentMs;
++            int left = _turnBudget - _spentMs;
++            if (left <= 0) DecisionTrace.Fallback("decision_gate", "turn_budget_exhausted", duel);
++            return left;
+         }
+
+         /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
+-        private static string AskRaw(int id, List<string> lines, int budgetLeft)
++        private static string AskRaw(int id, List<string> lines, int budgetLeft, Duel duel, bool appendState = true)
+         {
+             int waitLimit = _timeoutMs < budgetLeft ? _timeoutMs : budgetLeft;
+             string questionPath = _path + ".q";
+             string answerPath = _path + ".a";
+             try
+             {
+-                File.WriteAllLines(questionPath, lines.ToArray());
++                if (appendState)
++                    BrainState.Append(lines, duel);
++                // 大快照可能跨多次写入，先完成临时文件再原子替换，避免 Python 把半份局面当成新问题。
++                string questionTemp = questionPath + ".tmp";
++                File.WriteAllLines(questionTemp, lines.ToArray());
++                File.Move(questionTemp, questionPath, true);
++                DecisionTrace.Question(id, lines);
+                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                 while (watch.ElapsedMilliseconds < waitLimit)
+                 {
+@@ -819,6 +923,7 @@
+                         }
+                         if (answerId == id && answer.Length > 0)
+                         {
++                            DecisionTrace.Answer(id, answer);
+                             try { File.Delete(answerPath); } catch { }
+                             _spentMs += (int)watch.ElapsedMilliseconds;
+                             _consecutiveTimeouts = 0;
+@@ -847,6 +952,7 @@
+         /// </summary>
+         private static void NoteMiss(string reason)
+         {
++            DecisionTrace.Fallback("answer_wait", reason);
+             Logger.WriteLine(reason);
+             _consecutiveTimeouts++;
+             if (_tripped || _consecutiveTimeouts < MaxConsecutiveTimeouts)
+diff --git a/Game/ClientCard.cs b/Game/ClientCard.cs
+--- a/Game/ClientCard.cs
++++ b/Game/ClientCard.cs
+@@ -9,6 +9,9 @@
+     public class ClientCard
+     {
+         public int Id { get; private set; }
++        public int ObservedQueryFlags { get; private set; }
++        public IDictionary<int, int> Counters { get; private set; }
++        public bool CountersKnown { get; private set; }
+         public NamedCard Data { get; private set; }
+         public string Name { get; private set; }
+
+@@ -65,6 +68,7 @@
+             Sequence = sequence;
+             Position = position;
+             Overlays = new List<int>();
++            Counters = new Dictionary<int, int>();
+             EquipCards = new List<ClientCard>();
+             OwnTargets = new List<ClientCard>();
+             TargetCards = new List<ClientCard>();
+@@ -78,6 +82,7 @@
+         {
+             if (Id == id) return;
+             Id = id;
++            ForgetObservedState();
+             Data = NamedCard.Get(Id);
+             if (Data != null)
+             {
+@@ -87,6 +92,15 @@
+                 Name = null;
+                 Alias = 0;
+             }
++        }
++
++        // 离开区域或盖回里侧后，旧查询值不再冒充新区域的实时状态；不改脚本使用的原属性。
++        public void ForgetObservedState()
++        {
++            ObservedQueryFlags = 0;
++            CountersKnown = false;
++            if (Counters != null)
++                Counters.Clear();
+         }
+
+         public void Update(BinaryReader packet, Duel duel)
+@@ -156,8 +170,13 @@
+             if ((flag & (int)Query.Counters) != 0)
+             {
+                 int count = packet.ReadInt32();
++                Counters.Clear();
+                 for (int i = 0; i < count; ++i)
+-                    packet.ReadInt32(); // Int16 * 2
++                {
++                    int packed = packet.ReadInt32(); // Int16 type + Int16 count，保持原读取宽度
++                    Counters[packed & 0xffff] = (int)((uint)packed >> 16);
++                }
++                CountersKnown = true;
+             }
+             if ((flag & (int)Query.Owner) != 0)
+                 Owner = duel.GetLocalPlayer(packet.ReadInt32());
+@@ -177,6 +196,7 @@
+                 LinkCount = packet.ReadInt32();
+                 LinkMarker = packet.ReadInt32();
+             }
++            ObservedQueryFlags |= flag;
+         }
+
+         /// <summary>
+diff --git a/Game/GameAI.cs b/Game/GameAI.cs
+--- a/Game/GameAI.cs
++++ b/Game/GameAI.cs
+@@ -73,6 +73,8 @@
+         /// </summary>
+         public void OnStart()
+         {
++            BrainState.Reset(Duel);
++            BrainState.ConfirmTurnOrder(Duel);
+             _dialogs.SendDuelStart();
+         }
+
+@@ -99,7 +101,15 @@
+         /// <returns>True if the AI should begin first, false otherwise.</returns>
+         public bool OnSelectHand()
+         {
+-            return Executor.OnSelectHand();
++            int choice = MaiBotBrain.AskTurnOrder(Duel);
++            if (choice == 1 || choice == 2)
++            {
++                Logger.WriteLine("先后攻选择：LLM选择" + (choice == 1 ? "先攻" : "后攻"));
++                return choice == 1;
++            }
++            bool fallback = Executor.OnSelectHand();
++            Logger.WriteLine("先后攻选择：模型未接管/未返回有效答复，按脚本选择" + (fallback ? "先攻" : "后攻"));
++            return fallback;
+         }
+
+         /// <summary>
+@@ -107,6 +117,7 @@
+         /// </summary>
+         public void OnDraw(int player)
+         {
++            BrainState.Note(Duel, "draw", player);
+             Executor.OnDraw(player);
+         }
+
+@@ -115,6 +126,7 @@
+         /// </summary>
+         public void OnNewTurn()
+         {
++            BrainState.Note(Duel, "new_turn", Duel.Player);
+             _activatedCards.Clear();
+             Executor.OnNewTurn();
+         }
+@@ -124,6 +136,7 @@
+         /// </summary>
+         public void OnNewPhase()
+         {
++            BrainState.Note(Duel, "new_phase", Duel.Player);
+             _pendingAttacker = null;
+             _pendingAttackTarget = null;
+             _attackersWithInvalidPreselectedTarget.Clear();
+@@ -139,6 +152,9 @@
+
+         public void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
+         {
++            if (card != null && (previousLocation != currentLocation || previousControler != currentControler))
++                card.ForgetObservedState();
++            BrainState.NoteMove(Duel, card, previousControler, previousLocation, currentControler, currentLocation);
+             Executor.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
+         }
+
+@@ -147,6 +163,9 @@
+         /// </summary>
+         public void OnPosChange(ClientCard card, int previousPosition, int currentPosition)
+         {
++            if (card.IsFacedown())
++                card.ForgetObservedState();
++            BrainState.Note(Duel, "position_change", card.Controller, card);
+             Executor.OnPosChange(card, previousPosition, currentPosition);
+         }
+
+@@ -155,6 +174,7 @@
+         /// </summary>
+         public void OnAttack()
+         {
++            BrainState.Note(Duel, "attack", Duel.Player, Duel.Fields[Duel.Player].BattlingMonster);
+             _pendingAttacker = null;
+             _pendingAttackTarget = null;
+             _attackersWithInvalidPreselectedTarget.Clear();
+@@ -176,16 +196,19 @@
+         /// <param name="player">Player who is currently chaining.</param>
+         public void OnChaining(ClientCard card, int player)
+         {
++            BrainState.Note(Duel, "chain_activated", player, card);
+             Executor.OnChaining(player,card);
+         }
+
+         public void OnSummoning()
+         {
++            BrainState.Note(Duel, "summoning_attempt", Duel.LastSummonPlayer);
+             Executor.OnSummoning();
+         }
+
+         public void OnChainSolved(int chainIndex)
+         {
++            BrainState.Note(Duel, "chain_solved", -1);
+             Executor.OnChainSolved(chainIndex);
+         }
+
+@@ -195,6 +218,7 @@
+         /// </summary>
+         public void OnSpSummoned()
+         {
++            BrainState.Note(Duel, "special_summoned", Duel.LastSummonPlayer);
+             Executor.OnSpSummoned();
+         }
+
+@@ -209,6 +233,7 @@
+         /// </summary>
+         public void OnChainEnd()
+         {
++            BrainState.Note(Duel, "chain_end", -1);
+             ClearSelections();
+             Executor.OnChainEnd();
+             CheckSurrender();
+@@ -517,6 +542,13 @@
+         /// <returns>Index of the activated card or -1.</returns>
+         public int OnSelectChain(IList<ClientCard> cards, IList<int> descs, IList<bool> forces, int timing = -1)
+         {
++            int fullChoice = MaiBotBrain.AskFullChainChoice(cards, descs, forces, timing, Duel);
++            if (fullChoice != MaiBotBrain.NoOpinion)
++            {
++                if (fullChoice >= 0)
++                    _dialogs.SendChaining(cards[fullChoice].Name);
++                return fullChoice;
++            }
+             Executor.OnSelectChain(cards);
+             // 进入这次链上提问：清空"上一问的否决"并打开作用域开关（见 MaiBotBrain.BeginChainPrompt）。
+             // 必须在 try/finally 里，因为下面有好几处提前 return——否决表绝不能跨提问残留，
+@@ -644,6 +676,7 @@
+         /// <returns>A new MainPhaseAction containing the action to do.</returns>
+         public MainPhaseAction OnSelectIdleCmd(MainPhase main)
+         {
++            MaiBotBrain.NoteCurrent(Executor, null);
+             _selectingPendulumSummon = false;
+             CheckSurrender();
+             // 先问 AI「这一步做什么」：**这是"AI 打牌"的入口**。脚本层只能否决它自己想做的事，
+@@ -656,14 +689,18 @@
+                 if (aiOptions.Count >= 2)
+                 {
+                     List<string> labels = new List<string>();
++                    List<string> actionCards = new List<string>();
+                     bool hasCardOption = false;
+                     foreach (IdleOption option in aiOptions)
+                     {
+                         labels.Add(option.Label);
+                         if (option.Card != null)
++                        {
+                             hasCardOption = true;
++                            actionCards.Add(labels.Count + ";" + option.Card.Id + ";" + option.Kind + ";" + option.Desc);
++                        }
+                     }
+-                    int aiPick = MaiBotBrain.AskIdleChoice(labels, hasCardOption);
++                    int aiPick = MaiBotBrain.AskIdleChoice(labels, hasCardOption, actionCards);
+                     if (aiPick > 0 && aiPick <= aiOptions.Count)
+                         return BuildIdleAction(aiOptions[aiPick - 1]);
+                 }
+@@ -770,10 +807,8 @@
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.SetSpell, card, 0, "盖放 " + DescribeCard(card)));
+             foreach (ClientCard card in main.MonsterSetableCards)
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.SetMonster, card, 0, "里侧盖放 " + DescribeCard(card)));
+-
+-            // 卡类选项截断到 10 个：再多对模型没帮助，还会把提示词撑爆
+-            if (options.Count > MaxIdleCardOptions)
+-                options.RemoveRange(MaxIdleCardOptions, options.Count - MaxIdleCardOptions);
++            foreach (ClientCard card in main.ReposableCards)
++                options.Add(new IdleOption(MainPhaseAction.MainAction.Repos, card, 0, "改变表示形式 " + DescribeCard(card)));
+             if (main.CanBattlePhase)
+                 options.Add(new IdleOption(MainPhaseAction.MainAction.ToBattlePhase, null, 0, "进入战斗阶段"));
+             if (main.CanEndPhase)
+@@ -814,6 +849,7 @@
+                     _dialogs.SendSetMonster();
+                     return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
+                 case MainPhaseAction.MainAction.SetSpell:
++                case MainPhaseAction.MainAction.Repos:
+                     return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
+                 case MainPhaseAction.MainAction.ToEndPhase:
+                     _dialogs.SendEndTurn();
+@@ -840,8 +876,6 @@
+             }
+         }
+
+-        /// <summary>菜单里最多列几个"卡类"选项（战斗/结束总是保留）。</summary>
+-        private const int MaxIdleCardOptions = 10;
+
+         /// <summary>
+         /// Called when the AI has to select an option.
+diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
+--- a/Game/GameBehavior.cs
++++ b/Game/GameBehavior.cs
+@@ -1095,8 +1095,36 @@
+
+         private void OnChainSorting(BinaryReader packet)
+         {
+-            /*BinaryWriter writer =*/ GamePacketFactory.Create(CtosMessage.Response);
+-            Connection.Send(CtosMessage.Response, -1);
++            GetLocalPlayer(packet.ReadByte()); // player
++            int count = packet.ReadByte();
++            List<string> labels = new List<string>();
++            List<string> metadata = new List<string>();
++            for (int i = 0; i < count; ++i)
++            {
++                int id = packet.ReadInt32();
++                int controller = GetLocalPlayer(packet.ReadByte());
++                int location = packet.ReadByte();
++                int sequence = packet.ReadByte();
++                // Keep every packet entry, including repeated copies and cards absent
++                // from the local field cache. Sorting uses entry indices, not card IDs.
++                ClientCard card = new ClientCard(id, (CardLocation)location, sequence);
++                labels.Add(id == 0 ? "身份未知" : card.Name);
++                metadata.Add((i + 1) + ";" + id + ";" + controller + ";" + location + ";" + sequence);
++            }
++            IList<int> order = MaiBotBrain.AskOrdering("sort_chain", labels, _duel, metadata);
++            if (order == null)
++            {
++                Connection.Send(CtosMessage.Response, -1);
++                return;
++            }
++            // The protocol expects each original entry's rank, not the list of
++            // original indices in the chosen order. These differ for a 3-cycle.
++            byte[] ranks = new byte[count];
++            for (int rank = 0; rank < count; ++rank)
++                ranks[order[rank]] = (byte)rank;
++            BinaryWriter reply = GamePacketFactory.Create(CtosMessage.Response);
++            reply.Write(ranks);
++            Connection.Send(reply);
+         }
+
+         private void OnUpdateCard(BinaryReader packet)
+@@ -1369,6 +1397,7 @@
+                 && selected.All(card => card != null && cards.Contains(card));
+             if (!isValid)
+             {
++                DecisionTrace.Fallback("select_card", "illegal_selection_repaired", _duel);
+                 Logger.WriteErrorLine("Invalid card selection, using a legal fallback.");
+                 IList<ClientCard> orderedCards = new List<ClientCard>();
+                 if (selected != null)
+@@ -1402,6 +1431,7 @@
+                 }
+             }
+
++            DecisionTrace.Selection("selection_final", cards, selected, candidateIndexes, !isValid);
+             if (selected.Count == 0 && cancelable)
+             {
+                 Connection.Send(CtosMessage.Response, -1);
+@@ -1597,6 +1627,7 @@
+             int seq = packet.ReadByte();
+             packet.ReadByte();
+             int desc = packet.ReadInt32();
++            int effectDescription = desc;
+
+             if (desc == 0 || desc == 221)
+             {
+@@ -1621,7 +1652,7 @@
+                 int pick = MaiBotBrain.AskSimpleChoice(
+                     "select_effectyn",
+                     new List<string> { "发动", "不发动" },
+-                    _duel);
++                    _duel, card, effectDescription);
+                 if (pick > 0)
+                 {
+                     Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
+@@ -1709,7 +1740,7 @@
+                 List<string> labels = new List<string>();
+                 for (int i = 0; i < options.Count; ++i)
+                     labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
+-                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel);
++                int pick = MaiBotBrain.AskSimpleChoice("select_option", labels, _duel, null, -1, options);
+                 if (pick > 0 && pick <= options.Count)
+                 {
+                     Connection.Send(CtosMessage.Response, pick - 1);
+diff --git a/Game/AI/DecisionTrace.cs b/Game/AI/DecisionTrace.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/DecisionTrace.cs
+@@ -0,0 +1,122 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Text.Json;
++using WindBot.Game;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>Private, bounded receipts. Queuing a response is not server acceptance.</summary>
++    public static class DecisionTrace
++    {
++        private const long Limit = 64L * 1024 * 1024;
++        private static readonly object Sync = new object();
++        private static readonly List<int> Pending = new List<int>();
++        private static readonly List<string> Reasons = new List<string>();
++        private static string _path;
++        private static bool _failed;
++        private static int _sequence;
++        private static int _currentQuestion;
++
++        public static void Configure(string prefix)
++        {
++            lock (Sync)
++            {
++                _path = string.IsNullOrEmpty(prefix) ? null : prefix + ".trace.jsonl";
++                _failed = false; _sequence = 0; _currentQuestion = 0;
++                Pending.Clear(); Reasons.Clear();
++            }
++        }
++
++        private static void Record(string kind, Dictionary<string, object> values)
++        {
++            if (_path == null || _failed) return;
++            lock (Sync)
++            {
++                try
++                {
++                    values["schema"] = 1; values["event"] = kind;
++                    values["sequence"] = ++_sequence;
++                    values["created_at_ms"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
++                    string body = JsonSerializer.Serialize(values) + "\n";
++                    long size = File.Exists(_path) ? new FileInfo(_path).Length : 0;
++                    if (size + System.Text.Encoding.UTF8.GetByteCount(body) > Limit)
++                        throw new IOException("audit_size_limit");
++                    File.AppendAllText(_path, body, new System.Text.UTF8Encoding(false));
++                }
++                catch (Exception)
++                {
++                    _failed = true;
++                    Logger.WriteLine("Decision audit unavailable/64MiB limit reached; duel continues with incomplete receipts.");
++                }
++            }
++        }
++
++        public static void Question(int id, IList<string> lines)
++        {
++            lock (Sync)
++            {
++                if (_path == null || _failed) return;
++                _currentQuestion = id;
++                if (Pending.Count >= 1024) Pending.RemoveAt(0);
++                if (!Pending.Contains(id)) Pending.Add(id);
++                Record("question_emitted", new Dictionary<string, object> {
++                    ["question_id"] = id, ["question_lines"] = lines.ToArray()
++                });
++            }
++        }
++
++        public static void Answer(int id, string answer)
++        {
++            Record("answer_read", new Dictionary<string, object> {
++                ["question_id"] = id, ["answer"] = answer
++            });
++        }
++
++        public static void Fallback(string kind, string reason, Duel duel = null)
++        {
++            lock (Sync)
++            {
++                if (Reasons.Count < 64) Reasons.Add(kind + ":" + reason);
++                Record("fallback", new Dictionary<string, object> {
++                    ["related_question_id"] = _currentQuestion > 0 ? (object)_currentQuestion : null,
++                    ["kind"] = kind, ["reason"] = reason,
++                    ["turn"] = duel?.Turn, ["phase"] = duel == null ? null : (object)(int)duel.Phase
++                });
++            }
++        }
++
++        private static object Identity(ClientCard card, int index, int? wireIndex = null)
++        {
++            return new { index, wire_index = wireIndex, code = card?.Id,
++                controller = card?.Controller, location = card == null ? (int?)null : (int)card.Location,
++                sequence = card?.Sequence };
++        }
++
++        public static void Selection(string kind, IList<ClientCard> cards, IList<ClientCard> selected,
++            IList<int> wireIndexes = null, bool repaired = false)
++        {
++            Record(kind, new Dictionary<string, object> {
++                ["question_id"] = _currentQuestion > 0 ? (object)_currentQuestion : null,
++                ["selected"] = selected?.Select(card => Identity(card, cards.IndexOf(card) + 1,
++                    wireIndexes == null || !cards.Contains(card) ? null : (int?)wireIndexes[cards.IndexOf(card)])).ToArray(),
++                ["repaired_by_script"] = repaired
++            });
++        }
++
++        public static void Wire(byte[] packet, bool queued)
++        {
++            lock (Sync)
++            {
++                Record(queued ? "wire_response_queued" : "wire_response_failed", new Dictionary<string, object> {
++                    ["question_ids"] = Pending.ToArray(),
++                    ["fallback_reasons"] = Reasons.ToArray(),
++                    ["payload_hex"] = Convert.ToHexString(packet.Skip(1).ToArray()).ToLowerInvariant(),
++                    ["server_acceptance_confirmed"] = false
++                });
++                Pending.Clear(); Reasons.Clear(); _currentQuestion = 0;
++            }
++        }
++    }
++}
+diff --git a/YGOSharp.Network/YGOClient.cs b/YGOSharp.Network/YGOClient.cs
+--- a/YGOSharp.Network/YGOClient.cs
++++ b/YGOSharp.Network/YGOClient.cs
+@@ -1,4 +1,4 @@
+-﻿using System.IO;
++using System.IO;
+ using YGOSharp.Network.Enums;
+
+ namespace YGOSharp.Network
+@@ -17,7 +17,19 @@
+
+         public void Send(BinaryWriter writer)
+         {
+-            Send(((MemoryStream)writer.BaseStream).ToArray());
++            byte[] packet = ((MemoryStream)writer.BaseStream).ToArray();
++            try
++            {
++                Send(packet);
++                if (packet.Length > 0 && packet[0] == (byte)CtosMessage.Response)
++                    WindBot.Game.AI.DecisionTrace.Wire(packet, true);
++            }
++            catch
++            {
++                if (packet.Length > 0 && packet[0] == (byte)CtosMessage.Response)
++                    WindBot.Game.AI.DecisionTrace.Wire(packet, false);
++                throw;
++            }
+         }
+
+         public void Send(CtosMessage message)

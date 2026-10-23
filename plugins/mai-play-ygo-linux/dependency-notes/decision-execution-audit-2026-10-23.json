@@ -1,0 +1,25 @@
+{
+  "version": "1.2.27",
+  "build_inputs": 185,
+  "dll_sha256": "d4e45af61d0c87eba07c12186ffc0fe97a10b7cb3ef034aba7e59d0ecd9c5e79",
+  "previous_dll_sha256": "7714b4afd3c6f1d2dd2f8bc5f3dfa42800750de1438ea652deb8e21f09cd66a0",
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "release_and_debug_build_passed": true,
+  "reconstruction_manifest_passed": true,
+  "actual_dll_questions": 35,
+  "controlled_model_failures": 5,
+  "selection_wire_payloads": [
+    "0101",
+    "0100",
+    "0102"
+  ],
+  "opponent_and_self_selection_preserved": true,
+  "duplicate_card_sequence_checked": true,
+  "seat_conversion_checked": true,
+  "budget_fallback_receipt_checked": true,
+  "audit_io_failure_preserves_response": true,
+  "server_acceptance_claimed": false,
+  "paid_model_calls": 0,
+  "public_game_server_connections": 0,
+  "verification_scope": "Actual DLL handlers, synthetic cards and controlled replies. Typhon fixture is a partial observed selection, without its historical full board. No win-rate or optimal-play claim."
+}
