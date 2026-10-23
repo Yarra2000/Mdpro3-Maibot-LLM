@@ -397,16 +397,33 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -625,7 +678,7 @@
+@@ -607,7 +660,7 @@
+         /// <summary>
+         /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
+         /// </summary>
+-        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel)
++        public static IList<int> AskOrdering(string kind, IList<string> labels, Duel duel, IList<string> orderingCards = null)
+         {
+             Init();
+             if (!_enabled || _tripped || !_fullControlEnabled
+@@ -622,10 +675,15 @@
+             List<string> lines = new List<string>();
+             lines.Add("id=" + _seq);
+             lines.Add("kind=" + kind);
++            if (kind == "sort_chain")
++                lines.Add("order_semantics=chain_link_ascending");
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
 -            string answer = AskRaw(_seq, lines, budgetLeft);
++            if (orderingCards != null)
++                foreach (string card in orderingCards)
++                    lines.Add("ordering_card=" + card);
 +            string answer = AskRaw(_seq, lines, budgetLeft, duel);
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +721,7 @@
+@@ -668,7 +726,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -415,7 +432,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -684,7 +737,7 @@
+@@ -684,7 +742,7 @@
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
@@ -424,7 +441,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
                  return null;
              if (duel == null)
                  return null;
-@@ -701,15 +754,28 @@
+@@ -701,15 +759,28 @@
              lines.Add("hint=" + hint);
              lines.Add("tribute=" + (isTribute ? "1" : "0"));
              AppendContext(lines, null, duel);
@@ -456,7 +473,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -732,7 +798,7 @@
+@@ -732,7 +803,7 @@
              return selected;
          }
 
@@ -465,7 +482,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_idleChoiceEnabled
-@@ -761,9 +827,12 @@
+@@ -761,9 +832,12 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=idle_action");
              AppendContext(lines, null, duel);
@@ -479,7 +496,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -790,14 +859,18 @@
+@@ -790,14 +864,18 @@
          }
 
          /// <summary>把问题写下去、等答复：``Ask`` 与 ``AskIdleChoice`` 共用这一段。</summary>
@@ -734,7 +751,46 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 --- a/Game/GameBehavior.cs
 +++ b/Game/GameBehavior.cs
-@@ -1597,6 +1597,7 @@
+@@ -1095,8 +1095,36 @@
+
+         private void OnChainSorting(BinaryReader packet)
+         {
+-            /*BinaryWriter writer =*/ GamePacketFactory.Create(CtosMessage.Response);
+-            Connection.Send(CtosMessage.Response, -1);
++            GetLocalPlayer(packet.ReadByte()); // player
++            int count = packet.ReadByte();
++            List<string> labels = new List<string>();
++            List<string> metadata = new List<string>();
++            for (int i = 0; i < count; ++i)
++            {
++                int id = packet.ReadInt32();
++                int controller = GetLocalPlayer(packet.ReadByte());
++                int location = packet.ReadByte();
++                int sequence = packet.ReadByte();
++                // Keep every packet entry, including repeated copies and cards absent
++                // from the local field cache. Sorting uses entry indices, not card IDs.
++                ClientCard card = new ClientCard(id, (CardLocation)location, sequence);
++                labels.Add(id == 0 ? "身份未知" : card.Name);
++                metadata.Add((i + 1) + ";" + id + ";" + controller + ";" + location + ";" + sequence);
++            }
++            IList<int> order = MaiBotBrain.AskOrdering("sort_chain", labels, _duel, metadata);
++            if (order == null)
++            {
++                Connection.Send(CtosMessage.Response, -1);
++                return;
++            }
++            // The protocol expects each original entry's rank, not the list of
++            // original indices in the chosen order. These differ for a 3-cycle.
++            byte[] ranks = new byte[count];
++            for (int rank = 0; rank < count; ++rank)
++                ranks[order[rank]] = (byte)rank;
++            BinaryWriter reply = GamePacketFactory.Create(CtosMessage.Response);
++            reply.Write(ranks);
++            Connection.Send(reply);
+         }
+
+         private void OnUpdateCard(BinaryReader packet)
+@@ -1597,6 +1625,7 @@
              int seq = packet.ReadByte();
              packet.ReadByte();
              int desc = packet.ReadInt32();
@@ -742,7 +798,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 
              if (desc == 0 || desc == 221)
              {
-@@ -1621,7 +1622,7 @@
+@@ -1621,7 +1650,7 @@
                  int pick = MaiBotBrain.AskSimpleChoice(
                      "select_effectyn",
                      new List<string> { "发动", "不发动" },
@@ -751,7 +807,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0)
                  {
                      Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
-@@ -1709,7 +1710,7 @@
+@@ -1709,7 +1738,7 @@
                  List<string> labels = new List<string>();
                  for (int i = 0; i < options.Count; ++i)
                      labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");

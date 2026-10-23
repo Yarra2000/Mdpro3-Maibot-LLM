@@ -2,7 +2,7 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "2255e70f2c5626b1900ee911227947541745af36ffcd97372ee494262db1632c",
+  "patch_sha256": "c9866e60d1858f31b34d71f3fa71215727e761bb1398d58c7be8189912e724da",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
@@ -12,7 +12,7 @@
     {
       "path": "Game/AI/MaiBotBrain.cs",
       "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
-      "sha256_lf": "f57353cb0c8caa81f23c4afcaa454547c790814517591e8f2ad966eb80105f19"
+      "sha256_lf": "dfb18cc352d5524970995b2e6617a621e4251c21a0f322a5ffb5bb1c485fdd56"
     },
     {
       "path": "Game/ClientCard.cs",
@@ -27,10 +27,10 @@
     {
       "path": "Game/GameBehavior.cs",
       "before_sha256_lf": "a2823f3b7db65747503123843152baae6338ab26b0e3433e88c79854365a493a",
-      "sha256_lf": "0a07a2a79f6547735051c0d7fd50eeda5b934f823e08e9695f667db22c7a0406"
+      "sha256_lf": "ec62b5d2ee19a178c7a4921193c56769f1e61d2885c595b59fada59aaa181152"
     }
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State, selection context and full activation-window control; complete idle actions and effect menu descriptions. State schema remains version 1."
+  "notes": "State, full activation and same-time trigger ordering. Sort-chain ranks map original entries to ascending chain-link order; state schema version 1."
 }

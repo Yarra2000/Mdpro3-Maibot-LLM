@@ -46,7 +46,7 @@ GenerateFunc = Callable[[str], Awaitable[Optional[str]]]
 #: * `disable_target`：「这一张无效卡该指向对面哪只怪」——"该去针对谁"（`MaiBotBrain.PickDisableTarget`）；
 #: * `negate_gate`：「要不要交这张阻抗」——单张卡的闸门（`MaiBotBrain.Guard`）。
 #: 名字务必与 C# 里写下的 `kind=` 一致。
-SUPPORTED_KINDS = ("chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "select_sum", "announce_number", "select_counter", "announce_card")
+SUPPORTED_KINDS = ("chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "sort_chain", "select_sum", "announce_number", "select_counter", "announce_card")
 
 #: 卡文塞进提示词的每张上限；太长的卡文（十几行的复合效果）截断即可，判断威胁够用了。
 _CARD_TEXT_LIMIT = 320
@@ -565,6 +565,12 @@ class BrainBridge:
                     'id':question.get('id'), 'descriptions':question.get('option_description', ''),
                     'labels':labels, 'answer':answer,
                 }, ensure_ascii=False))
+            if kind == 'sort_chain':
+                order = answer.split(',')
+                self._logger.info('【连锁排序】%s', json.dumps({
+                    'id': question.get('id'), 'candidates': question.get('ordering_card', ''),
+                    'chain_link_order': order, 'resolution_order': list(reversed(order)),
+                }, ensure_ascii=False))
             if kind == "select_card":
                 values = candidates(question)
                 chosen = set(answer.split(','))
@@ -710,10 +716,12 @@ class BrainBridge:
                     unique.append(index)
             return ",".join(str(index) for index in unique)
 
-        if kind == "sort_card":
+        if kind in ("sort_card", "sort_chain"):
             indexes = []
             for chunk in text.replace("，", ",").replace(" ", ",").split(","):
                 chunk = chunk.strip()
+                if kind == 'sort_chain' and chunk and not chunk.isdecimal():
+                    return None
                 if chunk.isdigit():
                     indexes.append(int(chunk))
             options = [line for line in str(question.get("option", "")).splitlines() if line.strip()]
@@ -824,6 +832,8 @@ class BrainBridge:
         if kind in ("select_option", "select_position", "select_yesno", "select_effectyn", "select_place",
                     "announce_attrib", "announce_race"):
             return self._build_simple_choice_prompt(question)
+        if kind == "sort_chain":
+            return self._build_chain_ordering_prompt(question)
         if kind == "sort_card":
             return self._build_ordering_prompt(question)
         if kind == "select_sum":
@@ -1308,6 +1318,41 @@ class BrainBridge:
         lines.append("")
         lines.append("回复逗号分隔的序号；如果不需要额外选卡就回复 0。不要输出别的内容。")
         return "\n".join(lines)
+
+    def _build_chain_ordering_prompt(self, question: Mapping[str, str]) -> Optional[str]:
+        """同时诱发的加入连锁顺序；与卡组顶排序分别表达。"""
+        options = [line for line in str(question.get('option', '')).splitlines() if line.strip()]
+        if len(options) < 2:
+            return None
+        lines = [
+            '你是游戏王对局的出牌决策者。现在为同时诱发效果自排连锁。',
+            '回复的是加入连锁的先后顺序：第一个填较低的连锁序号，最后一个填较高的连锁序号。',
+            '结算顺序相反：最后加入的效果最先结算。若希望 A 先结算、B 后结算，应按 B,A 加入。',
+            '这些效果已经选定要发动，必须排列全部候选，每个序号恰好一次；不能回复 0 跳过。',
+            '只在引擎给出的同一组合法候选中排序，不跨强制/任意或双方诱发分组自由交换。',
+            '结合已存在的连锁、支付代价后的资源、检索/苏生依赖和最终局面安排顺序。',
+            '后加入的效果可能影响对方能直接响应的效果；是否能保护前一效果须看对方卡文的响应条件，不能假定都能挡住。',
+            '本排序报文没有具体效果描述编号；同名或多效果候选不能凭卡名臆测具体效果。',
+            '【待加入连锁的效果】',
+        ]
+        metadata = {}
+        ids = []
+        for raw in str(question.get('ordering_card', '')).splitlines():
+            fields = raw.split(';')
+            if len(fields) != 5:
+                continue
+            index, code, controller, location, sequence = fields
+            if code.isdecimal() and int(code) > 0:
+                ids.append(int(code))
+            metadata[index] = f'卡号 {code}，控制者 {controller}，区域 {location}，位置 {sequence}'
+        for option in options:
+            index, _, name = option.partition(';')
+            lines.append(f'{index}. {name}（{metadata.get(index, "位置未提供")}）')
+        lines.extend(self._card_lines(ids, max_cards=255))
+        lines.extend(self._digest_lines(question))
+        example = ','.join(str(i) for i in range(len(options), 0, -1))
+        lines.append(f'只回复完整的加入顺序，共 {len(options)} 个序号，用逗号分隔，例如 {example}。')
+        return '\n'.join(lines)
 
     def _build_ordering_prompt(self, question: Mapping[str, str]) -> Optional[str]:
         """全权模式：排序（卡组顶/手牌顺序）。"""

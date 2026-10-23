@@ -86,9 +86,31 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question['kind'] == 'sort_chain':
+                    n = sum(s['kind'] == 'sort_chain' for s in samples)
+                    assert question.get('order_semantics') == 'chain_link_ascending'
+                    assert '结算顺序相反' in prompt and '没有具体效果描述编号' in prompt
+                    values = question.get('ordering_card', '').splitlines()
+                    assert len(values) == len(question['option'].splitlines())
+                    if n == 1:
+                        assert len(values) == 3 and '合成测试卡文102' in prompt
+                        return '2,3,1'
+                    if n == 2:
+                        assert [v.split(';')[1] for v in values] == ['102', '102']
+                        assert [v.split(';')[4] for v in values] == ['0', '3']
+                        return '2,1'
+                    if n == 3:
+                        assert values[0].split(';')[1] == '0' and '身份未知' in prompt
+                        return '2,1'
+                    return None  # Deliberate failure tests default-order fallback.
                 if question['kind'] == 'chain_action':
                     n = sum(s['kind'] == 'chain_action' for s in samples)
-                    assert state.data['turn_player'] == 1 and not state.data['chain']
+                    if n <= 4:
+                        assert state.data['turn_player'] == 1 and not state.data['chain']
+                    else:
+                        assert state.data['turn_player'] == 0 and state.data['chain']
+                        assert '可以接在自己的效果后继续连锁' in prompt
+                        return '2' if n == 5 else '0'
                     assert '不会交回脚本擅自发动' in prompt if n != 3 else '必须选择标记为强制' in prompt
                     samples[-1]['controlled_window'] = n
                     return None if n == 4 else ('0' if n == 1 else '2')
@@ -167,7 +189,7 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 20 or bridge.stats.state_snapshots != 21 or bridge.stats.failed != 1:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 25 or bridge.stats.state_snapshots != 27 or bridge.stats.failed != 2:
                 raise ValueError("DLL 身份或完整问答数量不符")
             result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result
