@@ -211,11 +211,18 @@ async def test_live_changes_invalidate_cache_and_keep_opening_plan(tmp_path):
     preview = DeckPreview("test-deck", "开局主卡组：40张", "合成卡文").with_summary("保留后续启动点")
     bridge = BrainBridge(prefix=prefix, generate=generate, deck_preview=preview)
     data = snapshot()
+    # The real writer and poller run in separate processes. Give synthetic
+    # questions distinct filesystem ticks even when a mock replies immediately.
+    import os
+    import time
+    written_ns = time.time_ns()
     for qid in (1, 2, 3):
         if qid == 2:
             data["players"][0]["counts"]["deck"] -= 1
         body = f"id={qid}\nkind=select_yesno\noption=1;发动\noption=2;不发动\nstate=" + json.dumps(data, ensure_ascii=False) + "\n"
         Path(f"{prefix}.q").write_text(body, encoding="utf-8")
+        written_ns += 10_000_000
+        os.utime(Path(f"{prefix}.q"), ns=(written_ns, written_ns))
         await bridge._tick()
     assert len(prompts) == 2 and bridge.stats.cached == 1
     assert all("保留后续启动点" in prompt and "【当前实时局面" in prompt for prompt in prompts)
