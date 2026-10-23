@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import asyncio
+import os
 import sys
 
 import pytest
@@ -108,7 +109,12 @@ async def test_deck_and_plan_persist_on_every_question_and_in_evidence(tmp_path)
     prefix = tmp_path / "brain"
     bridge = BrainBridge(prefix=prefix, generate=generate, deck_preview=preview, cache_size=0)
     for qid in (1, 2):
-        Path(f"{prefix}.q").write_text(f"id={qid}\nkind=select_yesno\nturn={qid}\noption=1;发动\noption=2;不发动\n", encoding="utf-8")
+        question_path = Path(f"{prefix}.q")
+        question_path.write_text(f"id={qid}\nkind=select_yesno\nturn={qid}\noption=1;发动\noption=2;不发动\n", encoding="utf-8")
+        # The fake model answers immediately. Give each synthetic engine write
+        # a distinct timestamp even on filesystems with coarse clock resolution.
+        stamp = 1_700_000_000_000_000_000 + qid * 1_000_000_000
+        os.utime(question_path, ns=(stamp, stamp))
         await bridge._tick()
     assert len(prompts) == 2
     assert all("合成卡201 [201] ×1" in prompt and "先建立核心终场" in prompt for prompt in prompts)
