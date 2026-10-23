@@ -75,7 +75,7 @@ class DirectModelClient:
         except self._httpx.RequestError:
             raise DirectModelError('独立模型网络请求失败') from None
         if response.status_code != 200:
-            reason = {401: '鉴权失败', 403: '访问被拒绝', 404: '地址或模型不存在',
+            reason = {401: '鉴权失败', 402: '账号余额或额度不可用，请检查服务方账户或切换可用接口', 403: '访问被拒绝', 404: '地址或模型不存在',
                       429: '接口限流'}.get(response.status_code, '接口请求失败')
             raise DirectModelError(f'独立模型 HTTP {response.status_code}：{reason}')
         try:

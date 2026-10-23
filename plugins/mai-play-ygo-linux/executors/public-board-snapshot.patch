@@ -698,7 +698,15 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              Executor.OnSelectChain(cards);
              // 进入这次链上提问：清空"上一问的否决"并打开作用域开关（见 MaiBotBrain.BeginChainPrompt）。
              // 必须在 try/finally 里，因为下面有好几处提前 return——否决表绝不能跨提问残留，
-@@ -656,14 +679,18 @@
+@@ -644,6 +667,7 @@
+         /// <returns>A new MainPhaseAction containing the action to do.</returns>
+         public MainPhaseAction OnSelectIdleCmd(MainPhase main)
+         {
++            MaiBotBrain.NoteCurrent(Executor, null);
+             _selectingPendulumSummon = false;
+             CheckSurrender();
+             // 先问 AI「这一步做什么」：**这是"AI 打牌"的入口**。脚本层只能否决它自己想做的事，
+@@ -656,14 +680,18 @@
                  if (aiOptions.Count >= 2)
                  {
                      List<string> labels = new List<string>();
@@ -718,7 +726,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
                      if (aiPick > 0 && aiPick <= aiOptions.Count)
                          return BuildIdleAction(aiOptions[aiPick - 1]);
                  }
-@@ -770,10 +797,8 @@
+@@ -770,10 +798,8 @@
                  options.Add(new IdleOption(MainPhaseAction.MainAction.SetSpell, card, 0, "盖放 " + DescribeCard(card)));
              foreach (ClientCard card in main.MonsterSetableCards)
                  options.Add(new IdleOption(MainPhaseAction.MainAction.SetMonster, card, 0, "里侧盖放 " + DescribeCard(card)));
@@ -731,7 +739,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
              if (main.CanBattlePhase)
                  options.Add(new IdleOption(MainPhaseAction.MainAction.ToBattlePhase, null, 0, "进入战斗阶段"));
              if (main.CanEndPhase)
-@@ -814,6 +839,7 @@
+@@ -814,6 +840,7 @@
                      _dialogs.SendSetMonster();
                      return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
                  case MainPhaseAction.MainAction.SetSpell:
@@ -739,7 +747,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
                      return new MainPhaseAction(option.Kind, option.Card.ActionIndex);
                  case MainPhaseAction.MainAction.ToEndPhase:
                      _dialogs.SendEndTurn();
-@@ -840,8 +866,6 @@
+@@ -840,8 +867,6 @@
              }
          }
 

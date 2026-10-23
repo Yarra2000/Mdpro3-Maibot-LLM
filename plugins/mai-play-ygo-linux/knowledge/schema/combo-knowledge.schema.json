@@ -133,7 +133,9 @@
                 "chain_choice",
                 "negate_gate",
                 "battle_action",
-                "select_sum"
+                "select_sum",
+                "chain_action",
+                "sort_chain"
               ]
             },
             "uniqueItems": true

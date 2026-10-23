@@ -2,7 +2,7 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "c9866e60d1858f31b34d71f3fa71215727e761bb1398d58c7be8189912e724da",
+  "patch_sha256": "c9242076463db50044c02a2d6c543247ec99c4b1dbcc1bfdc7dfe759a0098e18",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
@@ -22,7 +22,7 @@
     {
       "path": "Game/GameAI.cs",
       "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
-      "sha256_lf": "2935f6d6e71230e8442e2e6635ef1ee58075d420e0c05747f9396403b9921d24"
+      "sha256_lf": "3f13af6cc1b536de2ed643129d870f9cb68d915da2f931c8ea3409685dbc8594"
     },
     {
       "path": "Game/GameBehavior.cs",

@@ -336,6 +336,7 @@ internal static class Program
         Require(ai.OnSelectChain(new List<ClientCard> { activation }, new List<int> { 1001 << 4 }, new List<bool> { false }) == 0 && rules.ScriptCalls == 2, "Model failure did not fall back to script");
         BrainSetting("_timeoutMs", 5000);
         duel.Player = 0; duel.Phase = DuelPhase.Main1;
+        BrainSetting("_current", null); // First idle command must not require prior script activation.
         MainPhase many = new MainPhase { CanBattlePhase = true, CanEndPhase = true };
         for (int i = 0; i < 12; ++i)
         {

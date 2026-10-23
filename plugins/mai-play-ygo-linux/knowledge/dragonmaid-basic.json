@@ -3,7 +3,7 @@
   "id": "dragonmaid-basic",
   "enabled": true,
   "mode": "advisory",
-  "revision": 3,
+  "revision": 4,
   "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
   "cards": {
     "chamber": {
@@ -81,7 +81,9 @@
         "select_card",
         "select_option",
         "select_effectyn",
-        "select_yesno"
+        "select_yesno",
+        "chain_action",
+        "sort_chain"
       ],
       "turn_player": "self",
       "phases": [
@@ -151,7 +153,9 @@
         "select_card",
         "select_option",
         "select_effectyn",
-        "select_yesno"
+        "select_yesno",
+        "chain_action",
+        "sort_chain"
       ],
       "turn_player": "self",
       "phases": [
@@ -220,7 +224,9 @@
         "select_card",
         "select_option",
         "select_effectyn",
-        "select_yesno"
+        "select_yesno",
+        "chain_action",
+        "sort_chain"
       ],
       "turn_player": "self",
       "phases": [
@@ -267,7 +273,9 @@
         "select_option",
         "select_effectyn",
         "select_yesno",
-        "battle_action"
+        "battle_action",
+        "chain_action",
+        "sort_chain"
       ],
       "turn_player": "either",
       "phases": [
@@ -324,7 +332,9 @@
         "select_card",
         "select_option",
         "select_effectyn",
-        "select_yesno"
+        "select_yesno",
+        "chain_action",
+        "sort_chain"
       ],
       "turn_player": "either",
       "phases": [

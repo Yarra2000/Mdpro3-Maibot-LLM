@@ -15,7 +15,7 @@ from .cards import CardDatabase, CardDatabaseError, CardDetail
 _KEY = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _HASH = re.compile(r"^[a-f0-9]{64}$")
 _ZONES = {"hand", "mine", "my_spell"}
-_KINDS = {"idle_action", "select_card", "select_option", "select_yesno", "select_effectyn", "chain_choice", "negate_gate", "battle_action", "select_sum"}
+_KINDS = {"idle_action", "select_card", "select_option", "select_yesno", "select_effectyn", "chain_choice", "chain_action", "sort_chain", "negate_gate", "battle_action", "select_sum"}
 _PHASES = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
 _PHASE_TEXT = {str(value) for value in _PHASES}
 

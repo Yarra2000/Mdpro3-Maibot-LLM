@@ -2,13 +2,13 @@
   "date": "2026-10-23",
   "issue": "SortChain returned default order without asking the model; sequential own-chain windows lacked explicit ordering guidance.",
   "previous_dll_sha256": "0f1340da5f4843a2e708a92e236cc6cc410438dd6821255b00bd179188818520",
-  "fixed_dll_sha256": "dde1ddc1065ae01bca6136de47f1691fe5aa78d726b6ab1cdfcc5e1bab7d522a",
+  "fixed_dll_sha256": "8704705997d5f109e889918c7b10afe319cba59ea4c6f96feb8fd7d1a3598843",
   "debug_build": true,
   "release_build": true,
-  "python_tests": 457,
+  "python_tests": 460,
   "contract": {
     "success": true,
-    "windbot_sha256": "dde1ddc1065ae01bca6136de47f1691fe5aa78d726b6ab1cdfcc5e1bab7d522a",
+    "windbot_sha256": "8704705997d5f109e889918c7b10afe319cba59ea4c6f96feb8fd7d1a3598843",
     "questions": 27,
     "chain_order_wire": [
       2,
@@ -514,5 +514,16 @@
     "purpose": "Expected empty model replies verify activation-script and chain-default-order fallbacks."
   },
   "protocol_reference": "https://github.com/edo9300/edopro/blob/master/gframe/duelclient.cpp",
-  "limitation": "Chain sorting packets provide candidate identities and locations, not effect description IDs. No win-rate claim."
+  "limitation": "Chain sorting packets provide candidate identities and locations, not effect description IDs. No win-rate claim.",
+  "startup_idle_binding_fixed": true,
+  "assistant_controlled_duel": {
+    "questions": 54,
+    "all_answered": true,
+    "winner_is_self": true,
+    "turns": 4,
+    "paid_model_calls": 0,
+    "sort_chain_window_observed": false,
+    "startup_script_bypass_observed_and_fixed_after_game": true,
+    "relaxed_test_clock": true
+  }
 }
