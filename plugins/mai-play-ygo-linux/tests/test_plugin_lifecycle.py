@@ -531,7 +531,7 @@ async def test_duel_start_reports_missing_config() -> None:
         )
         await instance.on_load()
         try:
-            result = await instance.tool_start_duel(
+            result = await instance._start_requested_duel(
                 platform="mdpro3", stream_id="stream-1", group_id="111"
             )
             content = str(result["content"])
@@ -540,12 +540,12 @@ async def test_duel_start_reports_missing_config() -> None:
 
             # 不传 platform 也必须能开局：群里禁止提问时，模型没法先问客户端，
             # 原先 platform 必填会让它卡在「不敢问也不敢猜」上（实测：只说去建房却没建）
-            fallback = await instance.tool_start_duel(stream_id="stream-1", group_id="111")
+            fallback = await instance._start_requested_duel(stream_id="stream-1", group_id="111")
             assert "没配好" in str(fallback["content"]) or "未填写" in str(fallback["content"])
 
             # 模型有时会把「不用指定」写成这些字样，也要当成没填而不是报参数错
             for filler in ("空", "未指定", "无"):
-                result = await instance.tool_start_duel(
+                result = await instance._start_requested_duel(
                     platform=filler, stream_id="stream-1", group_id="111"
                 )
                 assert "没配好" in str(result["content"]) or "未填写" in str(result["content"])
@@ -577,7 +577,7 @@ async def test_duel_start_reports_bad_paths() -> None:
         )
         await instance.on_load()
         try:
-            result = await instance.tool_start_duel(
+            result = await instance._start_requested_duel(
                 platform="ygomobile", stream_id="stream-2", group_id="111"
             )
             content = str(result["content"])
@@ -1961,14 +1961,14 @@ async def test_start_command_reports_problem_instead_of_silence() -> None:
         await instance.on_load()
         try:
             # 没配路径：指令要把「没配好」的原因发出去
-            handled, reason, _level = await instance.cmd_start(stream_id="s1", group_id="111")
+            handled, reason, _level = await instance.cmd_start(text="/开房", stream_id="s1", group_id="111")
             assert handled is True
             assert context.send.messages, "失败原因必须发到群里，否则群里只看到命令被吃掉"
             assert "没配好" in context.send.messages[-1] or "未填写" in context.send.messages[-1]
             assert "没配好" in reason or "未填写" in reason, reason
 
-            # 平台参数是可选的说法微调，写错/不写都不该报错
-            for text in ("/开房", "/开房 ygomobile", "/开房 随便写的", "/开局"):
+            # 平台参数可省略，完整命令支持明确指定客户端。
+            for text in ("/开房", "/开房 ygomobile", "/开局"):
                 handled, _reason, _level = await instance.cmd_start(
                     text=text, stream_id="s1", group_id="111"
                 )

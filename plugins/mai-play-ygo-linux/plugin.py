@@ -3,7 +3,7 @@
 一个插件把"打牌"和"查牌"两件事都包了——原「游戏王对局管家」与「游戏王百科检索」
 两个插件合并而来，v1.0.0 起对外只有这一个插件：
 
-**对局侧**：群里有人说想打牌 → LLM 调用本插件的工具 → 插件自己起一个对局房间 →
+**对局侧**：群友明确要求小蓝开房 → 校验真实请求后 LLM 调用工具 → 插件起一个对局房间 →
 把服务器地址与房间密码发到群里 → 群友用 MDPro3 / YGOMobile 连进来和机器人打一局 →
 打完后把结果与过程复述发回群里，并写进 Maisaka 上下文让机器人后续聊天时知道刚才发生了什么。
 
@@ -97,6 +97,7 @@ from .wiki import YugiohWikiTools
 from .ocgbot import OcgBotTools, OcgConfig
 from .card_pool_plugin import CardPoolConfig, CardPoolTools
 from .ocg_legacy.plugin import LegacyQQTools
+from .duel_request import DuelRequestTools, START_COMMAND
 from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
@@ -967,7 +968,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
@@ -1025,6 +1026,8 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
 
     async def on_load(self) -> None:
         """准备卡组池与卡牌数据库，并检查外部程序路径是否配好。"""
+
+        self._reset_duel_requests()
 
         self._unloading = False
         self._logger = self.ctx.logger
@@ -1497,6 +1500,8 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
         对局正常结束那条路仍然走 :meth:`DuelSession.stop` 的优雅收尾。
         """
 
+        self._reset_duel_requests()
+        self._unloading = True
         await self._stop_card_pool_updates()
         await self._ocg_shutdown()
         # ⚠ 这里原来还要收尾一批后台东西：`_background_tasks`（写展开流程的任务）、
@@ -1571,6 +1576,7 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
         del version
         if scope != "self":
             return
+        self._reset_duel_requests()
         await self._stop_card_pool_updates()
         await self._ocg_shutdown()
         # 卡库换实例时**房间在打就不能关旧的那个**（见 `_swap_card_db`）
@@ -1631,14 +1637,15 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
         brief_description=(
             "开一局游戏王对战：先把房间建好，再把服务器地址与房间密码发到群里，"
             "群友用 MDPro3 或 YGOMobile 连进来和机器人打一局。"
-            "当群聊里有人表示想打牌、想决斗、问有没有人来一局、想和机器人比一场时调用。"
+            "仅在本群真人刚刚明确要求小蓝开房、建房时调用，例如「小蓝，帮我开个房」。"
+            "普通聊天、想打牌、泛泛约战、别人之间的邀请、引用和否定句都不能当作开房请求。"
             "**直接调用即可，不要先问对方用哪个客户端**——两种客户端的接入信息完全一样，"
             "开好房后的指引里会同时写明两者的加入步骤。"
             "全局只允许一局，准备和等人期间也算占用；忙碌提示由插件直接发送，收到 busy 返回时不要重复开房。"
             "如果对方已经说了用哪个客户端，就把它填进 platform；没说就留空。"
             "也不要在调用之前先回一句「我这就去建房间」——直接把房间建好再回话。"
-            "有人表示想打就直接开房，**不要反问「要不要打」「你确定吗」这类确认问题**——"
-            "房间建好、地址发出去之后再回话即可。"
+            "插件会检查真实入站请求，模型不能自行声明已获授权。request_required=true 时未开房，"
+            "不要重试、宣称开房成功或主动追问普通聊天的用户。明确请求通过校验后无需重复确认。"
         ),
         parameters=[
             ToolParameterInfo(
@@ -1662,7 +1669,17 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
     async def tool_start_duel(
         self, platform: str = "", deck_name: str = "", **kwargs: Any
     ) -> Dict[str, Any]:
-        """原子占住全局唯一名额，再进行任何耗时操作。"""
+        """先核对真实群友请求，再进行占位、停止练习或启动客户端。"""
+
+        stream_id = str(kwargs.get("stream_id") or "")
+        if not self._take_duel_request(stream_id, str(kwargs.get("group_id") or "")):
+            result = self._tool_result(TOOL_START, "本群没有近期有效的明确开房请求，未创建房间。仅在群友明确要求小蓝开房时调用；不要把普通聊天当成请求，也不要主动追问或宣称已开房。")
+            result.update(success=False, request_required=True, notice_sent=False)
+            return result
+        return await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
+
+    async def _start_requested_duel(self, platform: str = "", deck_name: str = "", **kwargs: Any) -> Dict[str, Any]:
+        """已验证的命令或模型请求共用的原子开房流程；不是公开工具。"""
 
         stream_id = str(kwargs.get("stream_id") or "")
         if not stream_id:
@@ -1734,7 +1751,7 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
     async def _open_duel(
         self, slot: DuelSlot, platform: str = "", deck_name: str = "", **kwargs: Any
     ) -> Dict[str, Any]:
-        """已占位的开房流程，唯一调用入口为 tool_start_duel。"""
+        """已占位的开房流程，入口为已验证请求后的 _start_requested_duel。"""
 
         try:
             stream_id = str(kwargs.get("stream_id") or "")
@@ -2647,7 +2664,7 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
     @Command(
         "ygo_cmd_start",
         description="直接开一局（不依赖模型的判断）",
-        pattern=r"^/(?:开房|开局)\s*\S*",
+        pattern=START_COMMAND.pattern,
     )
     async def cmd_start(
         self, text: str = "", stream_id: str = "", group_id: str = "", **kwargs: Any
@@ -2659,10 +2676,14 @@ class MaiPlayYgo(LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolToo
         """
 
         del kwargs
+        if not START_COMMAND.fullmatch(text):
+            return False, "不是明确的开房命令", 0
+        self._prune_duel_requests()
+        self._room_requests.pop(stream_id, None)
         parts = text.strip().split(maxsplit=1)
         target = parts[1].strip().lower() if len(parts) > 1 else ""
         platform = target if target in (PLATFORM_MDPRO3, PLATFORM_YGOMOBILE) else ""
-        result = await self.tool_start_duel(platform=platform, stream_id=stream_id, group_id=group_id)
+        result = await self._start_requested_duel(platform=platform, stream_id=stream_id, group_id=group_id)
         note = str(result.get("content") or "")
         if result.get("busy"):
             if not result.get("notice_sent"):

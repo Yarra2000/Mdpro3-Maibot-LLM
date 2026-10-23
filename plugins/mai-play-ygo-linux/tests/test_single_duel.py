@@ -1,4 +1,4 @@
-"""全局单局名额：在耗时预览前占位，在所属客户端关闭后释放。"""
+"""已验证请求后的全局单局名额；公开工具的请求校验见 test_duel_request.py。"""
 
 import asyncio
 import sys
@@ -98,9 +98,9 @@ async def harness(tmp_path, monkeypatch):
 async def test_overlapping_starts_reject_before_preview_or_client(harness, second_stream):
     h = harness
     h.preview_release.clear()
-    first = asyncio.create_task(h.plugin.tool_start_duel(stream_id="s1"))
+    first = asyncio.create_task(h.plugin._start_requested_duel(stream_id="s1"))
     await reached(h.preview_entered)
-    result = await h.plugin.tool_start_duel(stream_id=second_stream)
+    result = await h.plugin._start_requested_duel(stream_id=second_stream)
     assert result["busy"] and result["notice_sent"]
     h.ctx.send.text.assert_awaited_once_with(result["content"], second_stream)
     assert "创建房间" in result["content"]
@@ -114,7 +114,7 @@ async def test_overlapping_starts_reject_before_preview_or_client(harness, secon
 @pytest.mark.parametrize("started", [False, True])
 async def test_waiting_and_playing_reject_command_once_in_same_group(harness, started):
     h = harness
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     h.sessions[0].started = started
     h.ctx.send.text.reset_mock()
     await h.plugin.cmd_start(text="/开房", stream_id="s1")
@@ -127,18 +127,18 @@ async def test_waiting_and_playing_reject_command_once_in_same_group(harness, st
 @pytest.mark.asyncio
 async def test_finish_keeps_slot_until_process_cleanup_then_reopens(harness):
     h = harness
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     task = h.plugin._duel_slot.room_task
     h.stop_release.clear()
     h.sessions[0].finish.set()
     await reached(h.stop_entered)
-    result = await h.plugin.tool_start_duel(stream_id="s2")
+    result = await h.plugin._start_requested_duel(stream_id="s2")
     assert result["busy"] and "收尾" in result["content"]
     assert len(h.sessions) == 1
     h.stop_release.set()
     await task
     assert not h.plugin._rooms and h.plugin._duel_slot is None
-    await h.plugin.tool_start_duel(stream_id="s2")
+    await h.plugin._start_requested_duel(stream_id="s2")
     assert len(h.sessions) == 2
 
 
@@ -146,13 +146,13 @@ async def test_finish_keeps_slot_until_process_cleanup_then_reopens(harness):
 async def test_cancel_during_preview_releases_without_starting_client(harness):
     h = harness
     h.preview_release.clear()
-    opening = asyncio.create_task(h.plugin.tool_start_duel(stream_id="s1"))
+    opening = asyncio.create_task(h.plugin._start_requested_duel(stream_id="s1"))
     await reached(h.preview_entered)
     result = await h.plugin.tool_stop_duel(stream_id="s1")
     assert "关掉" in result["content"] and opening.cancelled()
     assert not h.sessions and h.plugin._duel_slot is None
     h.preview_release.set()
-    await h.plugin.tool_start_duel(stream_id="s2")
+    await h.plugin._start_requested_duel(stream_id="s2")
     assert len(h.sessions) == 1
 
 
@@ -160,11 +160,11 @@ async def test_cancel_during_preview_releases_without_starting_client(harness):
 async def test_cancel_during_client_start_blocks_until_cleanup(harness):
     h = harness
     h.start_release.clear(); h.stop_release.clear()
-    opening = asyncio.create_task(h.plugin.tool_start_duel(stream_id="s1"))
+    opening = asyncio.create_task(h.plugin._start_requested_duel(stream_id="s1"))
     await reached(h.start_entered)
     stop = asyncio.create_task(h.plugin.tool_stop_duel(stream_id="s1"))
     await reached(h.stop_entered)
-    result = await h.plugin.tool_start_duel(stream_id="s2")
+    result = await h.plugin._start_requested_duel(stream_id="s2")
     assert result["busy"] and "收尾" in result["content"]
     assert not stop.done()
     h.stop_release.set()
@@ -177,7 +177,7 @@ async def test_cancel_during_client_start_blocks_until_cleanup(harness):
 async def test_repeated_cancellation_cannot_release_running_cleanup(harness):
     h = harness
     h.start_release.clear(); h.stop_release.clear()
-    opening = asyncio.create_task(h.plugin.tool_start_duel(stream_id="s1"))
+    opening = asyncio.create_task(h.plugin._start_requested_duel(stream_id="s1"))
     await reached(h.start_entered)
     slot = h.plugin._duel_slot
     opening.cancel()
@@ -185,7 +185,7 @@ async def test_repeated_cancellation_cannot_release_running_cleanup(harness):
     opening.cancel()
     with pytest.raises(asyncio.CancelledError):
         await opening
-    assert (await h.plugin.tool_start_duel(stream_id="s2"))["busy"]
+    assert (await h.plugin._start_requested_duel(stream_id="s2"))["busy"]
     h.stop_release.set()
     await slot.cleanup_task
     assert h.plugin._duel_slot is None and h.sessions[0].stops == 1
@@ -197,26 +197,26 @@ async def test_open_failure_cleans_candidate_and_releases(harness, failure):
     h = harness
     h.fail_start = failure == "start"
     h.accepted = failure != "deck_rejected"
-    result = await h.plugin.tool_start_duel(stream_id="s1")
+    result = await h.plugin._start_requested_duel(stream_id="s1")
     assert "已经开好" not in result["content"]
     assert h.sessions[0].stops == 1
     assert h.plugin._duel_slot is None and not h.plugin._rooms
     h.fail_start = False; h.accepted = True
-    await h.plugin.tool_start_duel(stream_id="s2")
+    await h.plugin._start_requested_duel(stream_id="s2")
     assert len(h.sessions) == 2
 
 
 @pytest.mark.asyncio
 async def test_cleanup_failure_keeps_slot_and_cancel_can_retry(harness):
     h = harness
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     task = h.plugin._duel_slot.room_task
     h.fail_stop = True
     h.sessions[0].finish.set()
     with pytest.raises(RuntimeError, match="cleanup failure"):
         await task
     assert h.plugin._duel_slot.phase == "closing"
-    assert (await h.plugin.tool_start_duel(stream_id="s2"))["busy"]
+    assert (await h.plugin._start_requested_duel(stream_id="s2"))["busy"]
     h.fail_stop = False
     await h.plugin.tool_stop_duel(stream_id="s1")
     assert h.plugin._duel_slot is None
@@ -225,11 +225,11 @@ async def test_cleanup_failure_keeps_slot_and_cancel_can_retry(harness):
 @pytest.mark.asyncio
 async def test_old_cleanup_cannot_release_new_room(harness):
     h = harness
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     old = h.plugin._duel_slot
     h.sessions[0].finish.set()
     await old.room_task
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     current = h.plugin._duel_slot
     await h.plugin._close_duel_slot(old)
     assert h.plugin._duel_slot is current
@@ -241,19 +241,19 @@ async def test_old_cleanup_cannot_release_new_room(harness):
 async def test_unload_also_kills_candidate_before_room_registration(harness):
     h = harness
     h.start_release.clear()
-    opening = asyncio.create_task(h.plugin.tool_start_duel(stream_id="s1"))
+    opening = asyncio.create_task(h.plugin._start_requested_duel(stream_id="s1"))
     await reached(h.start_entered)
     await h.plugin.on_unload()
     with pytest.raises(asyncio.CancelledError):
         await opening
     assert h.sessions[0].kills == 1 and h.plugin._duel_slot is None
-    assert (await h.plugin.tool_start_duel(stream_id="s2"))["busy"]
+    assert (await h.plugin._start_requested_duel(stream_id="s2"))["busy"]
 
 
 @pytest.mark.asyncio
 async def test_busy_send_failure_still_blocks_client_and_command_retries(harness):
     h = harness
-    await h.plugin.tool_start_duel(stream_id="s1")
+    await h.plugin._start_requested_duel(stream_id="s1")
     h.ctx.send.text.reset_mock()
     h.ctx.send.text.side_effect = [False, True]
     await h.plugin.cmd_start(text="/开房", stream_id="s1")
