@@ -67,7 +67,8 @@ from .duel.deckpool import DeckPool, DeckPoolError, StoredDeck
 from .duel.deck_preview import DeckPreview, load_deck_preview
 from .duel.direct_model import DirectModelClient, DirectModelError, DirectModelSettings
 from .duel.selection_context import purpose as selection_purpose, source as selection_source
-from .duel.lessons import Lesson, LessonStore
+from .duel.lessons import LessonStore
+from .duel.decision_review import build_evidence, review_prompt, parse_review, render_review
 from .duel.remote import RemoteDeckError, filter_deck
 from .duel.field_image import (
     BOARD_HEIGHT,
@@ -2031,7 +2032,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         chat_scope="all",
     )
     async def tool_lesson_search(self, query: str = "", deck: str = "", **kwargs: Any) -> Dict[str, Any]:
-        """给聊天用的知识库检索：只返回复盘确认过的条目。"""
+        """给聊天检索历史教训，同时标明候选核验状态。"""
 
         del kwargs
         if self._lessons is None:
@@ -2048,7 +2049,8 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         lines = []
         for item in items:
             tags = f"（{item.tags}）" if item.tags else ""
-            lines.append(f"- [{item.deck or '通用'}]{tags} {item.lesson}")
+            checked = "候选已核验，策略建议" if item.validated else "旧条目，尚未核验"
+            lines.append(f"- [{item.deck or '通用'}]{tags}（{checked}）{item.lesson}")
         return self._tool_result(TOOL_LESSONS, "对局知识库：\n" + "\n".join(lines))
 
     @Tool(
@@ -2558,6 +2560,17 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
     #（决策日志本身也存在已删的 duel/knowledge.py 里），所以整块删掉了。
 
     @Command(
+        "ygo_cmd_review", description="查看本群最近一局的具体决策复盘",
+        pattern=r"^\s*/(?:对局复盘|打牌复盘)\s*$",
+    )
+    async def cmd_review(self, stream_id: str = "", **kwargs: Any) -> Tuple[bool, str, int]:
+        del kwargs
+        report = self._lessons.latest_review(stream_id) if self._lessons is not None else None
+        text = render_review(report) if report else "本会话暂无对局复盘。完成一局并开启「赛后复盘」后，可在这里查看具体决策和改进建议。"
+        sent = await self.ctx.send.text(text, stream_id)
+        return bool(sent), "已发送对局复盘" if sent else "对局复盘发送失败", 1
+
+    @Command(
         "ygo_cmd_help",
         description="发送游戏王打牌插件的群内使用帮助",
         pattern=r"^\s*/(?:打牌帮助|游戏王帮助|(?i:ygo\s+help))\s*$",
@@ -2578,6 +2591,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             "收到房间信息后，在 MDPro3 / YGOMobile 中连接公告里的服务器，输入房间密码并准备。"
             "如果你是房主，请点开始。\n"
             "/查房：查看房间和当前局面（也可用 /战况、/局面）\n"
+            "/对局复盘：查看本群上一局的具体决策、改进建议和系统问题\n"
             "\n"
             "卡组\n"
             "/卡组列表：查看编号；/卡组详情 <编号>：查看详情\n"
@@ -3679,14 +3693,12 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         # 并记账（`timed_out` 计数是排查"决策层是不是在拖时间"的唯一凭据），否则 WindBot
         # 已经放弃、这边还在等，日志里什么都看不见。
         timeout = max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5)
-        extra_context = ()
+        lesson_provider = None
         if self._lessons is not None:
-            try:
-                extra_context = tuple(
-                    self._lessons.context_lines(deck.display_name if deck is not None else "")
-                )
-            except Exception:  # noqa: BLE001 知识库读失败不影响本局
-                extra_context = ()
+            store = self._lessons
+            deck_name = deck.display_name if deck is not None else ""
+            fingerprint = preview.fingerprint if preview is not None else ""
+            lesson_provider = lambda question: store.context_for_question(deck_name, question, fingerprint)
         knowledge = None
         if self.config.combo_knowledge.enabled:
             knowledge = load_knowledge(
@@ -3703,7 +3715,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             logger=self._logger,
             timeout=timeout,
             style=self.config.llm.decision_style,
-            extra_context=extra_context,
+            lesson_provider=lesson_provider,
             combo_knowledge=knowledge,
             deck_preview=preview,
         )
@@ -3875,57 +3887,6 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         return text
 
 
-    @staticmethod
-    def _review_lessons_from_text(text: str, *, deck: str) -> List[Lesson]:
-        """把模型的复盘 JSON 收成 ``Lesson``；解析不了就返回空（绝不把自由文本当教训）。"""
-
-        raw = str(text or "").strip()
-        if raw.startswith("```"):
-            lines = [line for line in raw.splitlines() if not line.strip().startswith("```")]
-            raw = "\n".join(lines).strip()
-        start = raw.find("{")
-        end = raw.rfind("}")
-        if start < 0 or end <= start:
-            return []
-        try:
-            data = json.loads(raw[start : end + 1])
-        except (TypeError, ValueError):
-            return []
-        items = data.get("lessons") if isinstance(data, dict) else None
-        if not isinstance(items, list):
-            return []
-        result: List[Lesson] = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            situation = " ".join(str(item.get("situation") or "").split())
-            mistake = " ".join(str(item.get("mistake") or "").split())
-            fix = " ".join(str(item.get("fix") or "").split())
-            if not fix and not mistake:
-                continue
-            lesson = f"{situation}：{fix}" if situation and fix else (fix or mistake)
-            if len(lesson) < 6:
-                continue
-            tags = item.get("tags") or []
-            if isinstance(tags, list):
-                tags_text = ",".join(str(tag) for tag in tags if str(tag).strip())
-            else:
-                tags_text = str(tags)
-            try:
-                confidence = float(item.get("confidence") or 0.5)
-            except (TypeError, ValueError):
-                confidence = 0.5
-            result.append(
-                Lesson(
-                    lesson=lesson[:800],
-                    deck=deck,
-                    tags=tags_text[:200],
-                    evidence=mistake[:1200],
-                    confidence=max(0.0, min(1.0, confidence)),
-                )
-            )
-        return result
-
     async def _review_decisions(
         self, stream_id: str, result_data: Dict[str, object], summary: List[str]
     ) -> str:
@@ -3944,87 +3905,37 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
         if not history:
             return ""
         deck_name = str(result_data.get("deck_name") or "")
-        winner = result_data.get("winner_is_self")
-        verdict = "我方获胜" if winner is True else ("我方落败" if winner is False else "胜负未知")
-        turns = result_data.get("turns")
-        lines: List[str] = [
-            "你是游戏王对局复盘教练。下面是一局真实对局的结果、机读复述，以及当时 LLM 每一步的选择。",
-            "只分析「当时有合法替代、且对局势影响较大」的决策；不要因为输了就判定每一步都错。",
-            "如果某步决策合理但结果不好，也要明确说“没问题”。",
-            "",
-            f"【结果】{verdict}；回合数 {turns if turns is not None else '未知'}；卡组 {deck_name or '未知'}",
-            "【机读复述】" + "；".join(str(line) for line in summary[:8]),
-            "",
-            "【LLM 决策记录】",
-        ]
-        for index, item in enumerate(history[-30:], start=1):
-            question = item.get("question") or {}
-            kind = item.get("kind") or question.get("kind") or "?"
-            answer = item.get("answer") or ""
-            options = str(question.get("option") or "").splitlines()
-            if kind == "attack_target":
-                options = [
-                    f"{i + 1}. {name}"
-                    for i, name in enumerate(str(question.get("choice_names") or "").split(","))
-                    if name.strip()
-                ]
-            option_text = " / ".join(option.strip()[:110] for option in options[:10])
-            state = (
-                f"turn={question.get('turn', '?')} my_lp={question.get('my_lp', '?')} "
-                f"opp_lp={question.get('opp_lp', '?')} my_phase={question.get('my_phase', '?')}"
-            )
-            if kind == 'select_card':
-                src = selection_source(question)
-                state += f" 用途={selection_purpose(question)} 来源卡={src['card'] or '未知'} 来源状态={src['status']}"
-            lines.append(
-                f"#{index} kind={kind} answer={answer}; {state}; "
-                f"选项={option_text or '（无）'}"
-            )
-        lines.extend(
-            [
-                "",
-                "返回一个 JSON 对象，不要 Markdown 代码块、不要别的内容：",
-                '{"lessons":[{"situation":"具体局面","mistake":"当时错在哪","fix":"下次怎么做",'
-                '"tags":["卡组/卡名/局面标签"],"confidence":0.0}]}',
-                '写 3~5 条，必须具体到卡/动作；没有明显错误就返回 {"lessons":[]}。',
-            ]
-        )
-        prompt = "\n".join(lines)
+        evidence = build_evidence(history, self._card_db)
+        prompt = review_prompt(evidence, result_data, summary)
         model = self.config.llm.review_model.strip() or "utils"
+        report = {"status": "model_unavailable", "findings": [], "learned": 0}
+        lessons = []
         try:
             result = await asyncio.wait_for(
-                self.ctx.llm.generate(
-                    prompt=prompt,
-                    model=model,
-                    temperature=0.2,
-                    max_tokens=1400,
-                ),
+                self.ctx.llm.generate(prompt=prompt, model=model, temperature=0.2, max_tokens=3500),
                 timeout=max(float(self.config.llm.review_timeout_ms) / 1000.0, 1.0),
             )
-        except Exception:  # noqa: BLE001 复盘失败不能影响赛果
+            if isinstance(result, dict) and result.get("success", False):
+                report, lessons = parse_review(str(result.get("response") or ""), evidence, deck=deck_name)
+        except Exception:  # 复盘不可用也要保留本局证据，不能影响赛果。
             if self._logger is not None:
-                self._logger.exception("赛后复盘调用模型失败")
-            return ""
-        if not isinstance(result, dict) or not result.get("success", False):
-            if self._logger is not None:
-                self._logger.warning("赛后复盘请求被拒绝：%s", result)
-            return ""
-        lessons = self._review_lessons_from_text(
-            str(result.get("response") or ""), deck=deck_name
-        )
-        if not lessons:
-            if self._logger is not None:
-                self._logger.info("赛后复盘没有产出可入库的教训（模型没按 JSON 回答）")
-            return ""
+                self._logger.warning("赛后复盘模型未完成；本局记录保留，未生成教训")
+        report.update({"deck": deck_name, "result": result_data, "summary": summary[:12],
+                       "coverage": {"total": evidence["total"], "included": len(evidence["included"]),
+                                    "omitted": evidence["omitted"]},
+                       "transport_issues": evidence["transport_issues"], "evidence": evidence["records"],
+                       "card_texts": evidence["card_texts"], "omitted_card_texts": evidence["omitted_card_texts"]})
         try:
-            added = self._lessons.add_many(lessons)
-        except Exception:  # noqa: BLE001
+            report["learned"] = self._lessons.add_many(lessons)
+            self._lessons.save_review(stream_id, report)
+        except Exception:
             if self._logger is not None:
-                self._logger.exception("赛后复盘写知识库失败")
+                self._logger.exception("赛后复盘保存失败")
             return ""
         if self._logger is not None:
-            self._logger.info("赛后复盘：写入 %s 条教训（模型 %s）", added, model or "（宿主 utils）")
-        return "\n".join(f"- {item.lesson}" for item in lessons[:3])
+            self._logger.info("赛后复盘：状态 %s，覆盖 %s/%s 步，新增 %s 条场景教训",
+                              report["status"], len(evidence["included"]), evidence["total"], report["learned"])
+        return render_review(report)
 
     def _on_room_event(self, event: str, payload: Dict[str, object]) -> None:
         """把房间事件记进日志（不往群里刷消息，避免打扰）。"""

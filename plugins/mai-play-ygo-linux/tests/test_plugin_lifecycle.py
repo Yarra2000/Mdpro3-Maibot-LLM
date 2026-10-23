@@ -2527,28 +2527,37 @@ async def test_review_decisions_writes_lessons(tmp_path: Path) -> None:
 
     instance, context = make_plugin(tmp_path / "data")
     instance._lessons = LessonStore(tmp_path / "lessons.db")
-    context.llm.reply = (
-        '{"lessons":[{"situation":"对手只有一只怪","mistake":"先进了战阶",'
-        '"fix":"先用效果遮蒙者再进战阶","tags":["阻抗"],"confidence":0.8}]}'
-    )
-    fake_bridge = SimpleNamespace(
-        history=lambda: [
-            {
-                "kind": "idle_action",
-                "question": {"turn": "2", "option": "1. 进入战斗阶段", "my_lp": "8000"},
-                "answer": "1",
-            }
-        ]
-    )
-    instance._brains["s1"] = (fake_bridge, None)  # type: ignore[assignment]
-
+    from test_decision_review import decision, response
+    context.llm.reply = response()
+    fake_bridge = SimpleNamespace(history=lambda: [decision()])
+    instance._brains["s1"] = (fake_bridge, None)
     text = await instance._review_decisions(
         "s1", {"deck_name": "彩虹", "winner_is_self": False, "turns": 3}, ["测试复述"]
     )
-    assert "效果遮蒙者" in text
-    hits = instance._lessons.search("遮蒙者", deck="彩虹")
-    assert hits and "效果遮蒙者" in hits[0].lesson
-    assert context.llm.calls and context.llm.calls[-1]["model"] == "utils"
+    assert "D10" in text and "启动资源" in text and "建议" in text
+    hits = instance._lessons.search("启动资源", deck="彩虹")
+    assert hits and hits[0].validated
+    assert context.llm.calls[-1]["model"] == "utils"
+    assert instance._lessons.latest_review("s1")["learned"] == 1
+    await instance.cmd_review(stream_id="s1")
+    assert "D10" in context.send.messages[-1]
+    await instance.cmd_review(stream_id="another-group")
+    assert "暂无对局复盘" in context.send.messages[-1]
+
+
+async def test_review_failure_is_saved_without_inventing_lessons(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from duel.lessons import LessonStore
+    from test_decision_review import decision
+    instance, context = make_plugin(tmp_path / "data")
+    instance._lessons = LessonStore(tmp_path / "lessons.db")
+    instance._brains["s1"] = (SimpleNamespace(history=lambda: [decision()]), None)
+    context.llm.fail = True
+    text = await instance._review_decisions("s1", {"deck_name": "龙女仆"}, [])
+    assert "未返回有效报告" in text
+    saved = instance._lessons.latest_review("s1")
+    assert saved["status"] == "model_unavailable" and len(saved["evidence"]) == 1
+    assert not instance._lessons.search("", deck="龙女仆")
 
 
 def test_open_message_default_has_no_bot_name(tmp_path: Path) -> None:

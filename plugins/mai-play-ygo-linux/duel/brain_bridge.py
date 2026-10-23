@@ -259,9 +259,11 @@ class BrainBridge:
         extra_context: Sequence[str] = (),
         combo_knowledge: Optional[ComboKnowledge] = None,
         deck_preview: Optional[DeckPreview] = None,
+        lesson_provider: Optional[Callable] = None,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
+        self._lesson_provider = lesson_provider
         self._generate = generate
         self._card_db = card_db
         self._logger = logger
@@ -370,6 +372,7 @@ class BrainBridge:
 
         if kind not in SUPPORTED_KINDS:
             self._stats.unsupported += 1
+            self._record_failure(question, "unsupported_kind")
             if self._logger is not None:
                 self._logger.warning("决策层收到不支持的问题类型 %s，不答复（按脚本继续）", kind)
             return
@@ -414,20 +417,31 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
 
+        lesson_ids = ()
+        if self._lesson_provider is not None:
+            try:
+                lines, lesson_ids = self._lesson_provider(question)
+                if lines:
+                    prompt = "【相关历史教训：先核对条件是否成立，当前候选与卡文优先；不要照抄旧序号】\n" + "\n".join(lines) + "\n\n" + prompt
+            except Exception:
+                if self._logger is not None:
+                    self._logger.warning("读取场景教训失败，本步使用当前资料继续")
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
             self._stats.cached += 1
         else:
+            timeouts = self._stats.timed_out
             answer = await self._ask_model(prompt)
             if answer is None:
+                self._record_failure(question, "timeout" if self._stats.timed_out > timeouts else "model_unavailable")
                 return
             if self._cache_size:
                 if len(self._cache) >= self._cache_size:
                     self._cache.pop(next(iter(self._cache)))
                 self._cache[digest] = answer
 
-        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "")
+        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "", lesson_ids=lesson_ids)
 
     async def _read_question(self) -> Optional[Dict[str, str]]:
         """读问题文件；旧客户端可能直接覆盖，新客户端用临时文件原子替换。"""
@@ -480,12 +494,19 @@ class BrainBridge:
             return None
         return text
 
-    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "") -> None:
+    def _record_failure(self, question, status):
+        ordinal = self._stats.asked or len(self._history) + 1
+        self._history.append({"decision_id": f"D{ordinal}", "decision_ordinal": ordinal,
+                              "kind": question.get("kind", "unknown"), "question": dict(question),
+                              "answer": None, "status": status, "created_at": time.time()})
+
+    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
         answer = self._normalize_answer(kind, raw, question)
         if answer is None:
             self._stats.failed += 1
+            self._record_failure(question, "invalid_answer")
             if self._logger is not None:
                 self._logger.warning("决策层的答复不合语法，丢弃不写：%r", raw)
             return
@@ -503,6 +524,7 @@ class BrainBridge:
             os.replace(temp_path, self._answer_path)
         except OSError as exc:
             self._stats.failed += 1
+            self._record_failure(question, "write_failed")
             if self._logger is not None:
                 self._logger.warning("决策层写答复失败：%s", exc)
             return
@@ -510,6 +532,10 @@ class BrainBridge:
         self._stats.answered += 1
         self._history.append(
             {
+                "decision_id": f"D{self._stats.asked or len(self._history) + 1}",
+                "decision_ordinal": self._stats.asked or len(self._history) + 1,
+                "status": "answered",
+                "lesson_ids": list(lesson_ids),
                 "kind": kind,
                 "question": dict(question),
                 "answer": answer,
@@ -522,8 +548,6 @@ class BrainBridge:
                 "state_snapshot_digest": state_digest,
             }
         )
-        if len(self._history) > 200:
-            del self._history[:100]
         if self._logger is not None:
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
