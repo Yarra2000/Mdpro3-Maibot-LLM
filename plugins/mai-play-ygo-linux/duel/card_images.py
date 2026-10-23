@@ -37,6 +37,19 @@ logger = logging.getLogger("mai-play-ygo.card_pics")
 
 #: 在线卡图源：与 `wiki.py` 的 `CARD_IMAGE_CDN` 同一个（萌卡的 ygopro 卡图，整张中文卡面）
 CARD_IMAGE_CDN = "https://cdn.233.momobako.com/ygopro/pics"
+# 百鸽九位新卡编号与旧图站临时编号不通用；与百鸽卡片页使用同一图片集。
+PRERELEASE_IMAGE_CDN = "https://cdntx.moecube.com/ygopro-super-pre/data/pics"
+PRERELEASE_ID_START = 100000000
+
+
+def picture_url(card_id: int) -> str:
+    source = PRERELEASE_IMAGE_CDN if int(card_id) >= PRERELEASE_ID_START else CARD_IMAGE_CDN
+    return f"{source}/{int(card_id)}.jpg"
+
+
+def picture_cache_dir(card_id: int, cache: Path) -> Path:
+    # Old flat caches may contain a different card under the same temporary ID.
+    return Path(cache)/"ygocdb-super-pre" if int(card_id) >= PRERELEASE_ID_START else Path(cache)
 
 #: 单张卡图的上限（实测一张 60~120 KB；给到 1 MiB 足够，且防止对面塞超大响应）
 MAX_BYTES = 1024 * 1024
@@ -80,6 +93,7 @@ def cached_pic(card_id: int, cache: Path) -> Optional[Path]:
 
     if card_id <= 0:
         return None
+    cache = picture_cache_dir(card_id, cache)
     for suffix in (".jpg", ".png"):
         path = Path(cache) / f"{card_id}{suffix}"
         if path.is_file() and path.stat().st_size > 0:
@@ -99,7 +113,7 @@ def fetch_pic(card_id: int, cache: Path) -> Optional[Path]:
     if not _DIGITS.match(key):
         logger.warning("卡号不合法，跳过补图：%r", card_id)
         return None
-    url = f"{CARD_IMAGE_CDN}/{key}.jpg"
+    url = picture_url(card_id)
     try:
         data = guarded_request(url, timeout=15, max_bytes=MAX_BYTES)
     except UnsafeUrlError as exc:
@@ -111,6 +125,7 @@ def fetch_pic(card_id: int, cache: Path) -> Optional[Path]:
     if not data or data[:3] != b"\xff\xd8\xff":       # 只认 JPEG：不然可能把错误页当图存下来
         logger.info("补图失败（%s）：返回的不是 JPEG（%d 字节）", key, len(data or b""))
         return None
+    cache = picture_cache_dir(card_id, cache)
     target = Path(cache) / f"{key}.jpg"
     part = target.with_suffix(".jpg.part")
     try:

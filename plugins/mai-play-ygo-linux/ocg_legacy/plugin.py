@@ -131,10 +131,11 @@ class LegacyQQTools(CardKnowledgeTools):
         if found:return found
         if not self.config.ocg.use_web_pic:return None
         def download():
-            raw=guarded_request(f"https://cdn.233.momobako.com/ygopro/pics/{int(card_id)}.jpg",timeout=self.config.wiki.timeout,max_bytes=4*1024*1024)
+            raw=guarded_request(card_images.picture_url(card_id),timeout=self.config.wiki.timeout,max_bytes=4*1024*1024)
             with Image.open(io.BytesIO(raw)) as pic:pic.verify()
-            cache.mkdir(parents=True,exist_ok=True)
-            target=cache/f"{int(card_id)}.jpg"
+            destination=card_images.picture_cache_dir(card_id,cache)
+            destination.mkdir(parents=True,exist_ok=True)
+            target=destination/f"{int(card_id)}.jpg"
             temporary=target.with_suffix(".part");temporary.write_bytes(raw);temporary.replace(target)
             return target
         try:return await asyncio.to_thread(download)

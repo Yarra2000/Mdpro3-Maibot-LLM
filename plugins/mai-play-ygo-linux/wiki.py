@@ -35,6 +35,7 @@ from maibot_sdk import Tool
 from maibot_sdk.types import ToolParameterInfo, ToolParamType
 
 from .duel.netguard import guarded_request
+from .duel.card_images import CARD_IMAGE_CDN, picture_url
 
 logger = logging.getLogger("mai-play-ygo.wiki")
 
@@ -49,7 +50,6 @@ MAX_SEARCH_RESULTS = 5
 #: 查询缓存时长（秒）：同一张卡反复问时不再打网络；0 表示不缓存
 CACHE_TTL_SECONDS = 3600
 #: 在线卡图的 CDN（本地卡图找不到时才用它）
-CARD_IMAGE_CDN = "https://cdn.233.momobako.com/ygopro/pics"
 
 # ====== 卡牌数据工具函数 ======
 
@@ -266,7 +266,7 @@ class YugiohWikiTools:
     async def _fetch_card_image_online(self, card_id: int) -> str:
         """在线卡图（CDN）→ base64（失败返回空串）。"""
 
-        url = f"{CARD_IMAGE_CDN}/{int(card_id)}.jpg"
+        url = picture_url(card_id)
 
         def _download() -> bytes:
             return guarded_request(
