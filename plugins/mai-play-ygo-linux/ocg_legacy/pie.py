@@ -1,8 +1,10 @@
 """Original matplotlib pie rendering, unchanged drawing operations."""
 import io
+import logging
 from pathlib import Path
 import numpy
 import matplotlib
+logging.getLogger("matplotlib").setLevel(logging.WARNING)
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 from matplotlib import font_manager as fm
