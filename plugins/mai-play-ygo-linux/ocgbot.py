@@ -144,6 +144,7 @@ class OcgBotTools:
 
     @Tool(
         "ygo_card_search", brief_description="查询游戏王卡名、卡号、俗称及效果，支持分页，优先使用本地对局卡库。",
+        detailed_description="默认直接向当前会话发送原版查卡图片或合并转发。结果 notice_sent=true 时展示已经完成，不要再回复说明、改写卡文或重复发送。",
         parameters=[
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="卡名、俗称或卡号", required=True),
             ToolParameterInfo(name="page", param_type=ToolParamType.INTEGER, description="页码，从 1 开始", required=False),
@@ -178,7 +179,8 @@ class OcgBotTools:
         detailed_description="operation: search 查卡；random 随机一卡；daily 个人卡运；guess 开始猜卡并发送裁剪图；"
         "answer 用 keyword 提交答案/提示/跳过；price 集换社卡价；meta 萌卡使用统计；banlist 本地禁限表；"
         "deck 按 deck_number 查询当前小蓝卡组池的卡片。玩家与会话身份由宿主提供。"
-        "卡运是娱乐。价格和统计可能过期，须保留来源与采样/查询时间。guess 返回值不会泄露答案。",
+        "卡运是娱乐。价格和统计可能过期，须保留来源与采样/查询时间。guess 返回值不会泄露答案。"
+        "默认直接发送原版展示；结果 notice_sent=true 时不要再回复说明、改写文案或重复发送。",
         parameters=[
             ToolParameterInfo(name="operation", param_type=ToolParamType.STRING, description="功能", required=True, enum_values=OPERATIONS),
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="查卡/卡价关键词、猜卡答案、提示或跳过", required=False),
