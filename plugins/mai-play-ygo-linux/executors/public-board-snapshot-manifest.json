@@ -2,17 +2,17 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "c9242076463db50044c02a2d6c543247ec99c4b1dbcc1bfdc7dfe759a0098e18",
+  "patch_sha256": "53bae2bda5d6c33591696e06c119e26adbffc4831c1b82cfafff108698466b30",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
       "before_sha256_lf": null,
-      "sha256_lf": "cd4c1bac899a396c5bf239f531bdff63391e658289f5d2280ef8ccff713c3449"
+      "sha256_lf": "d3c562d1fb3b724e66597a2ec588411a63aadc44e3f6a43a5d61b7ea4b3e3748"
     },
     {
       "path": "Game/AI/MaiBotBrain.cs",
       "before_sha256_lf": "1597b7c2e6556087c50017180481a39d9b32c2e6133015732e6a9f33163e5f90",
-      "sha256_lf": "dfb18cc352d5524970995b2e6617a621e4251c21a0f322a5ffb5bb1c485fdd56"
+      "sha256_lf": "88bcb4cfb96c41aea319f0200319bf5faf72606a1a018b11dfa48c726bc507dc"
     },
     {
       "path": "Game/ClientCard.cs",
@@ -22,7 +22,7 @@
     {
       "path": "Game/GameAI.cs",
       "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
-      "sha256_lf": "3f13af6cc1b536de2ed643129d870f9cb68d915da2f931c8ea3409685dbc8594"
+      "sha256_lf": "ed577a1ff285d296b512b38d01d740a7d9e19b2bbe93cbf8d5f1a11f97de38a4"
     },
     {
       "path": "Game/GameBehavior.cs",
@@ -32,5 +32,5 @@
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State, full activation and same-time trigger ordering. Sort-chain ranks map original entries to ascending chain-link order; state schema version 1."
+  "notes": "State schema v1 with optional server-confirmed first_player. Full activation, chain ordering and pregame LLM turn-order selection without fabricated board."
 }

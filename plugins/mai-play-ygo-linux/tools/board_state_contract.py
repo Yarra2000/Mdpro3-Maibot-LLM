@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from duel.board_state import parse_board_state  # noqa: E402
 from duel.brain_bridge import BrainBridge, parse_question  # noqa: E402
 from duel.cards import CardDatabase  # noqa: E402
+from duel.deck_preview import DeckPreview  # noqa: E402
 
 SDK = "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f"
 
@@ -74,6 +75,12 @@ async def run(args, work: Path) -> dict:
         with CardDatabase(work / "cards.cdb") as database:
             async def generate(prompt):
                 question = parse_question(Path(f"{prefix}.q").read_text(encoding="utf-8-sig"))
+                if question is not None and question["kind"] == "select_turn_order":
+                    if "state" in question or "hand" in question or "当前实时局面" in prompt or "PREGAME_FULL_CARD_TEXT" not in prompt:
+                        raise ValueError("先后攻选择误用局面或遗漏卡组卡文")
+                    samples.append({"kind": "select_turn_order", "pregame_no_hand": True, "full_deck_in_prompt": True})
+                    n = sum(s["kind"] == "select_turn_order" for s in samples)
+                    return {1: "1", 2: "2", 3: None, 4: "9"}[n]
                 if question is None or "state" not in question:
                     raise ValueError("实际 DLL 没有发送局面快照")
                 state = parse_board_state(question["state"])
@@ -167,7 +174,8 @@ async def run(args, work: Path) -> dict:
                     return str(sum(s["kind"] == "select_option" for s in samples))
                 return "1,2" if question["kind"] == "select_card" else "1"
             # Repeated option menus deliberately receive different test choices.
-            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0)
+            preview = DeckPreview(fingerprint="synthetic", roster="主卡组：40 张，额外卡组：15 张（合成构筑）", card_texts="PREGAME_FULL_CARD_TEXT")
+            bridge = BrainBridge(prefix=prefix, generate=generate, card_db=database, timeout=2.0, poll_interval=0.005, cache_size=0, deck_preview=preview)
             task = asyncio.create_task(bridge.run())
             try:
                 output = await process(command, 40)
@@ -189,7 +197,7 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 25 or bridge.stats.state_snapshots != 27 or bridge.stats.failed != 2:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 27 or bridge.stats.state_snapshots != 27 or bridge.stats.failed != 4 or bridge.stats.asked != 31 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")
             result.update(stats=bridge.stats.as_dict(), samples=samples, model_calls=0, game_server_connections=0)
             return result

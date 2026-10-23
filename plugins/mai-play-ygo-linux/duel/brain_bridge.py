@@ -46,7 +46,7 @@ GenerateFunc = Callable[[str], Awaitable[Optional[str]]]
 #: * `disable_target`：「这一张无效卡该指向对面哪只怪」——"该去针对谁"（`MaiBotBrain.PickDisableTarget`）；
 #: * `negate_gate`：「要不要交这张阻抗」——单张卡的闸门（`MaiBotBrain.Guard`）。
 #: 名字务必与 C# 里写下的 `kind=` 一致。
-SUPPORTED_KINDS = ("chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "sort_chain", "select_sum", "announce_number", "select_counter", "announce_card")
+SUPPORTED_KINDS = ("select_turn_order", "chain_action", "chain_choice", "disable_target", "negate_gate", "idle_action", "attack_target", "battle_action", "select_card", "select_option", "select_position", "select_yesno", "select_effectyn", "select_place", "announce_attrib", "announce_race", "sort_card", "sort_chain", "select_sum", "announce_number", "select_counter", "announce_card")
 
 #: 卡文塞进提示词的每张上限；太长的卡文（十几行的复合效果）截断即可，判断威胁够用了。
 _CARD_TEXT_LIMIT = 320
@@ -378,7 +378,12 @@ class BrainBridge:
             return
 
         state = None
-        if "state" in question:
+        pregame = kind == "select_turn_order"
+        if pregame:
+            # MSG_SELECT_TP precedes MSG_START and the opening hand. Never present
+            # a default/previous game's state as a live board during this choice.
+            question = {key: value for key, value in question.items() if key not in CONTEXT_KEYS}
+        elif "state" in question:
             try:
                 state = parse_board_state(question["state"])
                 question = state.question(question)
@@ -401,11 +406,13 @@ class BrainBridge:
 
         if state is not None:
             prompt = state.render(self._card_db) + "\n\n" + prompt
-        elif "state" not in question:
+        elif not pregame and "state" not in question:
             prompt = "【局面资料不完整】未获得有效的完整实时快照。以下旧版资料可能缺少墓地/除外区清单或区域数量，缺失不能当作空；不得凭开局卡表推断当前余量。\n" + prompt
 
         if self._deck_preview is not None:
             prompt = self._deck_preview.decision_context() + "\n" + prompt
+            if pregame:
+                prompt = "【完整构筑卡文（先后攻判断资料）】\n" + self._deck_preview.card_texts + "\n\n" + prompt
             self._stats.deck_preview_injected += 1
 
         recipe_ids = ()
@@ -418,7 +425,7 @@ class BrainBridge:
                     self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
 
         lesson_ids = ()
-        if self._lesson_provider is not None:
+        if self._lesson_provider is not None and not pregame:
             try:
                 lines, lesson_ids = self._lesson_provider(question)
                 if lines:
@@ -617,6 +624,9 @@ class BrainBridge:
         text = " ".join(raw.split()).strip()
         if not text:
             return None
+        if kind == "select_turn_order":
+            head, _reason = _split_verdict(text)
+            return head if head in {"1", "2"} else None
         if kind == 'chain_action':
             head, _reason = _split_verdict(text)
             if head in ('no', '不发', '不发动', '否', '不要'):
@@ -835,6 +845,19 @@ class BrainBridge:
         """按问题类型组装提示词。"""
 
         kind = question["kind"]
+        if kind == "select_turn_order":
+            if question.get("stage") != "pregame" or [line.partition(";")[0] for line in question.get("option", "").splitlines()] != ["1", "2"]:
+                return None
+            return (
+                "你是游戏王对局决策者。服务器现在让我方选择先攻或后攻。\n"
+                "【开局前：选择先后攻】\n"
+                "尚未发起手牌，尚无当前场面；对手构筑与手牌未知。不要把开局构筑当作已抽到的牌。\n"
+                "依据完整主卡组、额外卡组卡文和开局打法提要，比较先攻建立终场/干扰与后攻突破/斩杀的稳定性。\n"
+                "副卡组本局不能直接使用；卡文缺失时明确按有限资料判断，不编造对手卡组或起手。\n"
+                "本次只是我方请求，最终实际先后手以服务器开局确认的信息为准。\n"
+                "【可选项】\n1. 我方先攻\n2. 我方后攻\n"
+                "只回复一个序号：1 或 2。不要输出别的内容。"
+            )
         if kind == 'chain_action':
             lines, ids = chain_lines(question, self._card_db)
             lines.extend(self._card_lines(ids, max_cards=255))

@@ -21,7 +21,7 @@ class _ReviewRenderer(BrainBridge):
 
 def _compact_board(state):
     data = state.data
-    return {**{k: data[k] for k in ("turn", "phase", "turn_player", "chain_depth", "solving_chain_index", "event_seq", "chain")},
+    return {**{k: data[k] for k in ("turn", "phase", "turn_player", "first_player", "chain_depth", "solving_chain_index", "event_seq", "chain")},
             "players": {str(p["side"]): {"lp": p["lp"], "counts": p["counts"],
                        "zones": {zone: [{k: v for k, v in card.items() if k not in {"zone", "controller"} and v is not None}
                                         for card in cards] for zone, cards in p["zones"].items()}}

@@ -15,7 +15,7 @@ from .cards import CardDatabase, CardDatabaseError
 
 ZONE_NAMES = {"hand": "手牌", "monster": "怪兽区", "spell": "魔陷区", "grave": "墓地", "banished": "除外区", "extra_faceup": "表侧额外"}
 ZONE_LOCATIONS = {"hand": 2, "monster": 4, "spell": 8, "grave": 16, "banished": 32, "extra_faceup": 64, "deck": 1, "overlay": 128, "none": 0}
-CONTEXT_KEYS = frozenset({"state", "turn", "phase", "my_phase", "my_lp", "opp_lp", "hand", "mine", "my_spell", "theirs", "their_spell", "grave_mine", "grave_theirs", "banish_mine", "banish_theirs", "chain", "chain_depth", "their_seen", "last_summon", "last_summon_player", "my_damage"})
+CONTEXT_KEYS = frozenset({"state", "first_player", "turn", "phase", "my_phase", "my_lp", "opp_lp", "hand", "mine", "my_spell", "theirs", "their_spell", "grave_mine", "grave_theirs", "banish_mine", "banish_theirs", "chain", "chain_depth", "their_seen", "last_summon", "last_summon_player", "my_damage"})
 EVENT_NAMES = {"new_turn": "新回合", "new_phase": "进入阶段", "draw": "抽牌", "move": "移动", "position_change": "表示变更", "attack": "宣言攻击", "chain_activated": "发动效果", "chain_solved": "连锁项结算", "chain_end": "连锁结束", "summoning_attempt": "尝试通常召唤", "special_summoned": "特殊召唤完成", "lp_change": "距上次快照的LP净变化"}
 PHASE_NAMES = {1: "抽牌", 2: "准备", 4: "主要1", 8: "战斗开始", 16: "战斗步骤", 32: "伤害", 64: "伤害计算", 128: "战斗结束", 256: "主要2", 512: "结束"}
 _CARD_KEYS = {"zone", "controller", "sequence", "position", "known", "code", "name", "owner", "attack", "defense", "level", "rank", "link", "lscale", "rscale", "disabled", "attacked", "special_summoned", "overlays", "counters"}
@@ -92,7 +92,10 @@ class BoardState:
         """旧字段仅从新快照重建；知识检索不能读到未经遮挡的原始区域行。"""
 
         result = {key: value for key, value in original.items() if key not in CONTEXT_KEYS}
+        result.pop("first_player", None)
         result.update(turn=str(self.data["turn"]), phase=str(self.data["phase"]), my_phase="1" if self.data["turn_player"] == 0 else "0", chain_depth=str(self.data["chain_depth"]), state=json.dumps(self.data, ensure_ascii=False, separators=(",", ":")))
+        if self.data["first_player"] is not None:
+            result["first_player"] = str(self.data["first_player"])
         for player in self.data["players"]:
             side, zones = player["side"], player["zones"]
             if player["lp"] is not None:
@@ -133,6 +136,8 @@ class BoardState:
             return "未知" if item is None else str(item)
 
         lines = ["【当前实时局面（WindBot客户端已收到的状态）】", f"回合 {self.data['turn']}｜行动方 {'我方' if self.data['turn_player'] == 0 else '对手'}｜阶段 {PHASE_NAMES.get(self.data['phase'], self.data['phase'])}｜连锁深度 {self.data['chain_depth']}｜处理中的连锁项 {self.data['solving_chain_index']}"]
+        first = self.data["first_player"]
+        lines.append("本局先后手（服务器确认）：" + ("我方先攻，对手后攻" if first == 0 else "我方后攻，对手先攻" if first == 1 else "未知；不能用房间座位或当前行动方代替"))
         for player in self.data["players"]:
             counts = player["counts"]
             lines.append(f"{'我方' if player['side'] == 0 else '对手'}：LP {value(player['lp'])}｜手牌 {value(counts['hand'])}｜卡组 {value(counts['deck'])}｜额外 {value(counts['extra'])}｜墓地 {value(counts['grave'])}｜除外 {value(counts['banished'])}")
@@ -196,10 +201,11 @@ def parse_board_state(text: str) -> BoardState:
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("局面JSON无效") from exc
     top = {"version", "turn", "turn_player", "phase", "chain_depth", "solving_chain_index", "players", "event_seq", "events", "chain"}
-    if not isinstance(raw, dict) or raw.keys() != top or type(raw["version"]) is not int or raw["version"] != 1:
+    if not isinstance(raw, dict) or not top <= raw.keys() or raw.keys() - top - {"first_player"} or type(raw["version"]) is not int or raw["version"] != 1:
         raise ValueError("不支持的局面格式")
     data = {key: integer(raw[key]) for key in ("version", "turn", "phase", "chain_depth", "solving_chain_index", "event_seq")}
     data["turn_player"] = integer(raw["turn_player"], 0, 1)
+    data["first_player"] = integer(raw["first_player"], 0, 1) if raw.get("first_player") is not None else None
     if not isinstance(raw["players"], list) or len(raw["players"]) != 2:
         raise ValueError("局面必须包含双方")
     players = []
