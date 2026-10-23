@@ -492,6 +492,7 @@ class ComboKnowledgeConfig(PluginConfigBase):
     __ui_order__ = 6
 
     enabled: bool = Field(default=False, description="启用 knowledge/ 中的 JSON 路线参考；需要卡库及卡文指纹完全匹配")
+    track_routes: bool = Field(default=True, description="跟踪1.1版路线的资源检查点、当前候选和受阻分支；LLM保留最终选择。关闭后只提供原有文字参考")
     max_recipes: int = Field(default=2, description="每次最多加入几条匹配路线（运行期限制为 1～3）")
     max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 
@@ -3718,6 +3719,7 @@ class MaiPlayYgo(YugiohWikiTools, MaiBotPlugin):
             lesson_provider=lesson_provider,
             combo_knowledge=knowledge,
             deck_preview=preview,
+            route_engine_enabled=self.config.combo_knowledge.track_routes,
         )
         task = asyncio.create_task(bridge.run(), name=f"mai-play-ygo-brain-{stream_id}")
         self._brains[stream_id] = (bridge, task)

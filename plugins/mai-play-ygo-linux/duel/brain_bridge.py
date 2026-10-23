@@ -33,6 +33,7 @@ from .cards import CardDatabase, CardDatabaseError
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
+from .combo_routes import ComboRouteEngine
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -260,6 +261,7 @@ class BrainBridge:
         combo_knowledge: Optional[ComboKnowledge] = None,
         deck_preview: Optional[DeckPreview] = None,
         lesson_provider: Optional[Callable] = None,
+        route_engine_enabled: bool = True,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
@@ -277,6 +279,8 @@ class BrainBridge:
         self._extra_context = tuple(str(line).strip() for line in extra_context if str(line).strip())
         #: 本局固定的 JSON 路线快照；只补充资料，不替代候选校验或直接写动作。
         self._combo_knowledge = combo_knowledge
+        self._route_engine = ComboRouteEngine(combo_knowledge) if route_engine_enabled and combo_knowledge is not None and any(r.plan for r in combo_knowledge.recipes) else None
+        self._route_error = None
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -424,6 +428,15 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
 
+        if self._route_engine is not None:
+            try:
+                route_context = self._route_engine.render(question, state)
+            except Exception as exc:
+                self._disable_route_engine(exc)
+                route_context = "【Combo路线引擎暂不可用】本局停止进度跟踪，继续按当前合法候选与完整局面决策。"
+            if route_context:
+                prompt = route_context + "\n\n" + prompt
+
         lesson_ids = ()
         if self._lesson_provider is not None and not pregame:
             try:
@@ -501,11 +514,26 @@ class BrainBridge:
             return None
         return text
 
+    def _disable_route_engine(self, exc):
+        self._route_error = {"status": "route_engine_error", "error": type(exc).__name__}
+        self._route_engine = None
+        if self._logger is not None:
+            self._logger.warning("Combo路线跟踪异常（%s），本局保留原决策流程", type(exc).__name__)
+
+    def _route_record(self, question, answer, status="answered"):
+        if self._route_engine is not None:
+            try:
+                return self._route_engine.record(question, answer, status)
+            except Exception as exc:
+                self._disable_route_engine(exc)
+        return dict(self._route_error) if self._route_error else None
+
     def _record_failure(self, question, status):
         ordinal = self._stats.asked or len(self._history) + 1
         self._history.append({"decision_id": f"D{ordinal}", "decision_ordinal": ordinal,
                               "kind": question.get("kind", "unknown"), "question": dict(question),
-                              "answer": None, "status": status, "created_at": time.time()})
+                              "answer": None, "status": status, "created_at": time.time(),
+                              "combo_route": self._route_record(question, None, status)})
 
     def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
@@ -553,6 +581,7 @@ class BrainBridge:
                 "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
                 "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
                 "state_snapshot_digest": state_digest,
+                "combo_route": self._route_record(question, answer),
             }
         )
         if self._logger is not None:

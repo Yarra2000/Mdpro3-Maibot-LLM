@@ -98,7 +98,8 @@ def build_evidence(history, card_db=None, *, max_chars=150000):
                         "status": item.get("status", "answered"),
                         "answer": item.get("answer"), "state_valid": valid,
                         "question": question, "board": board, "decision_context": detail,
-                        "deck_fingerprint": item.get("deck_preview_fingerprint", "")})
+                        "deck_fingerprint": item.get("deck_preview_fingerprint", ""),
+                        "combo_route": item.get("combo_route")})
     # Prefer consequential windows, interleave opening and ending when the budget is tight.
     strategic = [r for r in records if r["kind"] not in {"select_place", "select_position"}]
     routine = [r for r in records if r not in strategic]
@@ -145,6 +146,7 @@ def review_prompt(evidence, result, summary):
         "每条指出：具体哪步、当时实际选择、为什么不佳、当时更好的候选及收益。可以确认合理，无明显错误允许 findings=[]。\n"
         "不得以输赢倒推错误，不得把后来才公开的情报当成当时已知；卡文条件、效果次数或处理来源不明则 uncertain。\n"
         "answer 是已写入答复，不代表引擎确认执行；后续快照仅是观察，不是单步因果证明。未记录/omitted 步骤不能评价。\n"
+        "combo_route是路线检查点与候选建议的审计记录；偏离建议不自动算错，资源检查点达成不证明某次答复已执行。\n"
         "board首条为full，之后changes按字典递归覆盖上一条有效局面，数组整体替换；未列的字段保持原值。玩家0我方、1对方。"
         "observed_events只包含新观察到的事件；event_history_gap表示更早事件不完整，不能当成没有发生。区域卡片未提供的属性未知。\n"
         "timeout/model_unavailable/invalid_answer 是系统问题，不能编造实际执行的脚本动作。\n"
