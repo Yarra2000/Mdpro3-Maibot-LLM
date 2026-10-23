@@ -88,3 +88,30 @@ def test_resource_summary_does_not_invent_missing_zones_or_apply_to_discard():
     assert resource_lines(question())==[]
     q=question('501','2');q['hand']='40110009;更衣;0;0'
     assert resource_lines(q)==[]
+
+
+def test_resource_summary_uses_snapshot_grave_identities_instead_of_aggregate_count():
+    from test_board_state import snapshot, card
+    q=question();state=snapshot()
+    state['players'][0]['zones']['grave']=[card(40110009,0,'grave')]
+    q.update(state=json.dumps(state),grave_mine='1',hand='40110009;过时手牌;0;0')
+    text='\n'.join(resource_lines(q))
+    assert '半龙女仆的更衣 [40110009]：我方手牌0张，我方墓地1张' in text
+    assert '过时手牌' not in text
+
+
+def test_resource_summary_marks_incomplete_or_invalid_snapshot_unknown():
+    from test_board_state import snapshot
+    state=snapshot();state['players'][0]['counts']['grave']=None
+    q=question();q['state']=json.dumps(state)
+    text='\n'.join(resource_lines(q))
+    assert '我方墓地同名数量未知' in text
+    q.update(state='invalid',grave_mine='',hand='')
+    text='\n'.join(resource_lines(q))
+    assert '实时快照无效' in text and '我方墓地0张' not in text
+
+
+def test_resource_summary_never_treats_legacy_total_as_card_id_or_empty_zone():
+    q=question();q['grave_mine']='3'
+    text='\n'.join(resource_lines(q))
+    assert '我方墓地同名数量未知' in text and '我方墓地0张' not in text
