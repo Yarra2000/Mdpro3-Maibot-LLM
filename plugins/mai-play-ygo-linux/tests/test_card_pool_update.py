@@ -84,6 +84,16 @@ def test_md5_checks_json_not_zip_and_refuses_damage(plugin):
     assert not list(updater.directory.glob("build-*.tmp"))
 
 
+def test_live_api_json_quoted_checksum_and_plain_mirror_are_equivalent(plugin):
+    updater = plugin[0]._card_pool_updater()
+    digest, zipped = response(cards())
+    updater.fetch = lambda url, **kwargs: json.dumps(digest.upper()).encode() if url.endswith(".md5") else zipped
+    first = updater.publish(updater.prepare(threading.Event()))
+    assert first["md5"] == digest
+    updater.fetch = lambda url, **kwargs: digest.encode() if url.endswith(".md5") else pytest.fail("Unchanged pool must not redownload")
+    assert not updater.publish(updater.prepare(threading.Event()))["updated"]
+
+
 @pytest.mark.parametrize("bad", [{}, {"x": {"id": 1}}, {"x": {"id": 0, "data": {}, "text": {}}},
     {"x": {"id": 1, "cn_name": "X", "text": {}, "data": {"type": "怪兽"}}}])
 def test_invalid_dataset_never_activates(plugin, bad):

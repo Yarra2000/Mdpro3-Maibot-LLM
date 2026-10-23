@@ -96,9 +96,13 @@ class CardPoolUpdater:
         self._save({**self.state, "checked_at": timestamp(), "last_error": error[:500]})
 
     def prepare(self, cancel: threading.Event, *, timeout: int = 20) -> PreparedPool:
-        digest = self.fetch(self.endpoint + "cards.zip.md5", timeout=timeout, max_bytes=128).decode("ascii").strip().lower()
-        if not re.fullmatch(r"[0-9a-f]{32}", digest):
+        digest = self.fetch(self.endpoint + "cards.zip.md5", timeout=timeout, max_bytes=128).decode("ascii").strip()
+        # The live API returns a JSON string; also accept plain checksums from mirrors.
+        if digest.startswith('"'):
+            digest = json.loads(digest)
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", digest):
             raise ValueError("上游卡池 MD5 格式无效。")
+        digest = digest.lower()
         if cancel.is_set():
             raise InterruptedError("卡池更新已取消。")
         if self.state.get("md5") == digest and self.state.get("source") == self.endpoint and self.active_path:
