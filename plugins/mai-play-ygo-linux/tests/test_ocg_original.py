@@ -176,6 +176,7 @@ async def test_guess_uses_original_start_timeout_and_direct_answers(visual,monke
         assert parts[0]=={'type':'at','data':{'target_user_id':'111'}}
         assert '你有三次机会哟~30秒后公布答案！(输入跳过结束游戏)' in parts[1]['data']
         assert parts[2]['type']=='image'
+        assert not ctx.maisaka.appended  # Starting a puzzle must not disclose its answer.
         await instance.on_ocg_original_hook(hook_message('错的答案'),stream_id='s')
         assert ctx.send.hybrids[-1][-1]['data'].endswith('\r\n还有2次机会！')
         assert await instance.on_ocg_original_hook(hook_message('青眼',user='other'),stream_id='s') is None

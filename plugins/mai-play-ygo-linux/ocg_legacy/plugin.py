@@ -200,6 +200,22 @@ class LegacyQQTools:
     def _legacy_mark_cd(self,kind,user):
         self._ocg_catalog().save(f"legacy:{kind}:last:{user}",time.time())
 
+    async def _legacy_remember_draw(self,stream,user,card,details):
+        """Record a delivered draw in this session without sending another QQ message."""
+        context=("【插件抽卡记录，仅作事实参考，无需重复发送结果】\n"
+                 f"玩家 QQ：{user}\n时间：{datetime.now(SHANGHAI).isoformat(timespec='seconds')}\n"
+                 +details)
+        try:
+            result=await self.ctx.maisaka.append_context(
+                stream,[{"type":"text","data":context}],visible_text=context,
+                source_kind="plugin:mai-play-ygo-linux:random-card")
+            ok=sent_ok(result)
+        except Exception:
+            logger.exception("Unable to remember delivered OCG draw %s",card.cardId)
+            return False
+        if not ok:logger.warning("Host rejected context for delivered OCG draw %s",card.cardId)
+        return ok
+
     async def _legacy_random(self,stream,user):
         self._legacy_cd("random",stream,user)
         try:js=await asyncio.to_thread(self._legacy_query().random)
@@ -208,7 +224,13 @@ class LegacyQQTools:
             return {"success":False,"notice_sent":True}
         self._legacy_mark_cd("random",user)
         ok=await self._legacy_present(js,3,stream)
-        return {"success":ok,"notice_sent":True,"card_id":js.cards[0].cardId}
+        if not ok:return {"success":False,"notice_sent":True}
+        card=js.cards[0]
+        details=send.getResult(card)
+        remembered=await self._legacy_remember_draw(stream,user,card,details)
+        return {"success":True,"notice_sent":True,"card_id":card.cardId,
+                "card":{"id":card.cardId,"name":card.name,"type":card.type,"effect":card.effect},
+                "content":details,"context_synced":remembered}
 
     async def _legacy_daily(self,stream,user):
         qq=int(user)
