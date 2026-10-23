@@ -21,22 +21,52 @@ _ENDING = r"(?:[\s,。.!！?？~～]|吧|呀|啊|啦|哦|一下|好吗|好不好
 _CLIENT = r"(?:(?:我用|用|使用)?(?:mdpro3|ygomobile)(?:客户端)?)?"
 _REQUEST = re.compile(_PREFIX + _DECK + _PREFIX + _ROOM + _ENDING + _CLIENT + _ENDING, re.IGNORECASE)
 _QUOTED = re.compile(r"[\r\n\"'`“”‘’「」『』<>]")
+_NEGATED = re.compile(r"别|不要|不用|无需|不必|不想|不打|不来|不开|不约|不是|没想|没有|取消|算了")
+_PLAY = r"(?:打(?:一|1)?(?:局|把|场|盘)(?:游戏王|牌)?|打(?:游戏王|牌)|决斗)"
+_ONE_GAME = r"(?:一|1)局(?:游戏王)?"
+_INVITE_PREFIX = r"(?:(?:请|麻烦你|现在|马上|直接|你|我们|咱们)[\s,]*)*"
+_INVITE_ACTION = (r"(?:来(?:一起)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
+                  r"一起(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
+                  r"(?:和|跟|陪)我(?:一起)?(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + "))")
+_DIRECT_INVITE = re.compile(_INVITE_PREFIX + _INVITE_ACTION + _ENDING + _CLIENT + _ENDING, re.IGNORECASE)
+_TARGET_PREFIX = r"(?:(?:我来|我要|我想|我|来|现在来)?找|(?:我要|我想|我来|我)?(?:和|跟))"
+
+
+def _is_direct_invitation(text, addressed, mentioned_bot, names):
+    # A play invitation must identify this bot, either by a real @/addressee
+    # or as the opponent. A bare "来打牌" never identifies who should open.
+    if (addressed or mentioned_bot) and _DIRECT_INVITE.fullmatch(text):
+        return True
+    targets = [re.escape(unicodedata.normalize("NFKC", name).strip()) for name in names if name.strip()]
+    if not targets:
+        return False
+    return bool(re.fullmatch(_TARGET_PREFIX + '(?:' + '|'.join(targets) + r")[\s,]*(?:来)?(?:" +
+                             _PLAY + '|' + _ONE_GAME + ')' + _ENDING + _CLIENT + _ENDING, text, re.IGNORECASE))
 
 
 def is_explicit_room_request(text: str, *, mentioned_bot=False, mentioned_other=False, names=BOT_NAMES) -> bool:
-    """Recognize direct room requests, not general talk about playing or opening rooms."""
+    """Recognize direct room requests and bot-targeted invitations, not general play talk."""
     text = unicodedata.normalize("NFKC", text).strip()
     if not text or len(text) > 160 or _QUOTED.search(text) or mentioned_other:
         return False
     if START_COMMAND.fullmatch(text):
         return True
+    # A deck phrase must not swallow "别/不要" and turn a refusal into a grant.
+    if _NEGATED.search(text):
+        return False
     addressed = False
     for name in sorted(set(names), key=len, reverse=True):
         name = unicodedata.normalize("NFKC", name).strip()
         if name and text.startswith(name):
+            # "小蓝：来打一局" can be an attributed line of dialogue.
+            # A comma/space or a real @ is unambiguous addressing here.
+            if text[len(name):].lstrip().startswith(':'):
+                return False
             text = text[len(name):].lstrip(" ,:!~")
             addressed = True
             break
+    if _is_direct_invitation(text, addressed, mentioned_bot, names):
+        return True
     # Bare imperatives such as "开个房" are explicit too. Capability questions
     # without an addressee ("能不能开房") are ordinary discussion, not requests.
     if not addressed and not mentioned_bot and re.match(r"(?:你|能|可以|可不可以)", text):
@@ -80,7 +110,7 @@ class DuelRequestTools:
         return True
 
     @HookHandler("chat.receive.before_process", name="ygo_duel_request_guard",
-                 description="记录群友直接发出的明确开房请求，拒绝普通聊天触发模型开房",
+                 description="记录群友明确开房或直接向小蓝约战的请求，拒绝普通聊天触发模型开房",
                  mode=HookMode.BLOCKING, order=HookOrder.EARLY, timeout_ms=1000)
     async def on_duel_request_guard(self, message=None, **kwargs):
         self._prune_duel_requests()

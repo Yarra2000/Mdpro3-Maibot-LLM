@@ -1637,8 +1637,10 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
         brief_description=(
             "开一局游戏王对战：先把房间建好，再把服务器地址与房间密码发到群里，"
             "群友用 MDPro3 或 YGOMobile 连进来和机器人打一局。"
-            "仅在本群真人刚刚明确要求小蓝开房、建房时调用，例如「小蓝，帮我开个房」。"
-            "普通聊天、想打牌、泛泛约战、别人之间的邀请、引用和否定句都不能当作开房请求。"
+            "仅在本群真人刚刚明确要求小蓝开房、建房，或直接向小蓝约战时调用，"
+            "例如「小蓝，帮我开个房」「来找小蓝打牌」「小蓝来打一局」或真人@小蓝说「来打牌」。"
+            "这些明确约战可以直接开房，无需让群友再说一遍开房。"
+            "普通聊天、仅说想打牌、未指向小蓝的泛泛约战、别人之间的邀请、引用和否定句都不算请求。"
             "**直接调用即可，不要先问对方用哪个客户端**——两种客户端的接入信息完全一样，"
             "开好房后的指引里会同时写明两者的加入步骤。"
             "全局只允许一局，准备和等人期间也算占用；忙碌提示由插件直接发送，收到 busy 返回时不要重复开房。"
@@ -1673,7 +1675,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
 
         stream_id = str(kwargs.get("stream_id") or "")
         if not self._take_duel_request(stream_id, str(kwargs.get("group_id") or "")):
-            result = self._tool_result(TOOL_START, "本群没有近期有效的明确开房请求，未创建房间。仅在群友明确要求小蓝开房时调用；不要把普通聊天当成请求，也不要主动追问或宣称已开房。")
+            result = self._tool_result(TOOL_START, "本群没有近期有效的明确开房或直接向小蓝约战的请求，未创建房间。仅在真实群友明确要求开房或向小蓝约战时调用；不要把普通聊天当成请求，也不要主动追问或宣称已开房。")
             result.update(success=False, request_required=True, notice_sent=False)
             return result
         return await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
