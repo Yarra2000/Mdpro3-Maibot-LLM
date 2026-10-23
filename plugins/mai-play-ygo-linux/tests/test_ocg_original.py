@@ -20,7 +20,7 @@ pytest.importorskip('maibot_sdk')
 from test_plugin_lifecycle import make_cards_cdb,make_plugin
 
 ROOT=Path(__file__).resolve().parents[1]
-ASSETS=Path(os.environ.get('OCG_ORIGINAL_ASSETS',ROOT.parents[2]/'artifacts/ocgbot-parity-assets'))
+ASSETS=Path(os.environ.get('OCG_ORIGINAL_ASSETS',ROOT.parent.parent.parent/'artifacts/ocgbot-parity-assets'))
 
 
 @pytest.fixture
