@@ -28,9 +28,11 @@ from . import image, send, daily, guess, words
 from .help_text import HELP_TEXT
 from .message import Message, MessageSegment, sdk_segments
 from .query import LegacyQuery, result
+from .knowledge import CardKnowledgeTools
 
 
 logger=logging.getLogger("mai-play-ygo.ocg-original")
+_PICTURE_UNSET=object()
 HELP_ALIASES={"ygo help","ygohelp","ygo帮助","#帮助","y帮助",".help","yhelp","#菜单","菜单","help","ocg帮助","卡查帮助"}
 ADMIN_COMMANDS=("抽卡功能","猜卡功能","抽卡cd","猜卡cd","更新禁卡表")
 COMMANDS={"查卡","ck","CK","随机一卡","抽一张卡","今日游戏王","今日卡运","今日牌运",
@@ -61,7 +63,7 @@ class OriginalGuess:
     generation: int
 
 
-class LegacyQQTools:
+class LegacyQQTools(CardKnowledgeTools):
     async def _legacy_admin_allowed(self,user,group_id="",platform="qq"):
         """Use host operators or query the adapter; chat text never supplies a role."""
         if not user or platform.lower()!='qq':return False
@@ -85,6 +87,9 @@ class LegacyQQTools:
             self._legacy_timers={}
             self._legacy_locks={}
             self._legacy_generation=0
+            self._legacy_visual_tasks=set()
+            self._legacy_visual_locks={}
+            self._legacy_visual_gate=asyncio.Semaphore(2)
 
     def _legacy_assets(self):
         key=(Path(self.ctx.paths.data_dir),self.config.ocg.static_path)
@@ -100,10 +105,11 @@ class LegacyQQTools:
     async def _legacy_shutdown(self):
         self._legacy_init()
         self._legacy_generation+=1
-        tasks=list(self._legacy_timers.values())
+        tasks=list(self._legacy_timers.values())+list(self._legacy_visual_tasks)
         for task in tasks:task.cancel()
         if tasks:await asyncio.gather(*tasks,return_exceptions=True)
         self._legacy_timers.clear();self._legacy_rounds.clear();self._legacy_searches.clear()
+        self._legacy_visual_tasks.clear()
 
     async def _legacy_send(self,message,stream,*,user="",reply=""):
         parts=Message(message)
@@ -139,14 +145,16 @@ class LegacyQQTools:
     async def _legacy_render(self,function,*args):
         return await asyncio.to_thread(self._legacy_assets().render,function,*args)
 
-    async def _legacy_present(self,js,mode,stream,*,selected=0,group=True,bot_id=""):
+    async def _legacy_present(self,js,mode,stream,*,selected=0,group=True,bot_id="",picture_path=_PICTURE_UNSET):
         if not js.amount:
             return await self._legacy_send(random.choice(words.noSearchText),stream)
         if js.cards is None:
             return await self._legacy_send("页码超出最大值`"+str(js.pageNum)+"`",stream)
         number=selected-1 if selected else 0
         card=js.cards[number]
-        picture=await self._legacy_pic(card.cardId) if selected or js.amount==1 else None
+        picture=picture_path
+        if picture is _PICTURE_UNSET:
+            picture=await self._legacy_pic(card.cardId) if selected or js.amount==1 else None
         if mode==2 and group:
             nodes=[]
             if picture:
@@ -264,6 +272,9 @@ class LegacyQQTools:
         js=await asyncio.to_thread(self._legacy_query().search,keyword,page)
         mode=self._ocg_catalog().load("mode:"+stream,1) if group else 1
         ok=await self._legacy_present(js,mode,stream,group=group,bot_id=bot_id)
+        if ok and js.cards:
+            await self._legacy_publish_card_context(js.cards,stream,user,keyword=keyword)
+            if js.amount==1:self._legacy_queue_card_visual(js.cards[0],stream,user,keyword)
         if js.cards and js.amount>1:
             self._legacy_searches[(stream,user)]=SearchSession(keyword,js,mode,time.monotonic()+120)
             await self._legacy_send("欧尼酱~输入任意语句或选择任意卡牌结束本次查卡~",stream)
@@ -278,7 +289,10 @@ class LegacyQQTools:
         if text.isdigit():
             self._legacy_searches.pop(key,None)
             if session.js.cards and 1<=int(text)<=len(session.js.cards):
-                await self._legacy_present(session.js,session.mode,stream,selected=int(text),group=group)
+                card=session.js.cards[int(text)-1]
+                if await self._legacy_present(session.js,session.mode,stream,selected=int(text),group=group):
+                    await self._legacy_publish_card_context([card],stream,user,keyword=session.keyword)
+                    self._legacy_queue_card_visual(card,stream,user,session.keyword)
             return True
         if text in ("上一页","下一页"):
             page=session.js.nowNum
@@ -288,7 +302,8 @@ class LegacyQQTools:
                 await self._legacy_send("欧尼酱~已经是第一页了~",stream);return True
             page+=1 if text=="下一页" else -1
             session.js=result(session.js.all_cards,page)
-            await self._legacy_present(session.js,session.mode,stream,group=group)
+            if await self._legacy_present(session.js,session.mode,stream,group=group):
+                await self._legacy_publish_card_context(session.js.cards,stream,user,keyword=session.keyword)
             return True
         self._legacy_searches.pop(key,None)
         return False

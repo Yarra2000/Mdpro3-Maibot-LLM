@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent
 PRICE_URL = "https://api.jihuanshe.com/api/market/search/match-product"
 META_URL = "https://sapi.moecube.com:444/ygopro/analytics/deck/type"
 BANLIST_URL = "https://raw.githubusercontent.com/Fluorohydride/ygopro/master/lflist.conf"
-OPERATIONS = ["search", "random", "daily", "guess", "answer", "price", "meta", "banlist", "deck"]
+OPERATIONS = ["search", "inspect", "random", "daily", "guess", "answer", "price", "meta", "banlist", "deck"]
 HELP = (
     "【游戏王 · OCG 卡查】\n"
     "/查卡 <卡名/卡号> [页码]（别名 /ck）；/上一页、/下一页、/选卡 <1～5>\n"
@@ -144,15 +144,17 @@ class OcgBotTools:
 
     @Tool(
         "ygo_card_search", brief_description="查询游戏王卡名、卡号、俗称及效果，支持分页，优先使用本地对局卡库。",
-        detailed_description="默认直接向当前会话发送原版查卡图片或合并转发。结果 notice_sent=true 时展示已经完成，不要再回复说明、改写卡文或重复发送。",
+        detailed_description="返回结构化候选卡名、卡号与完整资料。唯一匹配或准确卡名会自动展开单卡、发送卡图并调用视觉模型读取插画，返回 visual。"
+        "候选不唯一时按用户原意用具体卡号调用 ygo_card_inspect 继续，不要停在要求用户输入序号的命令流程。"
+        "外观只能根据 visual.status=recognized 的 description 回答。notice_sent=true 表示图已发送，避免重复发图；仍需回答用户的问题。",
         parameters=[
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="卡名、俗称或卡号", required=True),
             ToolParameterInfo(name="page", param_type=ToolParamType.INTEGER, description="页码，从 1 开始", required=False),
-        ], chat_scope="all", visibility="visible", timeout_ms=30000,
+        ], chat_scope="all", visibility="visible", timeout_ms=90000,
     )
     async def search_card(self, keyword: str, page: int = 1, **kwargs: Any) -> dict:
         if self.config.ocg.legacy_qq and self._session_from(kwargs):
-            return await self._legacy_tool("search",keyword,page,**kwargs)
+            return await self._legacy_lookup_tool(keyword,page,**kwargs)
         try:
             result = await self._ocg_search(keyword.strip(), int(page))
             cards = result.pop("cards")
@@ -165,6 +167,24 @@ class OcgBotTools:
         except Exception as exc:
             return {"success": False, "message": str(exc), "results": []}
 
+    @Tool('ygo_card_inspect',brief_description='用准确卡名或卡号展开游戏王卡片，取得完整资料、卡图并实际识别插画。',
+        detailed_description='查卡候选列表之后的继续入口。输入具体卡号，自动读取卡图并把视觉描述交回当前会话。'
+        'visual.status=recognized 才表示视觉识别成功；失败时可回答资料，但不能编造外观。',
+        parameters=[ToolParameterInfo(name='keyword',param_type=ToolParamType.STRING,description='准确卡名或查卡返回的卡号',required=True)],
+        chat_scope='all',visibility='visible',timeout_ms=90000)
+    async def inspect_card(self,keyword: str,**kwargs: Any) -> dict:
+        return await self._legacy_lookup_tool(keyword,1,**kwargs)
+
+    @Tool('ygo_card_image',brief_description='查看和发送游戏王卡图，并用视觉模型读取实际画面。',
+        detailed_description='支持准确卡名或卡号。原版模式下同时返回卡片资料和 visual 识图结果；多候选时返回卡号供继续选择。'
+        '只有 visual.status=recognized 才能据 description 描述画面，notice_sent 表示图片已发出，勿重复发图。',
+        parameters=[ToolParameterInfo(name='card_name',param_type=ToolParamType.STRING,description='准确卡名或卡号',required=True)],
+        chat_scope='all',visibility='visible',timeout_ms=90000)
+    async def get_card_image(self,card_name: str,**kwargs: Any) -> dict:
+        if self.config.ocg.legacy_qq:
+            return await self._legacy_lookup_tool(card_name,1,**kwargs)
+        return await super().get_card_image(card_name,**kwargs)
+
     async def _ocg_json(self, url: str, params: dict) -> Any:
         if not url.startswith("https://") or "?" in url or "#" in url:
             raise ValueError("接口必须是没有查询串的 HTTPS 地址。")
@@ -176,7 +196,7 @@ class OcgBotTools:
 
     @Tool(
         "ygo_ocg", brief_description="游戏王抽卡、今日卡运、猜卡、卡价、萌卡饼图、禁卡表和小蓝卡组查卡。",
-        detailed_description="operation: search 查卡；random 随机一卡；daily 个人卡运；guess 开始猜卡并发送裁剪图；"
+        detailed_description="operation: search 查卡并在唯一或准确匹配后自动展开卡图和视觉识别；inspect 按具体卡号继续读取单卡；random 随机一卡；daily 个人卡运；guess 开始猜卡并发送裁剪图；"
         "answer 用 keyword 提交答案/提示/跳过；price 集换社卡价；meta 萌卡使用统计；banlist 本地禁限表；"
         "deck 按 deck_number 查询当前小蓝卡组池的卡片。玩家与会话身份由宿主提供。"
         "卡运是娱乐。价格和统计可能过期，须保留来源与采样/查询时间。guess 返回值不会泄露答案。"
@@ -188,10 +208,12 @@ class OcgBotTools:
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="查卡/卡价关键词、猜卡答案、提示或跳过", required=False),
             ToolParameterInfo(name="page", param_type=ToolParamType.INTEGER, description="查询页码", required=False),
             ToolParameterInfo(name="deck_number", param_type=ToolParamType.INTEGER, description="/卡组列表 中的编号", required=False),
-        ], chat_scope="all", visibility="visible", timeout_ms=30000,
+        ], chat_scope="all", visibility="visible", timeout_ms=90000,
     )
     async def tool_ocg(self, operation: str, keyword: str = "", page: int = 1,
                        deck_number: int = 0, **kwargs: Any) -> dict:
+        if operation=='inspect' or self.config.ocg.legacy_qq and operation=='search':
+            return await self._legacy_lookup_tool(keyword,page,**kwargs)
         if self.config.ocg.legacy_qq and operation in ("random","daily","guess","answer","price","meta","search"):
             return await self._legacy_tool(operation,keyword,page,**kwargs)
         self._ocg_state()
