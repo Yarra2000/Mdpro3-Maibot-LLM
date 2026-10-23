@@ -66,7 +66,7 @@ async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(hos
     plugin,ctx,_=host
     utils,deserialize,serialize,build_tool,serialize_tools=native_contract
     parts=[{'type':'at','data':{'target_user_id':'999','target_user_nickname':'崭新的未来龙皇 小蓝'}},
-           {'type':'text','data':' 来打牌'}]
+           {'type':'text','data':' 过来打牌'}]
     raw=incoming(segments=parts)
     message=SimpleNamespace(message_id=raw['message_id'],timestamp=datetime.fromtimestamp(float(raw['timestamp']),timezone.utc),
         platform='qq',session_id='s1',raw_message=utils._message_sequence_from_dict(parts),
@@ -89,7 +89,7 @@ async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(hos
     spec=build_tool(components['ygo_duel_start']['metadata'])
     assert spec.metadata['visibility']=='visible'
     tools=serialize_tools([spec.to_llm_definition()])
-    history=[{'role':'system','content':'原有人设'}, {'role':'user','content':'@小蓝 来打牌'}]
+    history=[{'role':'system','content':'原有人设'}, {'role':'user','content':'@小蓝 过来打牌'}]
     result=await invoke('ygo_duel_planner_context',messages=history,tool_definitions=tools,session_id='s1')
     changed=json.loads(json.dumps(result))['modified_kwargs']
     assert set(changed)=={'messages'}
@@ -104,4 +104,30 @@ async def test_native_at_request_stays_chat_and_only_model_tool_choice_opens(hos
         result=await invoke('ygo_duel_reply_context',session_id='s1',extra_prompt='本轮模型选择继续聊天')
         assert '本轮模型选择继续聊天' in result['modified_kwargs']['extra_prompt']
         plugin._start_requested_duel.assert_not_called()
+    assert not ctx.send.messages and not ctx.llm.calls
+
+
+async def test_native_final_reply_consumer_receives_corrected_text_and_postprocess_flags(host,native_contract):
+    plugin,ctx,_=host
+    await plugin.tool_start_duel(stream_id='s1',group_id='222')  # Actual failed guard result.
+    path=Path(os.environ.get('MAIBOT_HOST_ROOT','/MaiMBot'))/'src/maisaka/builtin_tool/reply.py'
+    tree=ast.parse(path.read_text(encoding='utf-8-sig'))
+    ns={}
+    for name in ('_require_hook_bool','_invoke_before_post_process_hook'):
+        node=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name==name)
+        module=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0),node],type_ignores=[])
+        exec(compile(ast.fix_missing_locations(module),str(path),'exec'),ns)
+    components={c['name']:c for c in plugin.get_components()}
+    assert components['ygo_room_reply_guard']['metadata']['hook']=='maisaka.reply.before_post_process'
+    class Manager:
+        async def invoke_hook(self,name,**kwargs):
+            assert name=='maisaka.reply.before_post_process'
+            result=await getattr(plugin,components['ygo_room_reply_guard']['metadata']['handler_name'])(**kwargs)
+            result=json.loads(json.dumps(result)) if result else {}
+            return SimpleNamespace(kwargs={**kwargs,**result.get('modified_kwargs',{})})
+    context=SimpleNamespace(runtime=SimpleNamespace(session_id='s1'),get_runtime_manager=lambda:Manager())
+    text,options=await ns['_invoke_before_post_process_hook'](context,'房间已经开好啦！房间号是21293','test-message',{})
+    assert '21293' not in text and '没有创建成功' in text
+    assert options=={'skip_post_process':True,'enable_splitter':False,'enable_chinese_typo':False}
+    plugin._start_requested_duel.assert_not_called()
     assert not ctx.send.messages and not ctx.llm.calls

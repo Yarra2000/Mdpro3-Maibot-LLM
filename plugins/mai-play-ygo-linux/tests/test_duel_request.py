@@ -51,6 +51,7 @@ def test_chat_quotes_questions_and_negations_are_not_requests(host,text):
 
 @pytest.mark.parametrize('text',[
     '来找小蓝打牌','小蓝来打一局','小蓝，来打牌！','小蓝一起打牌吧',
+    '小蓝过来打牌','请小蓝来打牌','麻烦小蓝来打一局','请小蓝过来打牌',
     '小蓝，和我打一局游戏王','小蓝跟我来一局','小蓝，我们来打一把吧',
     '小蓝，来打一局吗？','小蓝来一局','洗衣龙女，陪我打一局',
     '我来找小蓝打牌','我要找小蓝打牌','我想找小蓝打牌','找小蓝打一把',
@@ -92,7 +93,7 @@ async def test_ambiguous_negated_quoted_future_and_third_party_invitations_never
     plugin._yield_daily_practice.assert_not_called()
 
 
-@pytest.mark.parametrize('text',['来打牌','来打一局','一起打游戏王吧'])
+@pytest.mark.parametrize('text',['来打牌','过来打牌','来打一局','一起打游戏王吧'])
 async def test_play_invitation_requires_real_bot_mention_and_rejects_other_mentions(host,text):
     plugin,_,module=host
     assert not module.is_explicit_room_request(text)
@@ -298,4 +299,40 @@ async def test_capability_context_requires_current_unconsumed_request(host,state
         monkeypatch.setattr(module.time,'monotonic',lambda:now+module.REQUEST_TTL+1)
     assert await plugin.on_duel_planner_context(messages=[],tool_definitions=[START_TOOL],session_id=session) is None
     assert await plugin.on_duel_reply_context(session_id=session) is None
+    plugin._start_requested_duel.assert_not_called()
+
+
+@pytest.mark.parametrize('question',['房间号呢','房间密码呢','开好了吗','人呢','小蓝，开好了没？','还在吗'])
+async def test_screenshot_slow_planner_and_progress_question_keep_one_grant(host,monkeypatch,question):
+    plugin,_,module=host
+    now=module.time.time();mono=module.time.monotonic()
+    original=incoming(segments=[{'type':'at','data':{'target_user_id':'999'}},{'type':'text','data':'过来打牌'}])
+    await plugin.on_duel_request_guard(original)
+    first=plugin._peek_duel_request('s1')
+    assert first is not None
+    # Reproduce the real 21:25:16 -> 21:29:22 planner delay, with a follow-up.
+    monkeypatch.setattr(module.time,'time',lambda:now+246)
+    monkeypatch.setattr(module.time,'monotonic',lambda:mono+246)
+    assert await plugin.on_duel_request_guard(incoming(question,mid='progress')) is None
+    assert plugin._peek_duel_request('s1')==first  # No deadline extension.
+    plugin._start_requested_duel.assert_not_called()
+    assert (await plugin.tool_start_duel(stream_id='s1',group_id='222'))['success']
+    plugin._start_requested_duel.assert_awaited_once()
+
+
+@pytest.mark.parametrize('state',['none','expired','cancelled','consumed','other_user','other_group'])
+async def test_progress_questions_never_create_revive_or_extend_permission(host,monkeypatch,state):
+    plugin,_,module=host
+    if state!='none':await plugin.on_duel_request_guard(incoming('小蓝过来打牌'))
+    if state=='expired':
+        now=module.time.monotonic()
+        monkeypatch.setattr(module.time,'monotonic',lambda:now+module.REQUEST_TTL+1)
+    elif state=='cancelled':await plugin.on_duel_request_guard(incoming('算了别开房',mid='cancel'))
+    elif state=='consumed':assert plugin._take_duel_request('s1')
+    elif state=='other_user':await plugin.on_duel_request_guard(incoming('聊别的',mid='revoke'))
+    elif state=='other_group':assert plugin._take_duel_request('s1')
+    message=incoming('开好了吗',mid='progress',user='333' if state=='other_user' else '111',
+                     stream='other' if state=='other_group' else 's1',group='444' if state=='other_group' else '222')
+    await plugin.on_duel_request_guard(message)
+    assert (await plugin.tool_start_duel(stream_id=message['session_id'],group_id=message['message_info']['group_info']['group_id']))['request_required']
     plugin._start_requested_duel.assert_not_called()

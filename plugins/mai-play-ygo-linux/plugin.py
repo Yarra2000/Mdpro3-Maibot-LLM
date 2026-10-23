@@ -1641,6 +1641,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
             "例如「小蓝，帮我开个房」「来找小蓝打牌」「小蓝来打一局」或真人@小蓝说「来打牌」。"
             "是否接受约战、是否使用此工具，由聊天模型结合对话决定；明确请求只提供执行资格，不会自动开房。"
             "决定接受时无需让群友再说一遍开房。"
+            "明确约战资格最多保留十分钟，同一人的进度追问会保留原截止时间，取消或换话题会撤销。"
             "普通聊天、仅说想打牌、未指向小蓝的泛泛约战、别人之间的邀请、引用和否定句都不算请求。"
             "决定开房后无需先问对方用哪个客户端——两种客户端的接入信息完全一样，"
             "开好房后的指引里会同时写明两者的加入步骤。"
@@ -1678,6 +1679,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
         if not self._take_duel_request(stream_id, str(kwargs.get("group_id") or "")):
             result = self._tool_result(TOOL_START, "本群没有近期有效的明确开房或直接向小蓝约战的请求，未创建房间。仅在真实群友明确要求开房或向小蓝约战时调用；不要把普通聊天当成请求，也不要主动追问或宣称已开房。")
             result.update(success=False, request_required=True, notice_sent=False)
+            self._record_duel_outcome(stream_id, result)
             return result
         return await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
 
@@ -1686,15 +1688,23 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
 
         stream_id = str(kwargs.get("stream_id") or "")
         if not stream_id:
-            return self._tool_result(TOOL_START, "拿不到当前聊天流，无法开局。")
+            return dict(self._tool_result(TOOL_START, "拿不到当前聊天流，无法开局。"), success=False, room_created=False)
+        self._touch_duel_topic(stream_id)
         await self._yield_daily_practice()
         if self._duel_slot is not None or self._rooms or self._unloading:
-            return await self._reply_duel_busy(stream_id)
+            result = await self._reply_duel_busy(stream_id)
+            result.update(success=False, room_created=False)
+            self._record_duel_outcome(stream_id, result)
+            return result
         # 同一事件循环中，检查和赋值之间没有 await；并发请求不会同时通过。
         slot = DuelSlot(stream_id, opening_task=asyncio.current_task())
         self._duel_slot = slot
         try:
-            return await self._open_duel(slot, platform=platform, deck_name=deck_name, **kwargs)
+            result = await self._open_duel(slot, platform=platform, deck_name=deck_name, **kwargs)
+            result.setdefault('success', False)
+            result.setdefault('room_created', False)
+            self._record_duel_outcome(stream_id, result)
+            return result
         except asyncio.CancelledError:
             if slot.room_task is not None:
                 slot.room_task.cancel()
@@ -1885,14 +1895,25 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
                 info, platform, deck_note if deck is None else ""
             )
             # 房间信息由插件直接发出，避免口令经过模型转述被写错
-            await self.ctx.send.text(announcement, stream_id)
+            try:
+                notice_sent = bool(await self.ctx.send.text(announcement, stream_id))
+            except Exception:
+                notice_sent = False
+                if self._logger is not None:
+                    self._logger.warning("房间已创建，但连接信息发送失败；工具仍返回真实房间信息", exc_info=True)
             # 用哪副牌**不再播报**（每次开房都提示一次太吵，牌在 /卡组详情 里能看）；
             # 但"随机池是空的 / 没找到叫 X 的卡组"这类说明要留着——它告诉群友怎么把牌放进池子
-            return self._tool_result(
+            result = self._tool_result(
                 TOOL_START,
-                f"房间已经开好，地址与口令已经发到群里了：\n{announcement}\n"
+                ("房间已经开好，地址与口令已经发到群里了：\n" if notice_sent else
+                 "房间已经开好，但群消息发送未确认成功。真实连接信息：\n") + f"{announcement}\n"
                 "请提醒群友按上面的信息连进来，打完我会播报结果。",
             )
+            result.update(success=True, room_created=True, notice_sent=notice_sent, room={
+                'host': getattr(info, 'host', ''), 'port': getattr(info, 'advertised_port', 0),
+                'password': getattr(info, 'password', ''), 'remote': bool(getattr(info, 'remote', False)),
+            })
+            return result
         except Exception as exc:  # noqa: BLE001  工具层必须把失败原因交回给模型
             if self._logger is not None:
                 self._logger.exception("开局失败")

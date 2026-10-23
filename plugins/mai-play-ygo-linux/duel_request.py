@@ -9,9 +9,10 @@ import unicodedata
 
 from maibot_sdk import HookHandler
 from maibot_sdk.types import HookMode, HookOrder
+from .duel_reply import DuelReplyFacts
 
 
-REQUEST_TTL = 90.0
+REQUEST_TTL = 600.0
 START_COMMAND = re.compile(r"(?i)^\s*/(?:开房|开局)(?:\s+(?:mdpro3|ygomobile))?\s*$")
 BOT_NAMES = ("小蓝", "洗衣龙女", "洗衣龙女仆", "半龙女仆·洗衣龙女", "半龙女仆洗衣龙女")
 _PREFIX = r"(?:(?:请|麻烦你|麻烦|劳驾|帮我们|帮我|给我们|给我|你|现在|直接|马上|立刻|能不能|能|可不可以|可以)[\s,]*)*"
@@ -25,7 +26,7 @@ _NEGATED = re.compile(r"别|不要|不用|无需|不必|不想|不打|不来|不
 _PLAY = r"(?:打(?:一|1)?(?:局|把|场|盘)(?:游戏王|牌)?|打(?:游戏王|牌)|决斗)"
 _ONE_GAME = r"(?:一|1)局(?:游戏王)?"
 _INVITE_PREFIX = r"(?:(?:请|麻烦你|现在|马上|直接|你|我们|咱们)[\s,]*)*"
-_INVITE_ACTION = (r"(?:来(?:一起)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
+_INVITE_ACTION = (r"(?:(?:过来|来)(?:一起)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
                   r"一起(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
                   r"(?:和|跟|陪)我(?:一起)?(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + "))")
 _DIRECT_INVITE = re.compile(_INVITE_PREFIX + _INVITE_ACTION + _ENDING + _CLIENT + _ENDING, re.IGNORECASE)
@@ -57,12 +58,13 @@ def is_explicit_room_request(text: str, *, mentioned_bot=False, mentioned_other=
     addressed = False
     for name in sorted(set(names), key=len, reverse=True):
         name = unicodedata.normalize("NFKC", name).strip()
-        if name and text.startswith(name):
+        prefix = re.match(r"(?:(?:请|麻烦你|麻烦)[\s,]*)*" + re.escape(name), text) if name else None
+        if prefix:
             # "小蓝：来打一局" can be an attributed line of dialogue.
             # A comma/space or a real @ is unambiguous addressing here.
-            if text[len(name):].lstrip().startswith(':'):
+            if text[prefix.end():].lstrip().startswith(':'):
                 return False
-            text = text[len(name):].lstrip(" ,:!~")
+            text = text[prefix.end():].lstrip(" ,:!~")
             addressed = True
             break
     if _is_direct_invitation(text, addressed, mentioned_bot, names):
@@ -87,10 +89,26 @@ class RoomRequest:
     deadline: float
 
 
-class DuelRequestTools:
+def is_duel_progress_question(text, *, names=BOT_NAMES):
+    """Only preserve an existing grant; this must never authorize a new room."""
+    text = unicodedata.normalize("NFKC", text).strip()
+    if _QUOTED.search(text) or _NEGATED.search(text):
+        return False
+    for name in sorted(set(names), key=len, reverse=True):
+        if name and text.startswith(name):
+            text = text[len(name):].lstrip(" ,!~")
+            break
+    return bool(re.fullmatch(
+        r"(?:房间号(?:呢|是多少|是什么)?|房间密码(?:呢|是多少|是什么)?|开好(?:了)?吗|开好了没|"
+        r"房间开好(?:了)?吗|好了没|好了吗|人呢|还在吗|怎么样了|进度呢|还没好吗)[\s?？!！。~～]*", text))
+
+
+class DuelRequestTools(DuelReplyFacts):
     def _reset_duel_requests(self):
         self._room_requests = {}
         self._room_request_seen = {}
+        self._duel_topics = {}
+        self._duel_outcomes = {}
 
     def _prune_duel_requests(self):
         if not hasattr(self, "_room_requests"):
@@ -217,14 +235,22 @@ class DuelRequestTools:
                     return None
             text = "".join(fragments).strip()
         names = (*BOT_NAMES, str(self.config.duel.bot_name or ""))
+        progress = is_duel_progress_question(text, names=names) and not mentioned_other
         # Commands have their own direct path and must not leave a second grant
         # for the model to reuse after the command has already been handled.
         if START_COMMAND.fullmatch(text):
             self._room_requests.pop(stream, None)
+            self._touch_duel_topic(stream)
         elif is_explicit_room_request(text, mentioned_bot=mentioned_bot, mentioned_other=mentioned_other, names=names):
             self._room_requests[stream] = RoomRequest(user, group, message_id, sent_at, now + REQUEST_TTL - max(0, age))
+            self._touch_duel_topic(stream)
             while len(self._room_requests) > 256:
                 self._room_requests.pop(next(iter(self._room_requests)))
+        elif progress and ((request is not None and request.user_id == user and request.group_id == group)
+                           or mentioned_bot or self._has_duel_topic(stream)):
+            # A progress question is not a fresh invitation. Preserve the
+            # original deadline and do not revive expired or consumed grants.
+            self._touch_duel_topic(stream)
         elif request is not None and request.user_id == user:
             # A later message by the requester supersedes their pending request,
             # including "算了", "别开房" and a switch to an unrelated topic.
