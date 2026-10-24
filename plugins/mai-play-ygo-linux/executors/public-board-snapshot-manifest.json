@@ -2,12 +2,12 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "285b2324597f68458aab1703c41d30a510f8e80de2dc273445a82838c36fb093",
+  "patch_sha256": "2c2c743010eae2fbde3c839ab4bb99b932305e5ece50ae92c2cde08785f0030c",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
       "before_sha256_lf": null,
-      "sha256_lf": "d3c562d1fb3b724e66597a2ec588411a63aadc44e3f6a43a5d61b7ea4b3e3748"
+      "sha256_lf": "255b4d9d918af348e69213dd3f65dd3e1d2cccf79074e178cb5a01f0d780a1f8"
     },
     {
       "path": "Game/AI/MaiBotBrain.cs",
@@ -22,7 +22,7 @@
     {
       "path": "Game/GameAI.cs",
       "before_sha256_lf": "3d207529d98f6b5738e242e23350795ca1e669c50118df69ec9d7f519db3cf4e",
-      "sha256_lf": "ed577a1ff285d296b512b38d01d740a7d9e19b2bbe93cbf8d5f1a11f97de38a4"
+      "sha256_lf": "2cc5114b676c17c224c1d35a17f6c3e408a5521ac04a2cbc6ae90468913d5ad4"
     },
     {
       "path": "Game/GameBehavior.cs",
@@ -47,5 +47,5 @@
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State schema v1 with bounded per-game question, client answer, selection and queued wire receipts. Wire submission is not server acceptance."
+  "notes": "State schema v1 with optional persistent turn_facts v1: resolved, non-negated Droll; cleared only by actual new turn. Incomplete history is unknown. Includes bounded decision and wire receipts."
 }

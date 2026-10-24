@@ -1,0 +1,3660 @@
+{
+  "schema_version": "1.1.0",
+  "id": "dragonmaid-ladys",
+  "enabled": true,
+  "mode": "advisory",
+  "revision": 1,
+  "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+  "cards": {
+    "kitchen": {
+      "code": 16960120,
+      "name": "半龙女仆·蒸馏室龙女",
+      "fingerprint": "60ea9f5ca82219c03ca70eaa91514eaddf3abf70a39bd2c232d950e7a563133c"
+    },
+    "cehrmba": {
+      "code": 12163590,
+      "name": "半龙女仆·星夜龙女",
+      "fingerprint": "aecc3d73064d72de12e75e97ceb9201979cf76669655574824fe2c1501cda324"
+    },
+    "parlor": {
+      "code": 88453933,
+      "name": "半龙女仆·客厅龙女",
+      "fingerprint": "fc1a006a41d9a867f297cc482a9a7ef7fd5e68d1276e5c47778325791ae66a1a"
+    },
+    "tinkhec": {
+      "code": 42055234,
+      "name": "半龙女仆·赤焰龙女",
+      "fingerprint": "7b5fb63b383e54c218881998f9d5a645248dddbaf714c5e89131036571d4df99"
+    },
+    "ladys": {
+      "code": 48658295,
+      "name": "半龙女仆·贴身龙女",
+      "fingerprint": "9bf856f88560b6b2f9c30345a80dd4c0c287032022dd8f2f7e6155595e4e833b"
+    },
+    "chamber": {
+      "code": 32600024,
+      "name": "半龙女仆·寝室龙女",
+      "fingerprint": "ebe751b061ca741c66beef5c6e2acb71cfc3611af65a5626075441c9ee00ae27"
+    },
+    "hospitality": {
+      "code": 78231355,
+      "name": "半龙女仆的盛情",
+      "fingerprint": "c3bbee2b3a70056bd5fdc4e9456d034252014ea2a55a9c7a1492d8adf34916e5"
+    },
+    "hospitality_alt": {
+      "code": 78231356,
+      "name": "半龙女仆的盛情",
+      "fingerprint": "e24ffc75e35332c782248848d48353dfb48964bbf4ae8d57c36afdf746abfa96"
+    },
+    "dark_end": {
+      "code": 62002838,
+      "name": "暗与消灭之龙",
+      "fingerprint": "d231d324e5cd44e9abebbd7e18cace7b62b9a256287d39962636bac32446316d"
+    },
+    "sheou": {
+      "code": 24799107,
+      "name": "半龙女仆·耀光龙女",
+      "fingerprint": "ec08739f7a2705110a224deb959bc80de87424e53ba267e95b6d25ae7f0afa17"
+    },
+    "spheres": {
+      "code": 24361622,
+      "name": "天球之圣刻印",
+      "fingerprint": "230e77ad6024b84100a1f2acc92fd79d972bebd8abd3fa7306e36d5cdbfb8fe8"
+    },
+    "house": {
+      "code": 41232647,
+      "name": "半龙女仆·龙女管家",
+      "fingerprint": "cba4f4697d288ab307ab6ff7c99d087cddca5e069e75667dc4cc95a6f6061dbc"
+    },
+    "house_alt": {
+      "code": 41232648,
+      "name": "半龙女仆·龙女管家",
+      "fingerprint": "767bbdee8907fdb2293db951a031c8553db693d36d2f261802f030a3754ec8a3"
+    },
+    "imperm": {
+      "code": 10045474,
+      "name": "无限泡影",
+      "fingerprint": "5f4d659ebdee853ac489eab64f68428ad1d0d5ad4e2cf23c49c04b1470d133ee"
+    },
+    "droll": {
+      "code": 94145022,
+      "name": "小丑与锁鸟",
+      "fingerprint": "2cfe58b99f2ee4cfb1ac96b253ebbb7acce256f673b2ffebb2c6edfd6e138439"
+    },
+    "talents": {
+      "code": 25311006,
+      "name": "三战之才",
+      "fingerprint": "60bc6960b81f010d2e7c9cd24796611c8c672d875f15d7d95a805892ace13d3b"
+    },
+    "banish_fodder": {
+      "code": 70538272,
+      "name": "妖龙之禁姬",
+      "fingerprint": "a4312a955d5d50e3b62112300f78cdaeb5749b0609d6d58f076b1330185eb7dc"
+    }
+  },
+  "rules": [
+    "本资料绑定该卡库，仅为可审计路线建议；候选合法性由引擎决定，答复/发动不等于结算成功。",
+    "锁鸟限制只认当前回合完整结算事实；缺失、不完整或旧回合均为未知，不能从锁鸟出现或进墓推定。",
+    "同名效果每回合次数按具体效果及合法提示核对；不重复融合耀光换耀光或贴身换贴身来刷新次数。",
+    "通用发动确认221不是效果编号；建议只匹配卡号/我方怪兽区/当前阶段及资源，不据此宣称具体效果已发动，后续选卡源须严格核对。"
+  ],
+  "recipes": [
+    {
+      "id": "kitchen-cehrmba-ladys",
+      "title": "红绿暗启动：星夜接贴身拉黑",
+      "priority": 990,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "kitchen"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "parlor"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "dark_end"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "kitchen",
+        "parlor",
+        "dark_end",
+        "cehrmba",
+        "tinkhec",
+        "ladys",
+        "chamber"
+      ],
+      "steps": [
+        "起手红+绿+暗龙且红①可用：通召红，检索星夜，再把手绿送墓。",
+        "星夜弃自身，复活墓绿；绿①堆赤焰。除外场上火3红+墓地火8赤焰，手续特召贴身；贴身①拉卡组黑。",
+        "黑出场后按已确认的本回合锁鸟限制分支；贴身保留到对方准备阶段，已除外红/赤焰保留供回收融合。"
+      ],
+      "guards": [
+        "每次只选当前合法候选；红/绿/星夜/贴身各同名①每回合限1，资源到位不等于次数可用。",
+        "贴身必须以场+墓各1的同属性不同等级龙女仆除外手续出场；更衣、暗龙不能从额外融合出贴身。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14761&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20943&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20944&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "kitchen"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "parlor"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "cehrmba"
+                ],
+                "zones": [
+                  "hand",
+                  "monster",
+                  "grave"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "ladys"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "droll_active": false
+            }
+          ]
+        },
+        "start": "normal-kitchen",
+        "nodes": [
+          {
+            "id": "normal-kitchen",
+            "title": "通常召唤蒸馏室；保留手牌客厅供红①送墓，暗龙留作耀光素材",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "droll_active": false
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "kitchen"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "kitchen"
+                ],
+                "operation": "Summon",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              }
+            ],
+            "next": "search-cehrmba",
+            "on_blocked": "stop",
+            "protect": [
+              "parlor",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "search-cehrmba",
+            "title": "红①检索星夜；仍需本次同一效果把手牌客厅送墓，不能改拿寝室",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "droll_active": false
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "cehrmba"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "kitchen"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  271361920
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "kitchen"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  271361920,
+                  221
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "cehrmba"
+                ],
+                "operation": "",
+                "source": [
+                  "kitchen"
+                ],
+                "hints": [
+                  506
+                ],
+                "locations": [
+                  1
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  271361920
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "discard-parlor",
+            "on_blocked": "stop",
+            "protect": [
+              "parlor",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "discard-parlor",
+            "title": "红①结算：从手牌送客厅入墓；保留刚检索的星夜和手牌暗龙",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "parlor"
+                ],
+                "zones": [
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "parlor"
+                ],
+                "operation": "",
+                "source": [
+                  "kitchen"
+                ],
+                "hints": [
+                  504
+                ],
+                "locations": [
+                  2
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  271361920
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "revive-parlor",
+            "on_blocked": "stop",
+            "protect": [
+              "cehrmba",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "revive-parlor",
+            "title": "星夜①弃自身作代价，结算选墓地客厅复活；不要复活其他龙女仆",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand",
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "cehrmba"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  194617440
+                ],
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "parlor"
+                ],
+                "operation": "",
+                "source": [
+                  "cehrmba"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  16
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  194617440
+                ],
+                "source_locations": [
+                  2
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "mill-tinkhec",
+            "on_blocked": "stop",
+            "protect": [
+              "kitchen",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "mill-tinkhec",
+            "title": "客厅①从卡组送赤焰入墓；场上火3红+墓地火8赤焰是贴身手续素材",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "tinkhec"
+                ],
+                "zones": [
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "parlor"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  1415262928
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "parlor"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  1415262928,
+                  221
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "tinkhec"
+                ],
+                "operation": "",
+                "source": [
+                  "parlor"
+                ],
+                "hints": [
+                  504
+                ],
+                "locations": [
+                  1
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  1415262928
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "contact-ladys",
+            "on_blocked": "stop",
+            "protect": [
+              "parlor",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "contact-ladys",
+            "title": "贴身手续：仅除外场上蒸馏室+墓地赤焰各1；保留客厅。素材来源未知时核对合法候选，不造索引",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "banished"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "banished"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "ladys"
+                ],
+                "operation": "SpSummon",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "ladys"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "kitchen"
+                        ],
+                        "zones": [
+                          "banished"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tinkhec"
+                        ],
+                        "zones": [
+                          "banished"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "optional": false
+              }
+            ],
+            "next": "recruit-chamber",
+            "on_blocked": "stop",
+            "protect": [
+              "parlor",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "recruit-chamber",
+            "title": "贴身①从卡组特殊召唤寝室；本回合该同名效果仅用1次，不重做贴身换同名",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "ladys"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  778532720
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "ladys"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  778532720,
+                  221
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "",
+                "source": [
+                  "ladys"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  1
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  778532720
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "dark_end"
+            ],
+            "branches": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "ladys-unlocked-finish",
+      "title": "未受锁鸟限制：耀光+贴身+天球",
+      "priority": 960,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "ladys"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "ladys",
+        "chamber",
+        "hospitality",
+        "hospitality_alt",
+        "cehrmba",
+        "parlor",
+        "dark_end",
+        "banish_fodder",
+        "sheou",
+        "spheres",
+        "imperm"
+      ],
+      "steps": [
+        "仅确认本回合未受锁鸟限制：黑①搜盛情，盛情复活墓地星夜；星夜手牌①已用不妨碍被盛情复活。",
+        "暗龙①除外额外8星龙（此路线优先妖龙之禁姬）跳下，暗龙②融合：场上暗龙+黑做耀光，保留贴身/绿/星夜。",
+        "场绿+星夜链接天球到额外怪兽区；有泡影则盖放。终场耀光+贴身+天球，不为重复融合拆终场。"
+      ],
+      "guards": [
+        "未提供完整锁鸟限制事实时不能当作无锁；中途锁鸟成功结算且未拿到盛情，改锁鸟分支。",
+        "暗龙②融合/破坏共用一次；合法融合菜单不代表应把耀光再融成耀光。暗龙后只出龙族，天球是龙族。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20944&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "ladys"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "cehrmba"
+                ],
+                "zones": [
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "hand",
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "droll_active": false
+            }
+          ]
+        },
+        "start": "search-hospitality",
+        "nodes": [
+          {
+            "id": "search-hospitality",
+            "title": "确认未受锁鸟限制：寝室①检索盛情，保留星夜在墓；锁鸟已成功结算则跳过此检索",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "droll_active": false
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "hospitality",
+                  "hospitality_alt"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  521600384
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "hospitality",
+                      "hospitality_alt"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  521600384,
+                  221
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "hospitality",
+                      "hospitality_alt"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "hospitality",
+                  "hospitality_alt"
+                ],
+                "operation": "",
+                "source": [
+                  "chamber"
+                ],
+                "hints": [
+                  506
+                ],
+                "locations": [
+                  1
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "hospitality",
+                      "hospitality_alt"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  521600384
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "revive-cehrmba",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "chamber",
+              "dark_end"
+            ],
+            "branches": [
+              {
+                "when": {
+                  "droll_active": true
+                },
+                "next": "stop"
+              }
+            ]
+          },
+          {
+            "id": "revive-cehrmba",
+            "title": "盛情复活墓地星夜守备；这不是星夜手牌①，可以在已用星夜①后执行；额外堆墓可不选",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "hospitality",
+                      "hospitality_alt"
+                    ],
+                    "zones": [
+                      "hand",
+                      "spell"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "cehrmba"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "hospitality"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  0
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "hospitality_alt"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  0
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "cehrmba"
+                ],
+                "operation": "",
+                "source": [
+                  "hospitality",
+                  "hospitality_alt"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  16
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  0
+                ],
+                "source_locations": [
+                  8
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "summon-dark",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "chamber",
+              "dark_end"
+            ],
+            "branches": []
+          },
+          {
+            "id": "summon-dark",
+            "title": "暗龙①从手牌发动；只除外额外8星龙妖龙之禁姬作代价，不动贴身/耀光/管家；之后只能特召龙族",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "dark_end"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  992045408
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "banish_fodder"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  503
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045408
+                ],
+                "source_locations": [
+                  2
+                ],
+                "source_statuses": [
+                  "activating"
+                ]
+              }
+            ],
+            "next": "fuse-sheou",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "chamber",
+              "cehrmba"
+            ],
+            "branches": []
+          },
+          {
+            "id": "fuse-sheou",
+            "title": "暗龙②选融合而非破坏；目标耀光，素材仅场上暗龙+寝室，保留贴身/客厅/星夜；不更衣重复融合",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "dark_end"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  992045409
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045409
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "dark_end",
+                  "chamber"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  511
+                ],
+                "locations": [
+                  4
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045409
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "link-spheres",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "cehrmba"
+            ],
+            "branches": []
+          },
+          {
+            "id": "link-spheres",
+            "title": "用场上客厅+星夜作2只龙族连接素材出天球到额外怪兽区；保留耀光和贴身，不拿二者链接",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "cehrmba"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "spheres"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "spheres"
+                ],
+                "operation": "SpSummon",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "spheres"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              }
+            ],
+            "next": "set-imperm",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "sheou"
+            ],
+            "branches": []
+          },
+          {
+            "id": "set-imperm",
+            "title": "保留终场，不把耀光或贴身作额外素材；手牌若有泡影则盖放，已有后场不重复盖",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "imperm"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "imperm"
+                ],
+                "operation": "SetSpell",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [],
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "imperm"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "imperm"
+                    ],
+                    "zones": [
+                      "spell"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              }
+            ],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "sheou",
+              "parlor",
+              "spheres"
+            ],
+            "branches": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "ladys-droll-finish",
+      "title": "锁鸟已结算：保耀光+贴身+绿",
+      "priority": 970,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "ladys"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "ladys",
+        "chamber",
+        "parlor",
+        "cehrmba",
+        "dark_end",
+        "banish_fodder",
+        "sheou",
+        "imperm",
+        "droll",
+        "talents",
+        "hospitality",
+        "hospitality_alt",
+        "spheres"
+      ],
+      "steps": [
+        "只有本回合锁鸟已确认成功结算才走此分支；不再尝试黑检索盛情，墓地星夜本身不能复活自己。",
+        "暗龙①除外额外妖龙之禁姬跳下，暗龙②只用场暗龙+黑融合耀光；保贴身+绿，泡影盖放。",
+        "没有盛情复活星夜就不强做天球。三战若合法可检视对手手牌并洗回1张，锁鸟下不能抽2；可选控场分支另看局面。"
+      ],
+      "guards": [
+        "仅见锁鸟发动、进墓或连锁结束不代表成功结算；被无效不能标为生效，未知也不能当无锁。",
+        "已在手的盛情仍可复活，不受锁鸟限制；本分支仅处理尚无盛情的该路线。不要消耗贴身重出同名贴身。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20944&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15296&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "ladys"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "cehrmba"
+                ],
+                "zones": [
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "hand",
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "hospitality",
+                  "hospitality_alt"
+                ],
+                "zones": [
+                  "hand",
+                  "spell"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "droll_active": true
+            }
+          ]
+        },
+        "start": "summon-dark",
+        "nodes": [
+          {
+            "id": "summon-dark",
+            "title": "暗龙①从手牌发动；只除外额外8星龙妖龙之禁姬作代价，不动贴身/耀光/管家；之后只能特召龙族",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "all": []
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "dark_end"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  992045408
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "banish_fodder"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  503
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045408
+                ],
+                "source_locations": [
+                  2
+                ],
+                "source_statuses": [
+                  "activating"
+                ]
+              }
+            ],
+            "next": "fuse-sheou",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "chamber",
+              "cehrmba"
+            ],
+            "branches": []
+          },
+          {
+            "id": "fuse-sheou",
+            "title": "暗龙②选融合而非破坏；目标耀光，素材仅场上暗龙+寝室，保留贴身/客厅/星夜；不更衣重复融合",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "dark_end"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "dark_end"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  992045409
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045409
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "dark_end",
+                  "chamber"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  511
+                ],
+                "locations": [
+                  4
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045409
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "set-imperm",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "parlor",
+              "cehrmba"
+            ],
+            "branches": []
+          },
+          {
+            "id": "set-imperm",
+            "title": "保留终场，不把耀光或贴身作额外素材；手牌若有泡影则盖放，已有后场不重复盖",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "imperm"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "imperm"
+                ],
+                "operation": "SetSpell",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [],
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "imperm"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "imperm"
+                    ],
+                    "zones": [
+                      "spell"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              }
+            ],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "sheou",
+              "parlor",
+              "spheres"
+            ],
+            "branches": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "standby-ladys-house",
+      "title": "对方准备阶段：贴身回收除外红与赤焰",
+      "priority": 980,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "opponent",
+      "phases": [
+        2
+      ],
+      "entry": [
+        {
+          "cards": [
+            "ladys"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "ladys",
+        "kitchen",
+        "tinkhec",
+        "house",
+        "house_alt",
+        "sheou",
+        "spheres"
+      ],
+      "steps": [
+        "到对方准备阶段，贴身②若合法可用，回收除外区红+赤焰作为融合素材洗回卡组，融合管家。",
+        "素材只取本路线已除外的红与赤焰，保留场上贴身、耀光、天球；不要把这次回收融合误写成贴身召唤手续。"
+      ],
+      "guards": [
+        "贴身①拉怪与②准备阶段融合各自每回合同名1次；本回合②已用不能换同名重用。",
+        "目标管家必须在合法额外候选内；若除外素材不足或被移走则重新规划，不从手牌或墓地凑贴身②素材。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20944&ope=2",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14765&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "ladys"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "kitchen"
+                ],
+                "zones": [
+                  "banished"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "tinkhec"
+                ],
+                "zones": [
+                  "banished"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "house",
+                  "house_alt"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            }
+          ]
+        },
+        "start": "recycle-house",
+        "nodes": [
+          {
+            "id": "recycle-house",
+            "title": "贴身②只回收除外红+赤焰，融合管家；保留场上贴身/耀光/天球，不重融同名",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ladys"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "kitchen"
+                    ],
+                    "zones": [
+                      "banished"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "tinkhec"
+                    ],
+                    "zones": [
+                      "banished"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "house",
+                  "house_alt"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "ladys"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  778532721
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "house",
+                      "house_alt"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "ladys"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  778532721,
+                  221
+                ],
+                "when": {
+                  "all": [
+                    {
+                      "all": []
+                    },
+                    {
+                      "chain_empty": true
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "house",
+                      "house_alt"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "house",
+                  "house_alt"
+                ],
+                "operation": "",
+                "source": [
+                  "ladys"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "house",
+                      "house_alt"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  778532721
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "kitchen",
+                  "tinkhec"
+                ],
+                "operation": "",
+                "source": [
+                  "ladys"
+                ],
+                "hints": [
+                  511
+                ],
+                "locations": [
+                  32
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "house",
+                      "house_alt"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  778532721
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [
+              "ladys",
+              "sheou",
+              "spheres"
+            ],
+            "branches": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "standby-sheou-chamber",
+      "title": "对方准备阶段：耀光复活墓黑",
+      "priority": 975,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "opponent",
+      "phases": [
+        2
+      ],
+      "entry": [
+        {
+          "cards": [
+            "sheou"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "sheou",
+        "chamber",
+        "ladys",
+        "house",
+        "house_alt"
+      ],
+      "steps": [
+        "对方准备阶段，耀光①若未用且本题合法，复活墓地黑；黑已在场则不重复拉同名。",
+        "复活后的黑检索是新触发，依本回合次数和当前锁鸟限制重判；可以与贴身②分别处理。"
+      ],
+      "guards": [
+        "耀光①准备阶段拉怪与②无效各同名每回合1次，不能把卡号总发动次数当成同一个效果次数。",
+        "耀光不是被解就变管家：须其②成功处理无效/破坏及自身回额外的后续条件，才按合法处理特召管家。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            }
+          ]
+        },
+        "start": "revive-chamber",
+        "nodes": [
+          {
+            "id": "revive-chamber",
+            "title": "耀光①准备阶段复活墓地寝室；保留耀光和贴身，黑①能否检索另核对次数/锁鸟",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                }
+              ]
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "chain_action"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  396785712
+                ],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [
+                  4
+                ],
+                "descriptions": [
+                  396785712,
+                  221
+                ],
+                "when": {
+                  "all": [
+                    {
+                      "all": []
+                    },
+                    {
+                      "chain_empty": true
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "",
+                "source": [
+                  "sheou"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  16
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  396785712
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [
+              "sheou",
+              "ladys"
+            ],
+            "branches": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "droll-talents-hand-check",
+      "title": "锁鸟下三战：看手牌不是抽卡",
+      "priority": 930,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card",
+        "select_option",
+        "select_yesno",
+        "sort_chain"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "talents"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "talents",
+        "droll"
+      ],
+      "steps": [
+        "仅自己主要阶段、对手本阶段已发动怪兽效果且三战在合法菜单中才可发动；锁鸟已结算时不能选抽2。",
+        "合法选项若提供检视手牌，可看对手手牌后选1张洗回；选控场或检视要结合收益，不能猜对手尚未公开的手牌。"
+      ],
+      "guards": [
+        "不把三战显示顺序当固定编号；按当前select_option候选和卡文匹配。",
+        "对手锁鸟效果被无效与已成功结算不同；此处需当前完整限制事实确认。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15296&ope=2"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "talents"
+                ],
+                "zones": [
+                  "hand",
+                  "spell"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "droll_active": true
+            }
+          ]
+        },
+        "start": "choose-legal-mode",
+        "nodes": [
+          {
+            "id": "choose-legal-mode",
+            "title": "锁鸟已生效：三战不能抽2；若本题合法可检视手牌洗回1张或比较控场收益，不按固定选项序号",
+            "requires": {
+              "all": [
+                {
+                  "cards": {
+                    "refs": [
+                      "talents"
+                    ],
+                    "zones": [
+                      "hand",
+                      "spell"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "droll_active": true
+                }
+              ]
+            },
+            "complete": {
+              "any": []
+            },
+            "actions": [],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": [],
+            "branches": []
+          }
+        ]
+      }
+    }
+  ]
+}

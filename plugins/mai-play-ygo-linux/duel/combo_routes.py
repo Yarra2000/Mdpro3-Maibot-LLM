@@ -11,6 +11,7 @@ import json
 import re
 
 from .activation_context import activation_options
+from .board_state import droll_active
 from .selection_context import candidates, integer, source
 
 ZONES = {"hand", "monster", "spell", "grave", "banished"}
@@ -54,6 +55,9 @@ def validate_condition(value, refs, depth=0):
     elif key == "chain_empty":
         if type(arg) is not bool:
             raise ValueError("连锁条件必须为布尔值")
+    elif key == "droll_active":
+        if type(arg) is not bool:
+            raise ValueError("锁鸟条件必须为布尔值")
     else:
         raise ValueError("未知路线条件")
 
@@ -86,7 +90,9 @@ def validate_plan(plan, refs):
         if not isinstance(node["actions"], list) or len(node["actions"]) > 12:
             raise ValueError("路线动作数量无效")
         for action in node["actions"]:
-            _exact(action, {"kinds", "cards", "operation", "source", "hints", "locations", "descriptions", "when", "confirm", "optional"})
+            if not isinstance(action, dict):raise ValueError("路线动作必须为对象")
+            optional_sources = {"source_descriptions", "source_locations", "source_statuses"}
+            _exact(action, {"kinds", "cards", "operation", "source", "hints", "locations", "descriptions", "when", "confirm", "optional"} | (set(action) & optional_sources))
             if type(action["optional"]) is not bool:
                 raise ValueError("可选资源动作必须为布尔值")
             _refs(action["kinds"], KINDS); _refs(action["cards"], refs)
@@ -96,6 +102,18 @@ def validate_plan(plan, refs):
                 if not isinstance(action[key], list) or len(action[key]) > 8:
                     raise ValueError("路线动作数字列表无效")
                 for item in action[key]:_number(item, -1, 2**31-1)
+            if set(action) & optional_sources:
+                if set(action["kinds"]) != {"select_card"} or not action["source"]:
+                    raise ValueError("来源效果约束只用于已绑定来源的选卡动作")
+                if "source_descriptions" in action:
+                    values = action["source_descriptions"]
+                    if not isinstance(values, list) or not 1 <= len(values) <= 8:
+                        raise ValueError("来源效果描述列表无效")
+                    for value in values:_number(value, 0, 2**31-1)
+                if "source_locations" in action:_refs(action["source_locations"], {1,2,4,8,16,32,64})
+                if "source_statuses" in action:_refs(action["source_statuses"], {"resolving", "activating"})
+                if "activating" in action.get("source_statuses", []) and (not action.get("source_descriptions") or not action.get("source_locations")):
+                    raise ValueError("发动手续选卡必须绑定来源效果描述和来源区域")
             if action["operation"] not in OPERATIONS:
                 raise ValueError("未知路线动作类型")
             if "select_card" in action["kinds"] and (not action["source"] or not action["hints"] or not action["locations"]):
@@ -137,6 +155,9 @@ def condition(value, state):
         result=condition(arg,state);return None if result is None else not result
     if key == "phases":return state["phase"] in arg
     if key == "chain_empty":return (state["chain_depth"] == 0) == arg
+    if key == "droll_active":
+        active = droll_active(state)
+        return None if active is None else active == arg
     if key == "cards":
         player=state["players"][0];lower=0;unknown=False
         for zone in arg["zones"]:
@@ -174,7 +195,9 @@ def matches(action, candidate, question, state):
     if action["hints"] and integer(question.get("hint")) not in action["hints"]:return False
     if action["source"]:
         src=source(question)
-        if src["status"]!="resolving" or src["player"]!=0 or src["card"] not in action["source"]:return False
+        if src["status"] not in action.get("source_statuses", ["resolving"]) or src["player"]!=0 or src["card"] not in action["source"]:return False
+        if action.get("source_descriptions") and src["description"] not in action["source_descriptions"]:return False
+        if action.get("source_locations") and src["location"] not in action["source_locations"]:return False
     return condition(action["when"],state) is True
 
 
@@ -191,7 +214,7 @@ class ComboRouteEngine:
         self.turn=None;self.seq=0;self.pending=None;self.current=None
         self.progress={};self.blocked={};self.completed=set();self.activations={}
         self.journal=deque(maxlen=64);self.status=reason;self.recommendations=[];self.gap=False
-        self.reservations=[]
+        self.reservations=[];self.goals=[]
         self._question_id=None
 
     def _note(self, event, **values):
@@ -201,10 +224,11 @@ class ComboRouteEngine:
         return copy.deepcopy({"mode":"guided","revision":self.revision,"status":self.status,"active":self.current,
             "progress":self.progress,"pending":self.pending,"recommendations":self.recommendations,
             "reservations":self.reservations,
+            "goals":self.goals,
             "observed_activations":self.activations,"history_gap":self.gap,"recent":list(self.journal)[-6:]})
 
     def render(self, question, board):
-        self.recommendations=[];self.reservations=[];self.current=None;self._question_id=question.get("id")
+        self.recommendations=[];self.reservations=[];self.goals=[];self.current=None;self._question_id=question.get("id")
         if question.get("kind")=="select_turn_order":
             self.reset("pregame_reset");return ""
         if board is None:
@@ -262,6 +286,10 @@ class ComboRouteEngine:
                 self.completed.add(recipe.identifier);self._note("route_"+cursor,route=recipe.identifier);continue
             node=nodes[cursor]
             if condition(node["requires"],state) is not True:continue
+            if len(self.goals) < 2:
+                self.goals.append({"route":recipe.identifier,"node":node["id"],"goal":node["title"],
+                                   "protect":list(node["protect"]),
+                                   "unbound_selection":question.get("kind")=="select_card" and source(question)["status"]=="unknown"})
             if node['protect'] and len(self.reservations)<2:
                 known=[c['code'] for zone in ('hand','monster') for c in state['players'][0]['zones'][zone] if c['known'] and c['code'] in node['protect']]
                 hand={c['code'] for c in state['players'][0]['zones']['hand'] if c['known']}
@@ -292,13 +320,21 @@ class ComboRouteEngine:
 
     def _render_status(self):
         lines=["【Combo路线进度】状态："+self.status]
-        if self.pending:lines.append(f"已写答复 {self.pending['question_id']}，等待资源检查点；不代表引擎已执行或效果已结算。")
+        if self.pending:
+            lines.append(f"已写答复 {self.pending['question_id']}，等待资源检查点；不代表引擎已执行或效果已结算。")
+            lines.append(f"上次答复所指向的待验证目标：{self.pending['goal']}；这只是此前选择的意图，当前是否仍可达成须按真实局面和合法候选核对。")
         if self.activations:lines.append("本回合已观察到我方发动（卡号:次数）："+json.dumps(self.activations,ensure_ascii=False)+"；包含可能被无效的发动，不能当作效果成功次数，未列效果次数未知。")
         if self.gap:lines.append("事件窗口存在缺口，不能据此认定没有用过效果，也不据缺失事件断言被无效。")
+        if self.status != "guided_choice":
+            for goal in self.goals:
+                lines.append(f"待完成路线目标 {goal['route']} / {goal['node']}：{goal['goal']}；这只是目标，尚未确认完成。")
+                if goal['protect']:lines.append("该步骤需保留资源卡号："+str(goal['protect'])+"；仅目标内的合法素材消耗另行核对。")
+                if goal['unbound_selection']:
+                    lines.append("当前无法可靠绑定这次召唤手续的来源，未推荐素材序号；请依据真实合法候选核对上述目标所需素材，不把上次模型答复当成已执行动作。")
         for reserve in self.reservations:
-            lines.append(f"资源保护 {reserve['route']}：后续融合计划需保留至少一份合格大龙素材，当前手牌/场上已知候选{reserve['known_materials']}。融合本身的素材消耗仍由引擎合法组合决定。")
+            lines.append(f"资源保护 {reserve['route']}：为目标“{reserve['goal']}”保留对应资源，当前手牌/场上已知候选{reserve['known_materials']}。计划内素材消耗仍由引擎合法组合决定。")
             if reserve['potential_hand_effects']:
-                lines.append(f"候选{reserve['potential_hand_effects']}涉及所保留大龙的手卡效果；先核对丢弃等代价是否会切断融合。出现致命威胁或更好路线时可重新规划。")
+                lines.append(f"候选{reserve['potential_hand_effects']}涉及所保留资源的手卡效果；先核对丢弃等代价是否会切断融合或后续路线。出现致命威胁或更好路线时可重新规划。")
         for item in list(self.journal)[-2:]:lines.append("进度记录："+json.dumps(item,ensure_ascii=False))
         return "\n".join(lines)
 

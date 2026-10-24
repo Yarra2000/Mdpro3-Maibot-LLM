@@ -121,6 +121,57 @@ internal static class Program
         Require(fresh.ActivatingChainIndex == 0 && fresh.CurrentChainInfo.Count == 0, "START leaked prior-game activation");
     }
 
+    private static void DrollLifecycle()
+    {
+        Duel duel = NewDuel(); duel.IsFirst = true;
+        GameBehavior behavior = LifecycleBehavior(duel);
+        Action<bool, bool> check = (complete, active) => {
+            using JsonDocument state = JsonDocument.Parse(BrainState.Capture(duel));
+            JsonElement facts = state.RootElement.GetProperty("turn_facts");
+            Require(facts.GetProperty("turn").GetInt32() == duel.Turn, "Droll turn mismatch");
+            Require(facts.GetProperty("complete").GetBoolean() == complete, "Droll completeness mismatch");
+            Require(facts.GetProperty("droll_active").GetBoolean() == active, "Droll lock mismatch");
+        };
+        check(false, false); // A reconstructed mid-turn snapshot has no complete history.
+        GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)0));
+        check(true, false);
+        foreach (int code in new[] { 94145021, 94145022 })
+        {
+            duel.Fields[1].Graveyard.Clear();
+            ClientCard droll = Make(code, 1, CardLocation.Grave, 0);
+            duel.Fields[1].Graveyard.Add(droll);
+            foreach (GameMessage invalidation in new[] { GameMessage.ChainNegated, GameMessage.ChainDisabled })
+            {
+                ChainingPacket(behavior, duel, droll, 1);
+                check(true, false); // Merely activated is not active.
+                GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)1));
+                GamePacket(behavior, invalidation, w => w.Write((byte)1));
+                GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)1));
+                GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
+                check(true, false);
+                GamePacket(behavior, GameMessage.ChainEnd, _ => { });
+            }
+            ChainingPacket(behavior, duel, droll, 1);
+            GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)1));
+            GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)1));
+            check(true, false);
+            GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
+            check(true, true);
+            GamePacket(behavior, GameMessage.ChainEnd, _ => { });
+            for (int i = 0; i < 20; i++) BrainState.Note(duel, "new_phase", 0);
+            check(true, true); // The original event has left the 12-entry window.
+            GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)1));
+            check(true, false);
+        }
+        GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)9));
+        check(false, false); // Corrupt/missing chain context never proves no lock.
+        GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)0));
+        duel.CurrentChainInfo.Add(new ChainInfo(Make(0, 1, CardLocation.Grave, 0)));
+        GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
+        check(false, false); // A publicly unresolved identity is not evidence of no Droll.
+        BrainState.Reset(duel); check(false, false);
+    }
+
     private static int PositionPacket(Duel duel, int cardId, int positions)
     {
         using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
@@ -605,6 +656,7 @@ internal static class Program
         BrainSetting("_timeoutMs", 5000);
         // Actual packet path, duplicate IDs, both seats and legal self-target.
         ActivationLifecycle(duel);
+        DrollLifecycle();
         duel.Turn++; duel.Player=0; duel.Phase=DuelPhase.Main1;
         duel.IsFirst=true;
         BrainSetting("_timeoutMs",5000); BrainSetting("_consecutiveTimeouts",0);
@@ -622,7 +674,7 @@ internal static class Program
         BrainSetting("_spentMs",999999);
         Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Audit I/O failure affected a duel");
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 45, activation_source_protocol_lifecycle = true, activation_source_questions = 7, activation_reset_on_start_turn_phase = true, activation_invalid_link_unknown = true, position_target_identity = true, position_wire_responses = new int[] { 1, 4, 4 }, single_position_bypasses_model = true, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 45, droll_resolved_turn_facts_lifecycle = true, droll_negated_and_disabled = true, droll_survives_event_truncation = true, activation_source_protocol_lifecycle = true, activation_source_questions = 7, activation_reset_on_start_turn_phase = true, activation_invalid_link_unknown = true, position_target_identity = true, position_wire_responses = new int[] { 1, 4, 4 }, single_position_bypasses_model = true, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }

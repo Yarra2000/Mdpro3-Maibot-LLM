@@ -2,7 +2,7 @@ diff --git a/Game/AI/BrainState.cs b/Game/AI/BrainState.cs
 new file mode 100644
 --- /dev/null
 +++ b/Game/AI/BrainState.cs
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,312 @@
 +using System;
 +using System.Collections.Generic;
 +using System.Linq;
@@ -20,6 +20,9 @@ new file mode 100644
 +        {
 +            internal int Sequence;
 +            internal int? FirstPlayer;
++            internal int FactsTurn = -1;
++            internal bool FactsComplete;
++            internal bool DrollActive;
 +            internal readonly List<Dictionary<string, object>> Events = new List<Dictionary<string, object>>();
 +            internal int[] LastLifePoints;
 +        }
@@ -55,6 +58,12 @@ new file mode 100644
 +            if (duel == null)
 +                return;
 +            Observation log = Get(duel);
++            if (kind == "new_turn")
++            {
++                log.FactsTurn = duel.Turn;
++                log.FactsComplete = true;
++                log.DrollActive = false;
++            }
 +            Dictionary<string, object> item = new Dictionary<string, object>
 +            {
 +                { "seq", ++log.Sequence }, { "kind", kind }, { "player", player },
@@ -80,6 +89,30 @@ new file mode 100644
 +            item["from_player"] = previousPlayer;
 +            item["from_zone"] = ZoneName((CardLocation)previousLocation);
 +            item["to_zone"] = ZoneName((CardLocation)location);
++        }
++
++        /// <summary>Keep resolved turn restrictions outside the bounded event window.
++        /// CHAINING, a discarded hand trap, and an answer are not a resolved effect.</summary>
++        public static void NoteChainSolved(Duel duel, int chainIndex)
++        {
++            if (duel == null) return;
++            Note(duel, "chain_solved", -1);
++            Observation log = Get(duel);
++            if (log.FactsTurn != duel.Turn || chainIndex < 1 || duel.CurrentChainInfo == null
++                || chainIndex > duel.CurrentChainInfo.Count || duel.CurrentChainInfo[chainIndex - 1] == null)
++            {
++                log.FactsComplete = false;
++                return;
++            }
++            ChainInfo info = duel.CurrentChainInfo[chainIndex - 1];
++            if (info.ActivateId <= 0 || duel.NegatedChainIndexList == null)
++            {
++                log.FactsComplete = false;
++                return;
++            }
++            if (!duel.NegatedChainIndexList.Contains(chainIndex)
++                && (info.IsActivateCode(94145021) || info.IsActivateCode(94145022)))
++                log.DrollActive = true;
 +        }
 +
 +        private static string ZoneName(CardLocation location)
@@ -223,6 +256,11 @@ new file mode 100644
 +                { "version", 1 }, { "turn", duel.Turn }, { "turn_player", duel.Player }, { "first_player", log.FirstPlayer }, { "phase", (int)duel.Phase },
 +                { "chain_depth", duel.CurrentChain == null ? 0 : duel.CurrentChain.Count },
 +                { "solving_chain_index", duel.SolvingChainIndex }, { "chain", chain },
++                { "turn_facts", new Dictionary<string, object> {
++                    { "version", 1 }, { "turn", duel.Turn },
++                    { "complete", log.FactsComplete && log.FactsTurn == duel.Turn },
++                    { "droll_active", log.DrollActive && log.FactsTurn == duel.Turn }
++                } },
 +                { "players", new object[] { Player(duel.Fields[0], 0), Player(duel.Fields[1], 1) } },
 +                { "event_seq", log.Sequence }, { "events", log.Events.ToArray() }
 +            });
@@ -786,7 +824,7 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 
          public void OnChainSolved(int chainIndex)
          {
-+            BrainState.Note(Duel, "chain_solved", -1);
++            BrainState.NoteChainSolved(Duel, chainIndex);
              Executor.OnChainSolved(chainIndex);
          }
 

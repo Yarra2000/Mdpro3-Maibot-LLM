@@ -42,7 +42,7 @@ def synthetic_database(path: Path) -> None:
     with sqlite3.connect(path) as connection:
         connection.execute("CREATE TABLE datas (id INTEGER PRIMARY KEY,ot INTEGER,alias INTEGER,setcode INTEGER,type INTEGER,atk INTEGER,def INTEGER,level INTEGER,race INTEGER,attribute INTEGER,category INTEGER)")
         connection.execute("CREATE TABLE texts (id INTEGER PRIMARY KEY,name TEXT,desc TEXT,str1 TEXT,str2 TEXT,str3 TEXT)")
-        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402, 25311006] + list(range(1001, 1026))
+        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402, 25311006, 94145021, 94145022] + list(range(1001, 1026))
         private = {203: "SECRET_SET", 205: "SECRET_BANISH", 777: "SECRET_MOVE", 778: "FUTURE_REVEAL", 888: "SECRET_HAND", 889: "SECRET_DECK", 890: "SECRET_MY_DECK"}
         for code in codes:
             name = private.get(code, f"公开合成卡{code}")

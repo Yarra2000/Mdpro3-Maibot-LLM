@@ -1,0 +1,136 @@
+{
+  "success": true,
+  "controller": "deterministic legal selector behind the actual BrainBridge; no model API",
+  "scope": "Real OCG engine execution, exact visible opening hand, candidate runtime prompt and turn-fact correctness. Not model win rate or autonomous model playing strength.",
+  "opening_hand": [
+    62002838,
+    10045474,
+    16960120,
+    25311006,
+    88453933
+  ],
+  "negated_fixture_change": "Only replace Triple Tactics Talent with Called by the Grave for real Droll negation.",
+  "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+  "candidate_sha256": {
+    "duel/brain_bridge.py": "4ea7bdd404d2d6334870d66094d3f3a7b2accc94f555ff6052e7c36cd81c29d1",
+    "duel/board_state.py": "08b7cff96316c58cf38b688812ecf8a7bfb4a51dce1ddc846bc6ef6ed24c96a0",
+    "duel/combo_routes.py": "2f01b1dd9aecd11ef057d232f0509ae4dc6405c2f26c13567fe7a8765243759c",
+    "duel/combo_knowledge.py": "fa5b2b7926c7a52138a5e234f6c08327f88cd2c39178805d953f85cccaec5494",
+    "knowledge/dragonmaid-ladys.json": "4466a35945e236597579bfd0a03a480ca3babb462eded0ff6ea717e0291e2533"
+  },
+  "candidate_manifests_identical": true,
+  "cards_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+  "production_scripts_sha256": "3bca32629a2f9db5ce4969ddfcce3bb62db4c765e07d8a56e86b52c6dd68b628",
+  "isolated_script_supplement": {
+    "file": "c66247039.lua",
+    "source": "User-provided YGOPro2 original script directory",
+    "sha256": "125b8ee6382c90fd9dd81d29cb726f756884d9e4205f6e39b178f7a508f0fe3d",
+    "purpose": "missing original card script for untouched deck filler 66247040 alias; isolated engine only",
+    "production_modified": false
+  },
+  "cases": {
+    "no_droll": {
+      "success": true,
+      "errors": [],
+      "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+      "player_decisions": 43,
+      "end_monsters": [
+        48658295,
+        24799107,
+        24361622
+      ],
+      "standby_monsters": null,
+      "droll_answers": 0,
+      "called_answers": 0,
+      "chamber_searches": 1,
+      "chain_disabled_wire_events": [],
+      "turn_facts_snapshots": 44,
+      "turn2_cleared": true
+    },
+    "droll": {
+      "success": true,
+      "errors": [],
+      "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+      "player_decisions": 42,
+      "end_monsters": [
+        48658295,
+        88453933,
+        24799107
+      ],
+      "standby_monsters": [
+        48658295,
+        88453933,
+        24799107,
+        41232647,
+        32600024
+      ],
+      "droll_answers": 1,
+      "called_answers": 0,
+      "chamber_searches": 0,
+      "chain_disabled_wire_events": [],
+      "turn_facts_snapshots": 43,
+      "turn2_cleared": true
+    },
+    "droll_negated": {
+      "success": true,
+      "errors": [],
+      "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+      "player_decisions": 46,
+      "end_monsters": [
+        48658295,
+        24799107,
+        24361622
+      ],
+      "standby_monsters": null,
+      "droll_answers": 1,
+      "called_answers": 1,
+      "chamber_searches": 1,
+      "chain_disabled_wire_events": [
+        158
+      ],
+      "turn_facts_snapshots": 47,
+      "turn2_cleared": true
+    }
+  },
+  "player_answers_total": 131,
+  "visible_state_snapshots": 134,
+  "actual_221_trigger_and_dynamic_node_checks": true,
+  "actual_card_candidate_guidance_checks": true,
+  "unbound_materials_keep_goal_without_fabricated_indices": true,
+  "post_material_place_keeps_pending_goal": true,
+  "droll_persists_after_leaving_short_event_window": true,
+  "cross_turn_droll_clear": true,
+  "negative_controls": {
+    "no_droll": {
+      "runtime_guidance_removed_but_static_recipes_retained": "correctly_rejected"
+    },
+    "droll": {
+      "runtime_guidance_removed_but_static_recipes_retained": "correctly_rejected"
+    },
+    "droll_negated": {
+      "runtime_guidance_removed_but_static_recipes_retained": "correctly_rejected"
+    }
+  },
+  "paid_calls": 0,
+  "qq_messages": 0,
+  "public_ports": false,
+  "network": "Docker internal network only",
+  "production_modified": false,
+  "cleanup": {
+    "cleaned_own_containers_network": true,
+    "production_protected_files_unchanged": true
+  },
+  "evidence": "candidate-dll/{case}/player-request-*.json, wire.jsonl, brain.trace.jsonl, result.json; prompt-audit.json",
+  "limitations": [
+    "Fixed opening hand and selected opponents; this proves route legality and supplied guidance, not a small model will always choose it.",
+    "Stopped on next-turn observation for no_droll and droll_negated; droll continued through real Lady and Sheou standby effects, then stopped before Chamber follow-up search.",
+    "Original engine asset snapshot lacked unrelated c66247039.lua (alias of untouched 66247040 deck filler); original matching script from the user client was supplied only to isolated engine; none of those cards were played."
+  ],
+  "recorded_date": "2026-10-24",
+  "evidence_sha256": {
+    "test-summary.json": "f2c062ea16da89a64a18df91d3adc9b555d18fd142eaa7669afca13ab805fb6c",
+    "prompt-audit.json": "c52a9d5602d5ab6219c8f59c9554a44035d3510ea96436818ac5d86ab6e87ef4"
+  },
+  "local_targeted_tests": 196,
+  "full_native_release_gate": "Required before deployment; recorded in separate deployment receipt"
+}

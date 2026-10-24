@@ -403,6 +403,18 @@
           "required": [
             "chain_empty"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "droll_active": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "droll_active"
+          ]
         }
       ]
     },
@@ -490,6 +502,46 @@
         },
         "optional": {
           "type": "boolean"
+        },
+        "source_descriptions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "source_locations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        },
+        "source_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "resolving",
+              "activating"
+            ]
+          }
         }
       },
       "required": [
@@ -503,6 +555,61 @@
         "when",
         "confirm",
         "optional"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "source_descriptions"
+                ]
+              },
+              {
+                "required": [
+                  "source_locations"
+                ]
+              },
+              {
+                "required": [
+                  "source_statuses"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "kinds": {
+                "const": [
+                  "select_card"
+                ]
+              },
+              "source": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source_statuses"
+            ],
+            "properties": {
+              "source_statuses": {
+                "contains": {
+                  "const": "activating"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_descriptions",
+              "source_locations"
+            ]
+          }
+        }
       ]
     },
     "node": {

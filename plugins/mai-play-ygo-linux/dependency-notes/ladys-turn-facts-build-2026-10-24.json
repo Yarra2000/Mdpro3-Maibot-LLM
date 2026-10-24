@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-10-24",
+  "plugin_version": "1.2.33",
+  "release_status": "candidate_verified_by_protocol_contract; deployment recorded separately",
+  "change": "Persist current-turn resolved non-negated Droll facts independently of the 12-event window; reset only on actual new turn, incomplete context remains unknown.",
+  "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",
+  "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
+  "overlay_patch_sha256": "2c2c743010eae2fbde3c839ab4bb99b932305e5ece50ae92c2cde08785f0030c",
+  "overlay_manifest_sha256_lf": "c9c87cc383276ef995fc86ee58324a7fbc2c4cd21347fda5df126b38f630e57f",
+  "source_check": {
+    "expected_files": 185,
+    "missing": [],
+    "changed": [],
+    "unexpected_build_inputs": [],
+    "build_archive_overlay_matches_manifest": true
+  },
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "target_framework": "net8.0",
+  "runtime_identifier": "linux-x64",
+  "build": {
+    "release_publish_passed": true,
+    "self_contained": true,
+    "debug_build_passed": true,
+    "network": "none",
+    "nuget_cache": "read_only",
+    "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+    "pdb_sha256": "eee203603755a82d574dc82286d770fcca2dd4eb73033dc8f3ce59e012615f58"
+  },
+  "contract": {
+    "success": true,
+    "questions": 45,
+    "droll_resolved_turn_facts_lifecycle": true,
+    "droll_negated_and_disabled": true,
+    "droll_survives_event_truncation": true,
+    "activation_source_protocol_lifecycle": true,
+    "route_guidance_actual_dll": true,
+    "route_guidance_waits_for_confirmation": true
+  },
+  "contract_scope": "Actual DLL and game packet handlers with synthetic fixtures, no external model or game server; real-card engine scenarios are recorded separately.",
+  "contract_retry": "First final-build contract invocation timed out; unchanged DLL passed the diagnostic rerun. The retained diagnostic evidence includes all 45 questions.",
+  "evidence_sha256": {
+    "input.tar.gz": "d7a620bbc5c266937815da6fb46a936a10cb371e8b9e29d749d98c32f92fc47d",
+    "build.log": "a38cc8ac2e6cf39380cceab5bfba0d55cad14bc2eef943f2aab6998ffcb76305",
+    "debug-build.log": "7fa88bffe89594150d3bff77072573de54aec5a185952a4dfc09c2db95cc31f2",
+    "contract.json": "48e687388f9a027bdbff5e1a8cacc18795346a8003aca88416d10f00251a16b2"
+  },
+  "production_model_calls": 0
+}

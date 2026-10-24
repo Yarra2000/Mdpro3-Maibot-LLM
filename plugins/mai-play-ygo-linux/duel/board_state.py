@@ -31,6 +31,21 @@ def integer(value: Any, lower: int = 0, upper: int = 2**31 - 1) -> int:
     return value
 
 
+def droll_active(state: Mapping[str, Any]) -> Optional[bool]:
+    """Only current, complete protocol facts establish Droll; old events do not.
+
+    The client persists this fact across its rolling event window. Missing
+    packets/reconnection are expressed by complete=False, not guessed from a
+    monster's location, an activation, or a generic chain_solved event.
+    """
+    facts = state.get("turn_facts")
+    if (not isinstance(facts, dict) or type(facts.get("version")) is not int or facts["version"] != 1
+            or type(facts.get("turn")) is not int or facts["turn"] != state.get("turn")
+            or facts.get("complete") is not True or type(facts.get("droll_active")) is not bool):
+        return None
+    return facts["droll_active"]
+
+
 def _unique(pairs):
     result = {}
     for key, value in pairs:
@@ -139,6 +154,13 @@ class BoardState:
         lines.append("回合方不代表当前响应方；收到本次请求即需要我方决策。阶段广播可能未细分战斗子步骤，当前操作时点以本次合法候选与效果提示为准，不能据此断定尚未攻击或仍在战斗开始时。")
         first = self.data["first_player"]
         lines.append("本局先后手（服务器确认）：" + ("我方先攻，对手后攻" if first == 0 else "我方后攻，对手先攻" if first == 1 else "未知；不能用房间座位或当前行动方代替"))
+        lock = droll_active(self.data)
+        if lock is True:
+            lines.append("本回合锁鸟限制（客户端完整协议结算记录）：已生效，双方本回合不能从卡组把卡加入手卡。")
+        elif lock is False:
+            lines.append("本回合锁鸟限制（客户端完整协议结算记录）：未生效；仍可能存在其他检索限制，以当前合法候选为准。")
+        else:
+            lines.append("本回合锁鸟限制：未知（缺少当前回合完整协议事实）；不能由锁鸟进墓、曾发动或连锁结束推断已生效，也不能默认没有限制。")
         for player in self.data["players"]:
             counts = player["counts"]
             lines.append(f"{'我方' if player['side'] == 0 else '对手'}：LP {value(player['lp'])}｜手牌 {value(counts['hand'])}｜卡组 {value(counts['deck'])}｜额外 {value(counts['extra'])}｜墓地 {value(counts['grave'])}｜除外 {value(counts['banished'])}")
@@ -202,11 +224,19 @@ def parse_board_state(text: str) -> BoardState:
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("局面JSON无效") from exc
     top = {"version", "turn", "turn_player", "phase", "chain_depth", "solving_chain_index", "players", "event_seq", "events", "chain"}
-    if not isinstance(raw, dict) or not top <= raw.keys() or raw.keys() - top - {"first_player"} or type(raw["version"]) is not int or raw["version"] != 1:
+    if not isinstance(raw, dict) or not top <= raw.keys() or raw.keys() - top - {"first_player", "turn_facts"} or type(raw["version"]) is not int or raw["version"] != 1:
         raise ValueError("不支持的局面格式")
     data = {key: integer(raw[key]) for key in ("version", "turn", "phase", "chain_depth", "solving_chain_index", "event_seq")}
     data["turn_player"] = integer(raw["turn_player"], 0, 1)
     data["first_player"] = integer(raw["first_player"], 0, 1) if raw.get("first_player") is not None else None
+    if "turn_facts" in raw:
+        facts = raw["turn_facts"]
+        if (not isinstance(facts, dict) or set(facts) != {"version", "turn", "complete", "droll_active"}
+                or type(facts.get("version")) is not int or facts["version"] != 1
+                or type(facts.get("complete")) is not bool or type(facts.get("droll_active")) is not bool):
+            raise ValueError("本回合协议事实格式无效")
+        data["turn_facts"] = {"version": 1, "turn": integer(facts["turn"]),
+                              "complete": facts["complete"], "droll_active": facts["droll_active"]}
     if not isinstance(raw["players"], list) or len(raw["players"]) != 2:
         raise ValueError("局面必须包含双方")
     players = []
