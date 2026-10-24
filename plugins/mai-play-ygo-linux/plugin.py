@@ -100,6 +100,7 @@ from .card_pool_plugin import CardPoolConfig, CardPoolTools
 from .ocg_legacy.plugin import LegacyQQTools
 from .duel_request import DuelRequestTools, START_COMMAND
 from .deck_files import DeckFileTools
+from .duel_coaching import DuelCoachingTools
 from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
@@ -993,7 +994,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
@@ -1071,6 +1072,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         )
         self._cards_cdb_path = self._resolve_cards_cdb()
         self._card_db = CardDatabase(self._cards_cdb_path)
+        self._init_coaching()
         try:
             self._lessons = LessonStore(Path(self.ctx.paths.data_dir) / "lessons.db")
         except Exception:  # noqa: BLE001 知识库坏了不该拦住对局
@@ -1574,6 +1576,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
                 if self._logger is not None:
                     self._logger.exception("卸载时关闭房间失败：会话 %s", stream_id)
         self._duel_slot = None
+        self._close_coaching()
         if self._direct_decision_client is not None:
             await self._direct_decision_client.close()
             self._direct_decision_client = None
@@ -2773,6 +2776,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
             "如果你是房主，请点开始。\n"
             "/查房：查看房间和当前局面（也可用 /战况、/局面）\n"
             "/对局复盘：查看本群上一局的具体决策、改进建议和系统问题\n"
+            "口述纠错：直接告诉小蓝刚才哪次选卡错了、应选哪张；可说‘看看我教过你的打法’或‘撤回教学编号3’\n"
             "发送 .yrp3d / .yrp 群文件：收录录像；/录像学习 [编号]：查看解析和案例\n"
             "管理员 /学习录像 <编号> <1|2|0> [局号]：参考1/2方，0停用；多局须指定局号\n"
             "管理员 /删除录像 <编号>：删除本群该录像及案例\n"
@@ -3919,6 +3923,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
             lesson_provider=lesson_provider,
             knowledge_retriever=knowledge_retriever,
             replay_provider=self._replay_context_provider(stream_id),
+            coaching_provider=lambda question: self._coaching_context_for_question(stream_id, question, fingerprint),
             combo_knowledge=knowledge,
             deck_preview=preview,
             route_engine_enabled=self.config.combo_knowledge.track_routes,
@@ -4022,6 +4027,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         if entry is None:
             return
         bridge, task = entry
+        self._capture_coaching_session(stream_id, bridge)
         bridge.stop()
         task.cancel()
         stats = bridge.stats.as_dict()

@@ -691,6 +691,7 @@ async def test_on_unload_releases_data_dir() -> None:
         (data_dir / "webui_key.txt").unlink()
         # 2026-10-21 新增的对局知识库（赛后复盘）
         (data_dir / "lessons.db").unlink()
+        (data_dir / "coaching.db").unlink()
         data_dir.rmdir()
 
 
