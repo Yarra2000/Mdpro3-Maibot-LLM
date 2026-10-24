@@ -57,12 +57,18 @@ def config(**retrieval):
 def test_config_defaults_and_bounds(tmp_path):
     instance, _ = make_plugin(tmp_path)
     cfg = instance.config.knowledge_retrieval
-    assert cfg.model_dump() == {"enabled": False, "model_cache_dir": "", "model_revision": "registry",
+    assert cfg.model_dump() == {"enabled": False, "provider": "maibot",
+                                "api_base_url": "", "api_key": "", "api_model": "",
+                                "api_timeout_seconds": 2.0, "api_dimensions": 0,
+                                "model_cache_dir": "", "model_revision": "registry",
                                 "ruleset": "ocg", "top_k": 3, "max_context_chars": 1200, "timeout_ms": 400}
-    for key, value in (("top_k", 0), ("top_k", 5), ("timeout_ms", 19), ("timeout_ms", 1001),
-                       ("max_context_chars", 199), ("max_context_chars", 2001)):
+    for key, value in (("top_k", 0), ("top_k", 5), ("timeout_ms", 19), ("timeout_ms", 3001),
+                       ("max_context_chars", 199), ("max_context_chars", 2001),
+                       ("provider", "unknown"), ("api_timeout_seconds", .09),
+                       ("api_timeout_seconds", 11), ("api_dimensions", -1), ("api_dimensions", 8193)):
         with pytest.raises(ValidationError):
             type(cfg).model_validate({key: value})
+    assert type(cfg).model_validate({"timeout_ms": 2000}).timeout_ms == 2000
 
 
 @pytest.mark.asyncio
@@ -200,3 +206,62 @@ async def test_initialization_failure_does_not_log_provider_payload(tmp_path, mo
     instance._restart_decision_knowledge()
     assert instance._decision_knowledge is None
     assert messages == ["【规则与教训检索】模式 unavailable"]
+
+
+@pytest.mark.asyncio
+async def test_default_host_provider_reuses_sdk_task_without_copying_credentials(tmp_path, monkeypatch):
+    from test_decision_knowledge import question
+    instance, context = make_plugin(tmp_path, config(enabled=True, timeout_ms=1500))
+    calls = []
+    async def embed(**kwargs):
+        calls.append(kwargs)
+        item = {"model_name": "configured-host-embedding", "embedding": [1., 0.]}
+        if "text" in kwargs:
+            return {"success": True, **item}
+        return {"success": True, "results": [dict(item) for _ in kwargs["texts"]]}
+    context.llm.embed = embed
+    # Use the real factory and SDK-shaped callback; a local model must not load.
+    def forbidden(**kwargs):
+        raise AssertionError("host embedding must not construct a local model")
+    actual_module = sys.modules[sys.modules[type(instance).__module__].create_decision_knowledge.__module__]
+    monkeypatch.setattr(actual_module, "FastEmbedProvider", forbidden)
+    instance._restart_decision_knowledge()
+    service = instance._decision_knowledge
+    assert service is not None and service.retriever.cache_path is None
+    assert calls == []  # Creating the service itself never contacts a model.
+    try:
+        await instance._retrieval_warmups[service]
+        result = await service.context(question())
+        assert result.audit["mode"] == "hybrid"
+        assert result.rule_ids
+        assert all(call["task_name"] == "embedding" for call in calls)
+        assert all("api_key" not in call and "base_url" not in call for call in calls)
+        assert not list(tmp_path.rglob("retrieval-vectors.db"))
+    finally:
+        instance._shutdown_decision_knowledge()
+    assert (await service.context(question())).audit["mode"] == "closed"
+
+
+@pytest.mark.asyncio
+async def test_missing_host_embed_keeps_legacy_retrieval_without_local_fallback(tmp_path):
+    instance, _ = make_plugin(tmp_path, config(enabled=True))
+    instance._restart_decision_knowledge()
+    assert instance._decision_knowledge is None
+    assert not instance._retrieval_warmups
+
+
+def test_independent_api_factory_is_lazy_and_does_not_require_host_or_fastembed(tmp_path, monkeypatch):
+    from duel import decision_knowledge
+    instance, _ = make_plugin(tmp_path, config(enabled=True, provider="api",
+        api_base_url="https://embedding.example/v1", api_key="test-key", api_model="embedding-test"))
+    def forbidden(**kwargs):
+        raise AssertionError("API embedding must not construct a local model")
+    monkeypatch.setattr(decision_knowledge, "FastEmbedProvider", forbidden)
+    service = decision_knowledge.create_decision_knowledge(instance.config.knowledge_retrieval,
+        plugin_root=Path(__file__).resolve().parents[1], data_dir=tmp_path)
+    try:
+        assert service.retriever.provider.identity.startswith("embedding-api:")
+        assert service.retriever.cache_path == tmp_path / "retrieval-vectors.db"
+        assert not service.retriever.cache_path.exists()
+    finally:
+        service.close()

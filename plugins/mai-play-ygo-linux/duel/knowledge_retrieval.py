@@ -1,4 +1,4 @@
-"""Bounded local hybrid retrieval; applicability checks belong to the caller.
+"""Bounded hybrid retrieval; applicability checks belong to the caller.
 
 No model, network client or optional dependency is loaded by importing this module.
 Vectors contain no authority: even a highly similar document may be inapplicable.
@@ -6,6 +6,7 @@ Vectors contain no authority: even a highly similar document may be inapplicable
 from __future__ import annotations
 
 from collections import Counter, OrderedDict
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 import hashlib
 from importlib.metadata import PackageNotFoundError, version
@@ -372,18 +373,23 @@ class HybridRetriever:
         return identity
 
     def prepare(self, documents: Iterable[RetrievalDocument] = ()) -> dict[str, Any]:
-        """Warm the optional model/document cache without a decision or API call."""
+        """Warm the document cache; remote providers may make embedding API calls."""
         with self._lock:
             self._reset()
             docs = self._documents(documents)
             if self.provider is not None:
                 try:
-                    prepare = getattr(self.provider, "prepare", None)
-                    if prepare is not None:
-                        prepare()
-                    identity = self._identity()
-                    self._embeddings([d.text[:self.MAX_TEXT_CHARS] for d in docs], identity,
-                                     getattr(self.provider, "dimension", None))
+                    # Host SDK batches can involve several serial API requests.
+                    # Warmup has its own bounded budget and never delays a duel;
+                    # rank() retains the normal per-decision/provider timeout.
+                    scope = getattr(self.provider, "warmup_scope", None)
+                    with scope() if scope is not None else nullcontext():
+                        prepare = getattr(self.provider, "prepare", None)
+                        if prepare is not None:
+                            prepare()
+                        identity = self._identity()
+                        self._embeddings([d.text[:self.MAX_TEXT_CHARS] for d in docs], identity,
+                                         getattr(self.provider, "dimension", None))
                     self.status["mode"] = "hybrid"
                 except Exception as exc:
                     # Never surface exception messages: some providers include input text.

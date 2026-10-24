@@ -12,7 +12,7 @@ _SECTIONS = {
     "duel": ("对局、AI 开关与群聊", "先设置等待时间和 AI 开关，再调整播报与聊天记忆。模型任务和超时在「AI 与知识」页设置。"),
     "llm": ("模型接口与等待时间", "出牌可启用独立接口，单独填写 Base URL、API Key 和模型名；关闭时使用麦麦任务。预览与预热跟随出牌接口，总结、复盘和训练仍使用下方宿主任务。"),
     "combo_knowledge": ("Combo 路线参考", "将本地 JSON 路线作为决策参考。只在卡库和卡文指纹匹配时加载，不直接发送游戏动作。"),
-    "knowledge_retrieval": ("规则与复盘教训检索", "用本地嵌入和关键词查找相关规则与已核验教训。默认关闭，先安装可选依赖和模型；运行时不下载模型。配置改动从下一局生效。"),
+    "knowledge_retrieval": ("规则与复盘教训检索", "用嵌入和关键词查找相关规则与已核验教训。默认关闭；默认复用麦麦已配置的嵌入模型，也可选独立 API 或本地模型。配置改动从下一局生效。"),
     "replay_learning": ("QQ群录像学习", "群文件导入录像，管理员选择一局中的参考方。观察案例只在本会话提供条件匹配参考，不等同于经过验证的Combo或模型训练。"),
     "webui": ("插件自带的卡组管理面板", "独立于麦麦插件管理，用于查看卡组、对局和训练记录。更改监听地址或端口后，请使用新地址访问。"),
     "wiki": ("查卡与卡图", "配置在线查卡服务。本地卡图优先，缺图时再使用在线资源。"),
@@ -107,13 +107,19 @@ _FIELDS = {
         "max_context_chars": ("路线参考字数预算", "每步注入资料的字符上限，运行时限制为 512～4000。", {"min": 512, "max": 4000, "step": 100}),
     },
     "knowledge_retrieval": {
-        "enabled": ("启用规则与教训混合检索", "开启前安装可选嵌入依赖和模型。后台加载，不阻塞开房；不可用或超时保留原有教训检索。检索不替模型选择动作。"),
-        "model_cache_dir": ("本地嵌入模型缓存目录", "留空使用插件数据目录中的 embedding-models。Docker 填容器可读路径；只读取已安装模型，不会自动联网下载。", {"placeholder": "留空：使用数据目录 embedding-models"}),
-        "model_revision": ("嵌入模型版本标识", "默认 registry，使用本地模型注册版本；手动替换模型后应更改此标识，避免混用旧向量。"),
+        "enabled": ("启用规则与教训混合检索", "先配置嵌入来源；后台预热不阻塞开房。API 模式会发送公开规则、符合条件的教训和当前可见局面查询，预热与查询可能计费，向量会缓存。失败或超时保留原有教训检索，不替模型选择动作。"),
+        "provider": ("嵌入来源", "maibot：复用麦麦 embedding 任务的嵌入模型配置，无需再填密钥；api：使用下方独立的兼容 /embeddings 接口；local：使用已安装的本地 BGE 模型。"),
+        "api_base_url": ("嵌入 API：Base URL", "API 模式填写供应商基础地址，通常以 /v1 结尾；自动追加 /embeddings，也接受完整接口地址。与出牌接口分别配置。", {"placeholder": "https://api.example.com/v1"}),
+        "api_key": ("嵌入 API：API Key", "填写嵌入供应商密钥，独立于出牌模型，保存在服务器配置中；无鉴权接口可留空。不要发到群聊或提交 Git。", {"ui_type": "password", "placeholder": "输入嵌入 API Key"}),
+        "api_model": ("嵌入 API：模型名", "必须填写支持 /embeddings 的嵌入模型 ID；普通聊天模型不能用于向量检索。", {"placeholder": "供应商的嵌入模型 ID"}),
+        "api_timeout_seconds": ("在线嵌入：请求超时（秒）", "maibot 和 api 模式共用；一次查询或文档批次等待 0.1～10 秒，默认 2 秒。宿主后台预热单独最多 30 秒。出牌时还受下方检索等待上限和每步总决策预算约束。", {"min": 0.1, "max": 10, "step": 0.1}),
+        "api_dimensions": ("嵌入 API：输出维度", "默认 0：使用供应商默认，不发送 dimensions 参数。仅当模型明确支持自定义维度时填写正整数，最多 8192。", {"min": 0, "max": 8192}),
+        "model_cache_dir": ("本地模式：模型缓存目录", "仅 local 模式使用。留空取插件数据目录中的 embedding-models。Docker 填容器可读路径；只读取已安装模型，不会自动联网下载。", {"placeholder": "留空：使用数据目录 embedding-models"}),
+        "model_revision": ("嵌入模型版本标识", "用于 api 和 local 模式，默认 registry；替换本地模型或供应商同名模型更新后，更改此标识以隔离旧向量。maibot 模式只在当前服务内缓存。"),
         "ruleset": ("适用规则集", "当前仅支持 ocg。TCG、Rush Duel 或自定义房间请关闭此功能，避免套用不同规则。"),
         "top_k": ("每步最多参考条数", "规则和已核验复盘教训合计最多 1～4 条，默认 3 条。", {"min": 1, "max": 4}),
         "max_context_chars": ("检索参考字数预算", "每步最多加入 200～2000 字符，默认 1200；完整保留每条资料的条件和例外。", {"min": 200, "max": 2000, "step": 100}),
-        "timeout_ms": ("每步检索等待上限（毫秒）", "默认 400，范围 20～1000；占用每步总决策时间。超时不复用上一局面结果，继续原有教训检索。", {"min": 20, "max": 1000, "step": 20}),
+        "timeout_ms": ("每步检索等待上限（毫秒）", "默认 400，范围 20～3000；API 较慢时可调高，但会占用每步总决策时间。迟到结果丢弃，不复用上一局面结果；超时继续原有教训检索。", {"min": 20, "max": 3000, "step": 20}),
     },
     "replay_learning": {
         "enabled": ("接收QQ录像", "支持 .yrp3d / .yrp / .yrp2，单文件最多20MB。已安装独立内核时可重放已验证的YGOMobile应答式录像；不支持的版本仍需兼容适配。"),
@@ -170,6 +176,7 @@ def improve_config_schema(schema: dict[str, Any]) -> dict[str, Any]:
     sections["llm"]["fields"]["decision_style"].update(
         ui_type="select", choices=["conservative", "normal", "aggressive", "保守", "平常", "激进"])
     sections["knowledge_retrieval"]["fields"]["ruleset"].update(ui_type="select", choices=["ocg"])
+    sections["knowledge_retrieval"]["fields"]["provider"].update(ui_type="select", choices=["maibot", "api", "local"])
     result["layout"] = {"type": "tabs", "tabs": [
         {"id": "play", "title": "开房与群聊", "sections": ["plugin", "remote", "duel", "daily_practice"], "order": 0},
         {"id": "ai", "title": "AI 与知识", "sections": ["llm", "combo_knowledge", "knowledge_retrieval", "replay_learning"], "order": 1},

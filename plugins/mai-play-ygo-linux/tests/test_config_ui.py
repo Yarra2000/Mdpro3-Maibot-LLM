@@ -3,6 +3,8 @@ import importlib.util
 from pathlib import Path
 import sys
 
+import pytest
+from pydantic import ValidationError
 from maibot_sdk.config import generate_plugin_config_schema
 
 
@@ -50,7 +52,8 @@ def test_export_keeps_defaults_types_and_hidden_legacy_keys():
 
 def test_secrets_templates_and_advanced_sections_use_correct_controls():
     schema = plugin.MaiPlayYgo.build_config_schema()["sections"]
-    for section, name in [("webui", "api_key"), ("remote", "password"), ("llm", "decision_api_key")]:
+    for section, name in [("webui", "api_key"), ("remote", "password"), ("llm", "decision_api_key"),
+                          ("knowledge_retrieval", "api_key")]:
         assert schema[section]["fields"][name]["ui_type"] == "password"
     for name in ["summary_prompt", "open_message"]:
         assert schema["duel"]["fields"][name]["ui_type"] == "textarea"
@@ -82,12 +85,54 @@ def test_supported_style_aliases_remain_selectable_and_schema_is_fresh():
     assert plugin.MaiPlayYgo.build_config_schema()["sections"]["duel"]["fields"]["bot_name"]["label"] == "游戏内昵称"
 
 
-def test_retrieval_settings_have_offline_help_and_ai_tab_placement():
+def test_retrieval_settings_offer_host_and_independent_api_in_ai_tab():
     schema = plugin.MaiPlayYgo.build_config_schema()
     ai = next(tab for tab in schema["layout"]["tabs"] if tab["id"] == "ai")
     assert "knowledge_retrieval" in ai["sections"]
     fields = schema["sections"]["knowledge_retrieval"]["fields"]
     assert fields["enabled"]["default"] is False
+    assert fields["provider"]["default"] == "maibot"
+    assert fields["provider"]["choices"] == ["maibot", "api", "local"]
+    assert "无需再填密钥" in fields["provider"]["hint"]
+    assert "embedding 任务" in fields["provider"]["hint"]
+    assert "maibot 和 api 模式共用" in fields["api_timeout_seconds"]["hint"]
+    assert "/embeddings" in fields["api_model"]["hint"]
+    assert "普通聊天模型" in fields["api_model"]["hint"]
+    assert fields["api_key"]["ui_type"] == "password"
+    assert "计费" in fields["enabled"]["hint"]
     assert "不会自动联网下载" in fields["model_cache_dir"]["hint"]
-    assert (fields["timeout_ms"]["min"], fields["timeout_ms"]["max"]) == (20, 1000)
+    assert (fields["timeout_ms"]["min"], fields["timeout_ms"]["max"]) == (20, 3000)
+    assert "总决策时间" in fields["timeout_ms"]["hint"]
     assert fields["ruleset"]["choices"] == ["ocg"]
+
+
+def test_independent_embedding_credentials_round_trip_without_changing_chat_config():
+    original = {
+        "llm": {"decision_api_base_url": "https://chat.example.test/v1", "decision_api_key": "synthetic-chat-key",
+                "decision_api_model": "chat-model"},
+        "knowledge_retrieval": {"enabled": True, "provider": "api", "api_base_url": "https://embed.example.test/v1",
+                                "api_key": "synthetic-embedding-key", "api_model": "embedding-model",
+                                "api_timeout_seconds": 1.5, "api_dimensions": 1024, "timeout_ms": 1500},
+    }
+    cfg = plugin.MaiPlayYgoConfig.model_validate(original)
+    plugin.MaiPlayYgo.build_config_schema()
+    after = plugin.MaiPlayYgoConfig.model_validate(cfg.model_dump()).model_dump()
+    for section, values in original.items():
+        assert all(after[section][key] == value for key, value in values.items())
+    assert "synthetic-embedding-key" not in repr(cfg.knowledge_retrieval)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("provider", "chat"), ("api_timeout_seconds", 0.09), ("api_timeout_seconds", 10.1),
+    ("api_dimensions", -1), ("api_dimensions", 8193), ("timeout_ms", 19), ("timeout_ms", 3001),
+])
+def test_embedding_configuration_rejects_unsupported_provider_and_out_of_range_limits(field, value):
+    with pytest.raises(ValidationError):
+        plugin.KnowledgeRetrievalConfig.model_validate({field: value})
+
+
+def test_embedding_configuration_accepts_boundary_limits_and_local_option():
+    for values in ({"provider": "local", "api_timeout_seconds": 0.1, "api_dimensions": 0, "timeout_ms": 20},
+                   {"provider": "api", "api_timeout_seconds": 10, "api_dimensions": 8192, "timeout_ms": 3000}):
+        cfg = plugin.KnowledgeRetrievalConfig.model_validate(values)
+        assert all(getattr(cfg, field) == value for field, value in values.items())

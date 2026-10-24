@@ -105,16 +105,24 @@ max_recipes = 2
 max_context_chars = 1800
 
 [knowledge_retrieval]
-# 规则与已核验复盘教训：关键词 + 本地嵌入检索；先做隔离评测再启用。
-# 需预先安装可选依赖及嵌入模型；插件运行时不会自动下载模型。
-# 后台预热不阻塞开房。热更新从下一局生效，当前局保留已有配置。
+# 规则与已核验复盘教训：关键词 + 嵌入检索；先做隔离评测再启用。
+# 默认复用麦麦已配置的嵌入模型，无需重复填写密钥或安装本地模型。
+# 独立 API 模式须兼容 /embeddings，同样无需安装本地嵌入依赖。
+# 开启后的后台预热及后续查询会发送规则/符合条件的教训/可见局面，可能计费；向量缓存复用。
+# 预热不阻塞开房。热更新从下一局生效，当前局保留已有配置。
 enabled = false
-model_cache_dir = ""       # 留空：插件数据目录/embedding-models；Docker 填容器可见路径
-model_revision = "registry"  # 替换本地模型后更改版本标识，使旧向量失效
+provider = "maibot"        # maibot 复用宿主 embedding 任务；api 独立接口；local 预装本地模型
+api_base_url = ""          # 供应商基础地址，如 https://api.example.com/v1；可填完整 /embeddings 地址
+api_key = ""               # 独立于出牌 API Key；只在服务器配置中填写，不发群聊或提交 Git
+api_model = ""             # 支持 /embeddings 的嵌入模型 ID，不是聊天模型名
+api_timeout_seconds = 2.0  # maibot/api 一次查询或文档批次超时 0.1～10 秒；宿主后台预热单独最多30秒
+api_dimensions = 0        # 0 使用供应商默认；1～8192 仅用于支持 dimensions 的模型
+model_cache_dir = ""       # 仅 local：留空取数据目录/embedding-models；Docker 填容器可见路径
+model_revision = "registry"  # 仅 api/local：模型版本更新后修改使旧向量失效；maibot 只缓存于当前服务内
 ruleset = "ocg"           # 当前仅支持标准 OCG，不能套用 TCG/Rush/自定义规则
 top_k = 3                 # 规则和教训合计最多 1～4 条
 max_context_chars = 1200   # 完整参考条目总预算，200～2000 字符
-timeout_ms = 400           # 20～1000 毫秒，占用总决策等待时间；超时使用原有教训检索
+timeout_ms = 400           # 20～3000 毫秒，占用总决策等待时间；迟到结果丢弃，超时使用原有教训检索
 
 [wiki]
 # 百科检索：查卡 / 发卡图

@@ -509,19 +509,25 @@ class ComboKnowledgeConfig(PluginConfigBase):
 
 
 class KnowledgeRetrievalConfig(PluginConfigBase):
-    """可选的本地规则与核验教训检索；开局不等待模型加载。"""
+    """可选的宿主、独立 API 或本地嵌入检索；开局不等待资料预热。"""
 
     __ui_label__ = "规则与教训检索"
     __ui_icon__ = "search"
     __ui_order__ = 7
 
-    enabled: bool = Field(default=False, description="启用本地混合检索；先安装可选依赖和模型，运行时不自动下载")
+    enabled: bool = Field(default=False, description="启用规则与核验教训混合检索；默认复用麦麦的嵌入模型配置，默认关闭")
+    provider: str = Field(default="maibot", pattern="^(maibot|api|local)$", description="嵌入来源：maibot 复用宿主 embedding 任务；api 使用独立 /embeddings 接口；local 使用已安装的本地模型")
+    api_base_url: str = Field(default="", description="独立嵌入 API 基础地址；通常以 /v1 结尾，也接受完整 /embeddings 地址")
+    api_key: str = Field(default="", repr=False, description="嵌入接口 API Key；独立于出牌模型，保存在服务器配置中，不提交 Git")
+    api_model: str = Field(default="", description="供应商的嵌入模型 ID，必须支持 /embeddings，不能填写普通聊天模型")
+    api_timeout_seconds: float = Field(default=2.0, ge=0.1, le=10, description="宿主或独立 API 的一次查询或文档批次超时，0.1～10 秒；宿主后台预热单独最多30秒，每步仍受决策总预算限制")
+    api_dimensions: int = Field(default=0, ge=0, le=8192, description="嵌入维度；0 使用供应商默认且不发送 dimensions，非零仅用于支持该参数的模型，最多8192")
     model_cache_dir: str = Field(default="", description="已安装嵌入模型的缓存目录；留空使用插件数据目录 embedding-models")
-    model_revision: str = Field(default="registry", description="本地嵌入模型版本标识，用于隔离不同模型的向量缓存")
+    model_revision: str = Field(default="registry", description="独立 API 或本地模型的版本标识，用于隔离向量缓存；宿主模式只在当前服务内缓存")
     ruleset: str = Field(default="ocg", description="规则集；当前仅支持 ocg，其他值不复用 OCG 规则")
     top_k: int = Field(default=3, ge=1, le=4, description="每步最多加入的规则和核验教训总数，1～4 条")
     max_context_chars: int = Field(default=1200, ge=200, le=2000, description="每步检索参考的总字符预算，200～2000")
-    timeout_ms: int = Field(default=400, ge=20, le=1000, description="每步检索等待上限，20～1000 毫秒；超时沿用原有教训检索")
+    timeout_ms: int = Field(default=400, ge=20, le=3000, description="每步检索等待上限，20～3000 毫秒；占用总决策预算，超时沿用原有教训检索")
 
 
 class TrainingConfig(PluginConfigBase):
@@ -1672,6 +1678,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
                     self.config.knowledge_retrieval,
                     plugin_root=Path(__file__).resolve().parent,
                     data_dir=Path(self.ctx.paths.data_dir), lesson_store=self._lessons,
+                    host_embed=getattr(self.ctx.llm, "embed", None),
                 )
             except Exception:
                 if self._logger is not None:

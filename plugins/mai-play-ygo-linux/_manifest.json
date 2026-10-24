@@ -34,6 +34,7 @@
     "api.call",
     "llm.generate",
     "llm.generate_with_tools",
+    "llm.embed",
     "maisaka.context.append",
     "chat.get_all_streams",
     "render.html2png"

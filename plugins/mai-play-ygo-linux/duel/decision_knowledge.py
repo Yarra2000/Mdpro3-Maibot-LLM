@@ -95,7 +95,7 @@ class DecisionKnowledge:
         self.lesson_store = lesson_store
         self.max_chars = min(2000, max(200, int(max_chars)))
         self.top_k = min(4, max(1, int(top_k)))
-        self.timeout = min(1., max(.02, float(timeout_ms) / 1000))
+        self.timeout = min(3., max(.02, float(timeout_ms) / 1000))
         self.ruleset = ruleset
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ygo-retrieval')
         self._busy = threading.Lock()
@@ -113,6 +113,9 @@ class DecisionKnowledge:
 
     def close(self):
         self._closed = True
+        close = getattr(self.retriever.provider, 'close', None)
+        if close is not None:
+            close()
         self._worker.shutdown(wait=False, cancel_futures=True)
 
     async def context(self, question, *, deck='', fingerprint='', card_db=None):
@@ -176,13 +179,34 @@ class DecisionKnowledge:
             return RetrievalContext(audit={'mode': 'error', 'error_type': type(exc).__name__})
 
 
-def create_decision_knowledge(config, *, plugin_root, data_dir, lesson_store=None):
-    """No imports/downloads of embedding packages until explicit prepare/context."""
+def create_decision_knowledge(config, *, plugin_root, data_dir, lesson_store=None, host_embed=None):
+    """Construct without a model call; optional packages load only in local mode."""
     if not config.enabled or config.ruleset != 'ocg':
         return None
-    cache = Path(config.model_cache_dir) if config.model_cache_dir else Path(data_dir) / 'embedding-models'
-    provider = FastEmbedProvider(cache_dir=cache, model_revision=config.model_revision)
-    retriever = HybridRetriever(provider, Path(data_dir) / 'retrieval-vectors.db')
+    cache_path = Path(data_dir) / 'retrieval-vectors.db'
+    mode = getattr(config, 'provider', 'maibot')
+    if mode == 'maibot':
+        if host_embed is None:
+            raise ValueError('host_embedding_unavailable')
+        from .maibot_embedding import MaiBotEmbeddingProvider
+        provider = MaiBotEmbeddingProvider(
+            embed=host_embed, loop=asyncio.get_running_loop(), task_name='embedding',
+            timeout_seconds=config.api_timeout_seconds, model_revision=config.model_revision)
+        # The host may change models behind its task name. Never persist vectors
+        # identified only by that task; the adapter guards within-service changes.
+        cache_path = None
+    elif mode == 'api':
+        from .embedding_api import OpenAICompatibleEmbeddingProvider
+        provider = OpenAICompatibleEmbeddingProvider(
+            base_url=config.api_base_url, api_key=config.api_key, model=config.api_model,
+            timeout_seconds=config.api_timeout_seconds, model_revision=config.model_revision,
+            dimensions=config.api_dimensions or None)
+    elif mode == 'local':
+        cache = Path(config.model_cache_dir) if config.model_cache_dir else Path(data_dir) / 'embedding-models'
+        provider = FastEmbedProvider(cache_dir=cache, model_revision=config.model_revision)
+    else:
+        raise ValueError('unsupported_embedding_provider')
+    retriever = HybridRetriever(provider, cache_path)
     rules = load_rule_documents(Path(plugin_root) / 'knowledge/rules/core-v1.json', ruleset=config.ruleset)
     return DecisionKnowledge(retriever, rules, lesson_store, max_chars=config.max_context_chars,
                              top_k=config.top_k, timeout_ms=config.timeout_ms, ruleset=config.ruleset)

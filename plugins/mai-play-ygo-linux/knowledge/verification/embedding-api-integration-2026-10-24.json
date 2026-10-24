@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "implementation_verified_not_deployed",
+  "backup_branch": "backup/before-embedding-api-20261024",
+  "parent_commit": "6092605cf0fdeedc07dd3c96b6e63734da68d985",
+  "default_enabled": false,
+  "default_provider": "maibot",
+  "host_metadata_read_only": {
+    "task": "embedding",
+    "model_list": [
+      "Qwen/Qwen3-Embedding-8B"
+    ],
+    "models": [
+      {
+        "name": "Qwen/Qwen3-Embedding-8B",
+        "model_identifier": "Qwen/Qwen3-Embedding-8B",
+        "api_provider": "SiliconFlow",
+        "client_type": "openai",
+        "api_key_configured": true,
+        "base_url_configured": true
+      }
+    ]
+  },
+  "host_integration": {
+    "capability": "llm.embed",
+    "credentials_copied": false,
+    "model_configuration_modified": false,
+    "model_download_required": false,
+    "cache_scope": "service_memory_only",
+    "warmup_budget_seconds": 30,
+    "rpc_incomplete_policy": "disable_requests_and_vectors_until_service_recreated"
+  },
+  "independent_api": {
+    "protocol": "OpenAI-compatible /embeddings",
+    "retry": false,
+    "redirect": false,
+    "credentials_logged": false,
+    "local_http_test_only": true
+  },
+  "tests": {
+    "tests": 1376,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 11,
+    "passed": 1365,
+    "paid_embedding_calls": 0,
+    "paid_duel_model_calls": 0,
+    "sources": [
+      "installed MaiBot SDK 2.7.1 with a fake host callback",
+      "localhost embedding HTTP server",
+      "plugin lifecycle and full regression"
+    ]
+  },
+  "runtime_sha256": {
+    "duel/maibot_embedding.py": "55a6d92b8576bb5adf4a04684e8c08752b809cc143635740f032c60638de040c",
+    "duel/embedding_api.py": "5fdb8c16067dd61ab093dd02720bb7ee133fedb787338da4a9e0a2677bbd36e4",
+    "duel/decision_knowledge.py": "7270a6eb43431aa03ee51962c68d9687c86a16ae7be2f1b4ec2e0132e13caa8e",
+    "duel/knowledge_retrieval.py": "68d7fd6d216bd98b2010d5c06b2da116740297d1d80dbd2b2b06b5af406012b9",
+    "plugin.py": "2df74bc1dfd0199ff21348015de8498bf5ab9cc3b4f773925f82ac4ca6398844",
+    "config_ui.py": "74f0758f0b66ccd262c8474400d50a332c4e226102638311e910642de8b8a300",
+    "_manifest.json": "784c86c0df90d9732d2c6c0d566601bb8d17bdd2f165547ff221dd9ff9459ff2"
+  },
+  "deployed": false,
+  "limitations": [
+    "No real embedding API connectivity or gameplay improvement has been measured.",
+    "Previous 96-call result used local BGE, not the host or independent API embedding.",
+    "Host may continue already submitted remote work after an RPC timeout; new requests stop.",
+    "Configured model name is observed metadata, not proof of API availability."
+  ]
+}

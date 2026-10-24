@@ -103,6 +103,8 @@ def test_no_capability_used_but_never_declared_by_hallucination() -> None:
         "llm.generate",
         # 联网检索 agent（2026-10-09）：写脚本时给模型一个 web_search 工具
         "llm.generate_with_tools",
+        # 规则与复盘检索复用宿主 embedding 任务，密钥由宿主管理。
+        "llm.embed",
         "maisaka.context.append",
         "maisaka.proactive.trigger",
         "chat.get_all_streams",
