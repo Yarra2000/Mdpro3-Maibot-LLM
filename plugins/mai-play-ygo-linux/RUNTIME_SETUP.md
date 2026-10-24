@@ -67,7 +67,7 @@ deck_preview_timeout_seconds = 20.0
 
 ## 每步实时局面
 
-需要在已恢复的公共服0x1362源码上额外应用 `executors/public-board-snapshot.patch` 并重新编译 WindBot，再配合本次 Python 修改使用。旧的183文件基线及完整补丁保持原样；新的增量包含4个构建输入的修改或新增，合并后校验184个输入。安装前按 [实时局面客户端构建](dependency-notes/README.md#实时局面客户端构建) 在独立目录重建，不能把旧 `executors/MaiBotBrain.cs` 覆盖进来。
+需要在已恢复的公共服0x1362源码上额外应用 `executors/public-board-snapshot.patch` 并重新编译 WindBot，再配合 Python 修改使用。旧的183文件基线及完整补丁保持原样；当前增量包含8个构建输入的修改或新增，合并后校验185个输入。安装前按 [实时局面客户端构建](dependency-notes/README.md#实时局面客户端构建) 在独立目录重建，不能把旧 `executors/MaiBotBrain.cs` 覆盖进来。
 
 所有发送给模型的问题入口共用一次实时采集，文件协议增加单行 `state=<JSON>`，答复协议保持 `id/answer` 不变。每次提供双方怪兽区、魔陷区、墓地和除外区的全部当前可见实例，自己的已知手牌，以及双方手牌、主卡组、额外等区域数量；表侧额外另列已知部分。卡名、卡号、位置、表示形式、原持有者、已收到的动态攻守/等级/阶级/连接/刻度、无效状态、攻击/特召标记、素材和指示物按实际记录提供。没有收到对应查询的属性标为“未知”，不能用默认零充当实测值。指示物来自最近收到的服务端查询，区域变化或盖回里侧会废弃旧查询记录，等待新数据。
 
@@ -78,6 +78,10 @@ deck_preview_timeout_seconds = 20.0
 每步提示都含全量当前快照和最近变化，不依赖模型记住上一步。可见卡片的静态卡文按卡号去重，每种最多1800字符，超长会标记；不会只保留前12种墓地卡文。该信息会增加提示长度，实际模型耗时仍需受控实战评估，原有答复超时及合法候选校验继续生效。
 
 旧DLL没有 `state` 时仍走旧提示，同时记录 `【实时局面】` 警告并标注资料不完整。新快照的处理计数为 `state_snapshots`、`state_missing`、`state_invalid`；决策历史保存 `state_snapshot_digest`，用于核对每一步用了哪份局面。计数成功只证明资料进入提示，不证明模型的战术选择正确。
+
+选择攻击或守备表示的请求另携带 `position_card_id`，直接取自服务器选择报文。它标识正在处理的怪兽，不能从场上最新出现的卡或效果来源推断；旧DLL缺此字段时，提示明确说明目标未知。首次38题实际DLL契约结果见[表示形式目标验证](dependency-notes/position-context-build-2026-10-24.json)，需配套更新 Python 和 DLL。
+
+选卡来源另区分 `selection_source_status=activating`（正在完成发动手续）、`resolving`（处理中）和 `unknown`。发动来源只在收到 `CHAINING` 且连锁编号吻合后建立，`CHAINED` 后清空；处理连锁、链结束、换局、换回合和换阶段也会清空。不能用最后发动的卡推断来源，选“除外”也不自动表示支付除外代价。当前构建及45题实际DLL契约结果见[发动来源验证](dependency-notes/activation-context-build-2026-10-24.json)。
 
 LLM 全权模式要求 WindBot 能处理 `BrainFile`、`BrainFullControl` 等参数并通过 `.q/.a` 通道和 `duel/brain_bridge.py` 交互。文件名、存在补丁文件或哈希一致，都不能单独证明这些钩子已编译并工作。现有部署说明也不代表十个自定义执行器全部进入当前二进制。
 
@@ -118,7 +122,7 @@ python tests/test_protocol.py
 python tests/test_runtime_inventory.py
 ```
 
-本仓库 CI 在 Python 3.12 和 3.14 上运行上述测试、插件语法编译和根目录 JSON 校验。额外的 Linux 作业从固定上游和补丁构建 WindBot，并用合成局面、假模型验证实际 DLL 的五类决策问答；不连接游戏服务器或调用付费模型，也不验证模型出牌效果。
+本仓库 CI 在 Python 3.12 和 3.14 上运行上述测试、插件语法编译和根目录 JSON 校验。额外的 Linux 作业从固定上游和补丁构建 WindBot，并用合成局面、假模型验证实际 DLL 的决策问答、姿态目标与响应报文；不连接游戏服务器或调用付费模型，也不验证模型出牌效果。
 
 Combo 知识校验、16 项知识回归与原有 30 项决策桥测试也纳入上述 CI。完整插件回归另外在 Python 3.13 的 Windows/Linux 作业运行，依赖见根目录 `requirements-plugin-tests.txt`。
 

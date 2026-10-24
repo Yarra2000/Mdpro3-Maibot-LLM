@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "release_version": "1.2.30",
+  "scope": "One Codex-controlled isolated duel, separate real-engine activation fixture, and automated regression checks. No claim of perfect play or production-model win rate.",
+  "free_play": {
+    "schema_version": 1,
+    "session_id": "b5b6713cbe5848dca9c2a1349401988f",
+    "scope": "Independent read-only audit of one completed Codex-controlled isolated duel against scripted Blue-Eyes; no production or repository edits.",
+    "windbot_dll_sha256": "beaa488a6968a9cbb07c1d52fd0f193498b9a71a5141aa9a0ee7adc0dedd6147",
+    "dll_identity_basis": "Local build contract plus prepare_selfplay.py hash assertion and copied runtime path; this audit did not fetch the running DLL.",
+    "activation_context_fix_in_this_duel": false,
+    "model_controller": "Codex in this conversation via isolated manual mailbox",
+    "paid_model_calls": 0,
+    "outcome": {
+      "finished": true,
+      "winner_is_self": true,
+      "turns": 3,
+      "damage_dealt": 8200,
+      "damage_taken": 0,
+      "direct_attacks": 2,
+      "first_attack_damage": 4700,
+      "second_attack_damage": 3500
+    },
+    "transport": {
+      "requests": 79,
+      "answer_read": 79,
+      "all_answers_match": true,
+      "snapshots": 78,
+      "pregame_without_snapshot": 1,
+      "wire_queue_events": 113,
+      "each_question_associated_once": true,
+      "empty_question_associations": 35,
+      "multi_question_associations": [
+        {
+          "question_ids": [
+            1,
+            2
+          ],
+          "wire_hex": "00000000"
+        }
+      ],
+      "select_card_identity_and_exact_wire_indices_verified": 19,
+      "fallbacks": 0,
+      "timeouts": 0,
+      "select_card_script_repairs": 0,
+      "wire_is_server_acceptance_confirmation": false,
+      "limitation": "Question 1 turn-order and question 2 share one queued CTOS_RESPONSE receipt. TpResult is not independently audited here; 79 read answers must not be described as 79 independent server-confirmed actions."
+    },
+    "position_checks": [
+      {
+        "question_id": 14,
+        "card_id": 24799107,
+        "answer": "1",
+        "wire_position": 1,
+        "next_snapshot_question_id": 15,
+        "observed_position": 1
+      },
+      {
+        "question_id": 21,
+        "card_id": 88453933,
+        "answer": "2",
+        "wire_position": 4,
+        "next_snapshot_question_id": 22,
+        "observed_position": 4
+      },
+      {
+        "question_id": 33,
+        "card_id": 6637331,
+        "answer": "2",
+        "wire_position": 4,
+        "next_snapshot_question_id": 34,
+        "observed_position": 4
+      },
+      {
+        "question_id": 36,
+        "card_id": 41232647,
+        "answer": "1",
+        "wire_position": 1,
+        "next_snapshot_question_id": 37,
+        "observed_position": 1
+      },
+      {
+        "question_id": 50,
+        "card_id": 15848542,
+        "answer": "2",
+        "wire_position": 4,
+        "next_snapshot_question_id": 51,
+        "observed_position": 4
+      },
+      {
+        "question_id": 73,
+        "card_id": 24799107,
+        "answer": "1",
+        "wire_position": 1,
+        "next_snapshot_question_id": 74,
+        "observed_position": 1
+      }
+    ],
+    "self_chain": {
+      "choice_question_id": 29,
+      "subsequent_snapshot_question_id": 30,
+      "chain": [
+        {
+          "link": 1,
+          "card_id": 8240199,
+          "player": 1
+        },
+        {
+          "link": 2,
+          "card_id": 24799107,
+          "player": 0
+        },
+        {
+          "link": 3,
+          "card_id": 6637331,
+          "player": 0
+        }
+      ],
+      "selected_banish_target": 71039903,
+      "observed_moves": [
+        {
+          "event_seq": 55,
+          "card_id": 71039903,
+          "player": 1,
+          "from_zone": "grave",
+          "to_zone": "banished"
+        },
+        {
+          "event_seq": 56,
+          "card_id": 6637331,
+          "player": 0,
+          "from_zone": "hand",
+          "to_zone": "monster"
+        }
+      ]
+    },
+    "lethal_plan": {
+      "first_explicit_plan_question": 61,
+      "retrieved_card": 42055234,
+      "steps": [
+        {
+          "questions": [
+            63,
+            64
+          ],
+          "action": "Use Tinkhec to increase Lorpar attack from 2700 to 4700."
+        },
+        {
+          "questions": [
+            65,
+            66
+          ],
+          "action": "Recover Changeover by returning 蒸馏室龙女 (16960120) to hand; retain the boosted Lorpar."
+        },
+        {
+          "questions": [
+            67,
+            69,
+            70,
+            71,
+            73
+          ],
+          "action": "Fusion summon Sheou using hand 蒸馏室龙女 (16960120) and field Druiswurm; choose attack position."
+        },
+        {
+          "questions": [
+            74,
+            75
+          ],
+          "action": "Use Druiswurm grave trigger to send Alternative White Dragon to the graveyard."
+        },
+        {
+          "questions": [
+            76,
+            77,
+            78,
+            79
+          ],
+          "action": "Change Lorpar to attack, enter battle and deal 4700 then 3500 direct damage."
+        }
+      ],
+      "cleared_blocker_event": {
+        "event_seq": 137,
+        "card_id": 38517737,
+        "player": 1,
+        "from_zone": "monster",
+        "to_zone": "grave"
+      },
+      "pre_final_attack_opponent_lp": 3300,
+      "plan_and_observed_actions_agree": true
+    },
+    "decision_shortcomings": [
+      {
+        "question_id": 28,
+        "finding": "The controller spent the only Sheou negate on Sage search and exchanged Sheou for House before seeing the rest of the opponent turn.",
+        "observed_cost": "The subsequent Pot of Desires and Harpie Feather Duster resolved; Alternative White Dragon later destroyed House, while q43 offered only graveyard Tidying.",
+        "loss_event": {
+          "event_seq": 90,
+          "card_id": 41232647,
+          "player": 0,
+          "from_zone": "monster",
+          "to_zone": "grave"
+        },
+        "classification": "Interruption resource allocation weakness / counterfactual test candidate, not a proven forced error.",
+        "recommended_comparison": "Replay this position with Sheou retained for later board-threatening effects; account for the extra search allowed by passing Sage.",
+        "certainty_limit": "Opponent hidden hand and counterfactual continuation were not replayed. A win and this loss of House do not prove which interruption was globally optimal."
+      }
+    ],
+    "information_deficiencies_observed": {
+      "select_card_source_unknown_questions": [
+        7,
+        30,
+        64,
+        66,
+        75
+      ],
+      "separate_followup": "New a8813e3a DLL addresses CHAINING/CHAINED activation source and has separate targeted actual-engine verification; this beaa488 duel cannot validate that new DLL."
+    },
+    "timing": {
+      "duel_seconds": 1769,
+      "manual_reply_timeout_seconds": 285,
+      "configured_game_duration_seconds": 1800,
+      "mean_decision_seconds": 22.272,
+      "median_decision_seconds": 19.22,
+      "max_decision_seconds": 77.323,
+      "decisions_over_30_seconds": 12,
+      "decisions_over_60_seconds": 2,
+      "limitation": "Manual controller latency with generous test budgets is not a public-server timing benchmark."
+    },
+    "limitations": [
+      "One game against one scripted opponent; no win-rate or optimal-play claim.",
+      "Controlled by Codex in this conversation, not the configured small model or paid model endpoint.",
+      "Queued wire traces alone do not prove server acceptance; positions, public chain moves, LP changes and the completed result provide independent observations for the highlighted actions."
+    ],
+    "evidence_sha256": {
+      "result.json": "6afc99b8b3292a8d62ce9f15039e55af38854ba86777db692c7c3d1633fc016d",
+      "brain.trace.jsonl": "bb1f6c8f3a1b60f88173ef5d37f195c024ff90c2236d1ca4c7fc67e25cdcb4fd",
+      "brain.decisions.jsonl": "781ecba57d3ec7ac89c5f9c8cfbf4e0ca6207af52b09d98b109d153bf023d801",
+      "game.log": "18af914e1053dbda53268f5ad1c943ce8d295cfb816824b1d4e1019510699f2d"
+    }
+  },
+  "new_dll_activation_fixture": {
+    "success": true,
+    "dll_sha256": "a8813e3a793ddea9e8cef612e2c7178d2fbbafebbb3f361e91cb87091cec47ba",
+    "test_type": "real isolated engine + synthetic Lua cards + deterministic legal selector",
+    "not_a_model_game": true,
+    "not_a_win_rate_evaluation": true,
+    "model_api_calls": 0,
+    "live_protocol_and_server_resolution_verified": true,
+    "independent_chains_verified": 2,
+    "proof": [
+      {
+        "question_id": 5,
+        "source_card": 99990037,
+        "chosen_target": 99990031,
+        "source_status": "activating",
+        "source_chain_index": 1,
+        "native_read_answer": "1",
+        "native_selection_repaired": false,
+        "actual_client_response_hex": "0100",
+        "chaining_wire_seq": 128,
+        "request_wire_seq": 130,
+        "chained_wire_seq": 133,
+        "target_moved_by_server_wire_seq": 144,
+        "chain_end_wire_seq": 155
+      },
+      {
+        "question_id": 10,
+        "source_card": 99990023,
+        "chosen_target": 99990012,
+        "source_status": "activating",
+        "source_chain_index": 1,
+        "native_read_answer": "1",
+        "native_selection_repaired": false,
+        "actual_client_response_hex": "0100",
+        "chaining_wire_seq": 195,
+        "request_wire_seq": 197,
+        "chained_wire_seq": 200,
+        "target_moved_by_server_wire_seq": 211,
+        "chain_end_wire_seq": 222
+      }
+    ],
+    "stats": {
+      "asked": 11,
+      "answered": 10,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 0,
+      "unsupported": 0,
+      "knowledge_injected": 0,
+      "deck_preview_injected": 0,
+      "state_snapshots": 11,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_idle_action": 5,
+      "kind_select_place": 4,
+      "kind_select_card": 2
+    },
+    "native_trace_event_counts": {
+      "wire_response_queued": 18,
+      "question_emitted": 11,
+      "answer_read": 10,
+      "selection_decoded": 2,
+      "selection_final": 2
+    },
+    "post_resolution_snapshot": {
+      "chain_depth": 0,
+      "solving_chain_index": 0,
+      "my_banished": 2
+    },
+    "final_pending": {
+      "id": "11",
+      "kind": "idle_action",
+      "status": "cancelled",
+      "reason": "fixture assertions satisfied; deliberate test stop",
+      "native_answer_read": false
+    }
+  },
+  "windows_regression": {
+    "total": 998,
+    "skipped": 11,
+    "failures": 0,
+    "errors": 0,
+    "junit_sha256": "4a3e840184a41357ef6851ef1808032d0c9bab0b32b4266a9641c9391fc4ae31"
+  },
+  "production_status": "Not deployed at recording time; actual release receipt is recorded separately."
+}

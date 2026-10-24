@@ -740,6 +740,55 @@ def test_simple_choice_yes_no() -> None:
         assert BrainBridge._normalize_answer("select_yesno", "3", question) is None
 
 
+def test_position_choice_identifies_incoming_monster_without_a_field_object() -> None:
+    database = FakeCardDatabase({
+        16960120: ("蒸馏室测试卡", "怪兽", "蒸馏室测试效果全文"),
+        15848542: ("天风测试卡", "怪兽", "天风测试效果全文"),
+    })
+    bridge = BrainBridge(prefix=Path("unused"), generate=None, card_db=database)
+    question = {
+        "id": "42", "kind": "select_position", "phase": "8", "my_phase": "1",
+        "mine": "（空）", "option": "1;表侧攻击表示\n2;表侧守备表示",
+    }
+    prompts = []
+    for code, name, other in ((16960120, "蒸馏室", "天风"), (15848542, "天风", "蒸馏室")):
+        prompt = bridge._build_prompt({**question, "position_card_id": str(code)})
+        assert prompt is not None
+        assert "【本次选择表示形式的怪兽】" in prompt and f"卡号 {code}" in prompt
+        assert f"{name}测试卡" in prompt and f"{name}测试效果全文" in prompt
+        assert f"{other}测试效果全文" not in prompt
+        assert "可能尚未进入场上快照" in prompt
+        assert "1. 表侧攻击表示" in prompt and "2. 表侧守备表示" in prompt
+        prompts.append(prompt)
+    assert prompts[0] != prompts[1]
+
+
+def test_position_choice_keeps_missing_or_invalid_target_unknown() -> None:
+    bridge = BrainBridge(prefix=Path("unused"), generate=None, card_db=FakeCardDatabase())
+    question = {
+        "id": "42", "kind": "select_position", "card": "14558127", "card_name": "灰流丽",
+        "option": "1;表侧攻击表示\n2;表侧守备表示",
+    }
+    for value in (None, "0", "-1", "invalid", str(2**31)):
+        current = dict(question)
+        if value is not None:
+            current["position_card_id"] = value
+        prompt = bridge._build_prompt(current)
+        assert prompt is not None and "服务器未提供有效的怪兽卡号" in prompt
+        assert "不要从最新场面或前一步选择猜测身份" in prompt
+        assert "灰流丽" not in prompt  # An effect source is not a position target.
+
+
+def test_position_choice_without_card_database_still_names_target_code() -> None:
+    bridge = BrainBridge(prefix=Path("unused"), generate=None)
+    prompt = bridge._build_prompt({
+        "id": "42", "kind": "select_position", "position_card_id": "16960120",
+        "option": "1;表侧攻击表示\n2;表侧守备表示",
+    })
+    assert prompt is not None and "卡号 16960120" in prompt
+    assert "只为这只怪兽选择表示形式" in prompt
+
+
 SORT_QUESTION = """id=1
 kind=sort_card
 turn=5

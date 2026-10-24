@@ -135,7 +135,8 @@ class BoardState:
         def value(item):
             return "未知" if item is None else str(item)
 
-        lines = ["【当前实时局面（WindBot客户端已收到的状态）】", f"回合 {self.data['turn']}｜行动方 {'我方' if self.data['turn_player'] == 0 else '对手'}｜阶段 {PHASE_NAMES.get(self.data['phase'], self.data['phase'])}｜连锁深度 {self.data['chain_depth']}｜处理中的连锁项 {self.data['solving_chain_index']}"]
+        lines = ["【当前实时局面（WindBot客户端已收到的状态）】", f"回合 {self.data['turn']}｜回合方 {'我方' if self.data['turn_player'] == 0 else '对手'}｜最近广播阶段 {PHASE_NAMES.get(self.data['phase'], self.data['phase'])}｜连锁深度 {self.data['chain_depth']}｜处理中的连锁项 {self.data['solving_chain_index']}"]
+        lines.append("回合方不代表当前响应方；收到本次请求即需要我方决策。阶段广播可能未细分战斗子步骤，当前操作时点以本次合法候选与效果提示为准，不能据此断定尚未攻击或仍在战斗开始时。")
         first = self.data["first_player"]
         lines.append("本局先后手（服务器确认）：" + ("我方先攻，对手后攻" if first == 0 else "我方后攻，对手先攻" if first == 1 else "未知；不能用房间座位或当前行动方代替"))
         for player in self.data["players"]:

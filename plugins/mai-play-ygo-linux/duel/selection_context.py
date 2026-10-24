@@ -95,8 +95,14 @@ def purpose(question: Mapping[str, str]) -> str:
 
 
 def source(question: Mapping[str, str]) -> dict:
-    known = question.get('selection_source_status') == 'resolving'
-    return {'status': 'resolving' if known else 'unknown',
+    status = question.get('selection_source_status')
+    known = status in {'resolving', 'activating'}
+    if status == 'activating':
+        known = (integer(question.get('selection_source_card'), 0) > 0
+                 and integer(question.get('selection_source_chain_index'), 0) > 0
+                 and integer(question.get('selection_source_player')) in {0, 1}
+                 and integer(question.get('selection_source_location')) in LOCATIONS)
+    return {'status': status if known else 'unknown',
             'card': integer(question.get('selection_source_card'), 0) if known else 0,
             'player': integer(question.get('selection_source_player')) if known else None,
             'location': integer(question.get('selection_source_location')) if known else None,
@@ -116,7 +122,10 @@ def context_lines(question: Mapping[str, str], database=None) -> list[str]:
             name = database.name(src['card']) if database is not None else None
         except (CardDatabaseError, AttributeError):
             name = None
-        lines.append(f'处理中的来源：{name or "卡名未知"} [卡号 {src["card"]}]；连锁项 {src["chain_index"]}；发动方 {src["player"]}；效果描述 {src["description"]}。')
+        label = '正在发动的来源（发动手续尚未完成）' if src['status'] == 'activating' else '处理中的来源'
+        lines.append(f'{label}：{name or "卡名未知"} [卡号 {src["card"]}]；连锁项 {src["chain_index"]}；发动方 {src["player"]}；效果描述 {src["description"]}。')
+        if src['status'] == 'activating':
+            lines.append('当前处于发动手续阶段，尚未开始处理该连锁项。这里可能是在支付代价或选择对象；提示编号只说明选卡用途，不能据此断言是代价或已执行操作。是否取对象、何时除外/送墓等须按来源卡文判断。')
     else:
         lines.append('本题没有可靠的处理来源；不能把上次询问或最后一次召唤当成本次发动卡。')
     if operation == '送去墓地':

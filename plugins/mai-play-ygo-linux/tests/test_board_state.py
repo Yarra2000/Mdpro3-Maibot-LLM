@@ -54,6 +54,19 @@ def test_complete_snapshot_counts_zones_and_current_stats():
         assert expected in text
 
 
+def test_battle_phase_broadcast_is_not_current_priority_or_substep():
+    data = snapshot()
+    data.update(phase=8, turn_player=1)
+    state = parsed(data)
+    text = state.render(None)
+    assert "回合方 对手" in text
+    assert "最近广播阶段 战斗开始" in text
+    assert "回合方不代表当前响应方" in text
+    assert "当前操作时点以本次合法候选与效果提示为准" in text
+    assert state.question({})["phase"] == "8"
+    assert state.question({})["my_phase"] == "0"
+
+
 @pytest.mark.parametrize("first,expected", [(0, "我方先攻，对手后攻"), (1, "我方后攻，对手先攻")])
 def test_confirmed_turn_order_is_independent_of_current_player(first, expected):
     data = snapshot()

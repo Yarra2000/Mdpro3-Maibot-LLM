@@ -106,10 +106,48 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                if question['kind'] == 'select_position':
+                    n = sum(s['kind'] == 'select_position' for s in samples)
+                    expected_card = [1001, 1002, 0][n - 1]
+                    assert question.get('position_card_id') == str(expected_card)
+                    assert 'card' not in question and 'effect_player' not in question
+                    assert all(card['code'] not in {1001, 1002}
+                               for player in state.data['players'] for zone in player['zones'].values()
+                               for card in zone)
+                    assert '【本次选择表示形式的怪兽】' in prompt
+                    if expected_card:
+                        assert f'卡号 {expected_card}' in prompt and f'合成测试卡文{expected_card}' in prompt
+                    else:
+                        assert '服务器未提供有效的怪兽卡号' in prompt
+                    samples[-1].update(position_card_id=expected_card, target_from_packet=True)
+                    return '1' if n == 1 else '2'
                 if question['kind'] == 'select_card' and question.get('hint') == '505':
                     n = sum(s['kind'] == 'select_card' and bool(s.get('wire_fixture')) for s in samples)
                     samples[-1]['wire_fixture'] = True
                     return ['2', '1', '3', '99'][n]
+                if question['kind'] == 'select_card' and question.get('hint') == '503':
+                    n = sum(bool(s.get('activation_lifecycle')) for s in samples)
+                    status, code, link = [
+                        ('activating', '102', '1'), ('activating', '102', '1'),
+                        ('unknown', None, None), ('activating', '107', '3'),
+                        ('resolving', '103', '2'), ('unknown', None, None),
+                        ('unknown', None, None),
+                    ][n]
+                    assert question.get('selection_source_status') == status
+                    assert question.get('selection_source_card') == code
+                    assert question.get('selection_source_chain_index') == link
+                    if code:
+                        assert f'合成测试卡文{code}' in prompt and f'连锁项 {link}' in prompt
+                    if status == 'activating':
+                        assert '正在发动的来源（发动手续尚未完成）' in prompt
+                        assert '不能据此断言是代价或已执行操作' in prompt
+                        assert '处理中的来源：' not in prompt
+                    elif status == 'resolving':
+                        assert '处理中的来源：' in prompt and '正在发动的来源' not in prompt
+                    else:
+                        assert '没有可靠的处理来源' in prompt
+                    samples[-1].update(activation_lifecycle=n + 1, source_status=status, source_card=code, source_link=link)
+                    return '1'
                 if question['kind'] == 'sort_chain':
                     n = sum(s['kind'] == 'sort_chain' for s in samples)
                     assert question.get('order_semantics') == 'chain_link_ascending'
@@ -221,7 +259,7 @@ async def run(args, work: Path) -> dict:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 30 or bridge.stats.state_snapshots != 31 or bridge.stats.failed != 5 or bridge.stats.asked != 35 or bridge.stats.state_missing:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 40 or bridge.stats.state_snapshots != 41 or bridge.stats.failed != 5 or bridge.stats.asked != 45 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")
             guided = [row for row in bridge.history() if row.get("combo_route", {}).get("recommendations")]
             assert len(guided) == 1 and guided[0]["answer"] == "12" and guided[0]["combo_route"]["status"] == "awaiting_confirmation"

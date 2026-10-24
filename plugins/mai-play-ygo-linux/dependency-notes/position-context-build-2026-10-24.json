@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-10-24",
+  "change": "Preserve the SELECT_POSITION packet card ID through the model mailbox and prompt.",
+  "plugin_worktree_version_at_recording": "1.2.27",
+  "release_status": "isolated_build_not_deployed",
+  "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",
+  "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
+  "overlay_patch_sha256": "e019ab28aef4e343406f4409ff06615ff3c3fd14a1ed072ac8ea5816b777324c",
+  "overlay_manifest_sha256_lf": "5726cfc92813b260cb449174aa518ef34df9bc57778918dc70edfa1cd1d36822",
+  "combined_source_inputs": 185,
+  "overlay_files": 7,
+  "source_check": {
+    "source": {
+      "expected_files": 185,
+      "missing": [],
+      "changed": [],
+      "unexpected_build_inputs": []
+    },
+    "reconstructed-fixed": {
+      "expected_files": 185,
+      "missing": [],
+      "changed": [],
+      "unexpected_build_inputs": []
+    }
+  },
+  "build_archive_source_matches_manifest": true,
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "target_framework": "net8.0",
+  "runtime_identifier": "linux-x64",
+  "release_publish": {
+    "passed": true,
+    "self_contained": true,
+    "windbot_dll_sha256": "beaa488a6968a9cbb07c1d52fd0f193498b9a71a5141aa9a0ee7adc0dedd6147"
+  },
+  "debug_build": {
+    "passed": true,
+    "warnings": 8,
+    "errors": 0
+  },
+  "observed_warning_codes": [
+    "NU1900",
+    "SYSLIB0003",
+    "SYSLIB0051"
+  ],
+  "evidence_sha256": {
+    "input.tar.gz": "8865f3269e9df2387ba8d9d6718024f4a7b81e2aad4d6029518fd0a84d53b837",
+    "build.log": "02e3dd8763ff7f4d1ee9769e46d891889ff1285e872c04eaa641af4aebcf6774",
+    "debug-build.log": "2d12f8727ed100d6af88a731580e12c2124bac1d68b646ae87802c14e7b5dfe5",
+    "contract.json": "0914183d1904f70f4ffb8034c2eb84daeeb6f3485e72736fb43d3d8342c0106a"
+  },
+  "contract_python_inputs": {
+    "tools/board_state_contract.py": {
+      "sha256_lf": "915a1931fc5ef8c0bdb706c0daf1f3b34e865552567c645a57fb632e0c36272a",
+      "matches_worktree_at_recording": true
+    },
+    "tools/windbot_state_contract/Probe.csproj": {
+      "sha256_lf": "af9030bc7aa288d02055ed7a0d5a73ae1f29ed1fa329d0e7a7ad7ecebcbf21d2",
+      "matches_worktree_at_recording": true
+    },
+    "tools/windbot_state_contract/Program.cs": {
+      "sha256_lf": "8e117dfc89c750139395eb11cd6d16af138a3da5633343b9e5a97409f3d4cad5",
+      "matches_worktree_at_recording": true
+    },
+    "duel/brain_bridge.py": {
+      "sha256_lf": "876b2d208b079c55885cd67596261f9e5e17d3b283ee178b244a409b40de8755",
+      "matches_worktree_at_recording": true
+    },
+    "duel/board_state.py": {
+      "sha256_lf": "a9b58c506c1c8fb0476f92d2a66b6f07d21b5a98073910f614768bd25edbb39e",
+      "matches_worktree_at_recording": false
+    }
+  },
+  "contract": {
+    "success": true,
+    "questions": 38,
+    "stats": {
+      "asked": 38,
+      "answered": 33,
+      "cached": 0,
+      "timed_out": 0,
+      "failed": 5,
+      "unsupported": 0,
+      "knowledge_injected": 4,
+      "deck_preview_injected": 38,
+      "state_snapshots": 34,
+      "state_missing": 0,
+      "state_invalid": 0,
+      "kind_select_turn_order": 4,
+      "kind_select_position": 3,
+      "kind_idle_action": 4,
+      "kind_select_card": 8,
+      "kind_select_yesno": 1,
+      "kind_disable_target": 1,
+      "kind_chain_choice": 1,
+      "kind_select_option": 3,
+      "kind_select_effectyn": 3,
+      "kind_chain_action": 6,
+      "kind_sort_chain": 4
+    },
+    "checks": {
+      "position_target_identity": true,
+      "position_wire_responses": [
+        1,
+        4,
+        4
+      ],
+      "single_position_bypasses_model": true,
+      "selection_wire_verified": true,
+      "budget_fallback_receipt": true,
+      "turn_order_wire": [
+        1,
+        0
+      ],
+      "chain_order_wire": [
+        2,
+        0,
+        1
+      ],
+      "duplicate_chain_entries": true,
+      "unknown_chain_entry": true,
+      "own_chain_continuation": true,
+      "chain_sort_timeout_fallback": true,
+      "full_chain_control": true,
+      "explicit_pass_stops_script": true,
+      "disabled_mode_preserved": true,
+      "injected_model_failure_fallback": true,
+      "complete_idle_actions": true,
+      "effect_menu_text": true,
+      "selection_context": true,
+      "selection_context_reset": true,
+      "redaction": true,
+      "dynamic_queries": true,
+      "counters": true,
+      "history_bounded": true,
+      "history_isolated": true,
+      "history_reset": true,
+      "no_retroactive_reveal": true,
+      "route_guidance_actual_dll": true,
+      "route_guidance_waits_for_confirmation": true
+    },
+    "position_samples": [
+      {
+        "kind": "select_position",
+        "snapshot_digest": "a2d4290a7a2f90d53c4d202622fd01cb7aeb81621b1bf101b2f865291d69a100",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "position_card_id": 1001,
+        "target_from_packet": true
+      },
+      {
+        "kind": "select_position",
+        "snapshot_digest": "a2d4290a7a2f90d53c4d202622fd01cb7aeb81621b1bf101b2f865291d69a100",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "position_card_id": 1002,
+        "target_from_packet": true
+      },
+      {
+        "kind": "select_position",
+        "snapshot_digest": "a2d4290a7a2f90d53c4d202622fd01cb7aeb81621b1bf101b2f865291d69a100",
+        "opponent_counts": {
+          "hand": 4,
+          "deck": 35,
+          "extra": 14,
+          "monster": 2,
+          "spell": 1,
+          "grave": 1,
+          "banished": 1
+        },
+        "grave_card_text_in_prompt": true,
+        "hidden_identity_absent": true,
+        "position_card_id": 0,
+        "target_from_packet": true
+      }
+    ],
+    "model_calls": 0,
+    "game_server_connections": 0,
+    "intentional_failure_count": 5,
+    "pregame_requests_without_board_snapshot": 4
+  },
+  "production_files_modified_by_build": false,
+  "verification_scope": "Independent Debug build and self-contained Linux Release publish; actual DLL packet handlers, synthetic card database and controlled model replies. No production deployment, actual model service, live-duel outcome, win-rate or optimal-play claim in this receipt.",
+  "notes": [
+    "The 5 model failures are deliberately injected contract cases; 4 pregame turn-order requests intentionally contain no live board snapshot.",
+    "The board_state.py phase wording was updated after this contract run. Its tested input hash is retained above; current phase wording needs its own regression/live-duel evidence.",
+    "Historical build receipts remain unchanged. The worktree plugin version is recorded as observed, not assigned as a new release version."
+  ]
+}

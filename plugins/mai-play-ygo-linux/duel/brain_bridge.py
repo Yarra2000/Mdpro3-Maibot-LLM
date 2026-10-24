@@ -1349,7 +1349,16 @@ class BrainBridge:
         ]
         lines.extend(self._digest_lines(question))
         lines.extend(self._enemy_card_lines(question))
-        source_id = str(question.get("card", ""))
+        source_id = "" if kind == "select_position" else str(question.get("card", ""))
+        if kind == "select_position":
+            position_id = str(question.get("position_card_id", ""))
+            lines.extend(["", "【本次选择表示形式的怪兽】"])
+            if position_id.isdigit() and 0 < int(position_id) <= 2**31 - 1:
+                lines.append(f"服务器指定怪兽：[卡号 {int(position_id)}]。只为这只怪兽选择表示形式。")
+                lines.append("这只怪兽可能尚未进入场上快照；不能把场上已有怪兽或发动效果的来源卡当作本次对象。")
+                lines.extend(self._card_lines([int(position_id)]))
+            else:
+                lines.append("服务器未提供有效的怪兽卡号，无法确认正在为哪只怪兽选择表示形式；不要从最新场面或前一步选择猜测身份。")
         if kind == "select_effectyn":
             lines.extend(["", "【本次询问的效果来源】"])
             if source_id.isdigit() and int(source_id) > 0:

@@ -361,7 +361,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int choice;
              if (!int.TryParse(answer, out choice) || choice < 1 || choice > candidates.Count)
                  return null;
-@@ -465,7 +505,25 @@
+@@ -465,7 +505,26 @@
          /// 全权模式的通用单选：位置/选项/YesNo/EffectYn 都用它。
          /// 返回 0 表示不干预；1..N 对应 labels。
          /// </summary>
@@ -384,14 +384,19 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
 +        }
 +
 +        public static int AskSimpleChoice(string kind, IList<string> labels, Duel duel,
-+            ClientCard sourceCard = null, int effectDescription = -1, IList<int> descriptions = null)
++            ClientCard sourceCard = null, int effectDescription = -1, IList<int> descriptions = null,
++            int positionCardId = 0)
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -481,9 +539,22 @@
+@@ -481,9 +540,26 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
              AppendContext(lines, null, duel);
++            // SELECT_POSITION identifies the incoming monster before it is necessarily
++            // visible in a field snapshot. Keep the packet's ID, not a guessed field card.
++            if (kind == "select_position")
++                lines.Add("position_card_id=" + positionCardId);
 +            if (sourceCard != null)
 +            {
 +                lines.Add("card=" + sourceCard.Id);
@@ -412,7 +417,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -520,7 +591,7 @@
+@@ -520,7 +596,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + counters[i] + ";" + card.Attack + ";" + card.Defense);
              }
@@ -421,7 +426,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              int[] used = new int[cards.Count];
-@@ -583,7 +654,7 @@
+@@ -583,7 +659,7 @@
                  lines.Add("option=" + (i + 1) + ";" + card.Id + ";" + card.Name
                      + ";" + card.OpParam1 + ";" + card.OpParam2);
              }
@@ -430,7 +435,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              answer = answer.Trim();
-@@ -607,7 +678,7 @@
+@@ -607,7 +683,7 @@
          /// <summary>
          /// 全权模式：排序（卡组顶/手牌顺序等）。返回 0-based 的完整排列；null=不干预。
          /// </summary>
@@ -439,7 +444,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
-@@ -622,10 +693,15 @@
+@@ -622,10 +698,15 @@
              List<string> lines = new List<string>();
              lines.Add("id=" + _seq);
              lines.Add("kind=" + kind);
@@ -456,7 +461,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              if (string.IsNullOrEmpty(answer))
                  return null;
              string[] parts = answer.Split(new char[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-@@ -668,7 +744,7 @@
+@@ -668,7 +749,7 @@
              AppendContext(lines, null, duel);
              for (int i = 0; i < labels.Count; ++i)
                  lines.Add("option=" + (i + 1) + ";" + labels[i]);
@@ -465,7 +470,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -684,13 +760,13 @@
+@@ -684,13 +765,13 @@
          {
              Init();
              if (!_enabled || _tripped || !_fullControlEnabled
@@ -483,21 +488,23 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              _seq++;
              List<string> lines = new List<string>();
              lines.Add("id=" + _seq);
-@@ -701,17 +777,30 @@
+@@ -701,17 +782,32 @@
              lines.Add("hint=" + hint);
              lines.Add("tribute=" + (isTribute ? "1" : "0"));
              AppendContext(lines, null, duel);
-+            // Only an explicitly resolving chain identifies this selection's source.
-+            // An earlier activation/last chain card can be unrelated to a cost or summon.
++            // Keep activation setup distinct from resolution. Only protocol-bound
++            // CHAINING/CHAINED state may identify an activation-time selection.
 +            ChainInfo resolving = duel.GetCurrentSolvingChainInfo();
-+            lines.Add("selection_source_status=" + (resolving != null ? "resolving" : "unknown"));
-+            if (resolving != null)
++            ChainInfo activating = duel.GetCurrentActivatingChainInfo();
++            ChainInfo source = resolving ?? activating;
++            lines.Add("selection_source_status=" + (resolving != null ? "resolving" : activating != null ? "activating" : "unknown"));
++            if (source != null)
 +            {
-+                lines.Add("selection_source_card=" + resolving.ActivateId);
-+                lines.Add("selection_source_player=" + resolving.ActivatePlayer);
-+                lines.Add("selection_source_location=" + (int)resolving.ActivateLocation);
-+                lines.Add("selection_source_description=" + resolving.ActivateDescription);
-+                lines.Add("selection_source_chain_index=" + duel.SolvingChainIndex);
++                lines.Add("selection_source_card=" + source.ActivateId);
++                lines.Add("selection_source_player=" + source.ActivatePlayer);
++                lines.Add("selection_source_location=" + (int)source.ActivateLocation);
++                lines.Add("selection_source_description=" + source.ActivateDescription);
++                lines.Add("selection_source_chain_index=" + (resolving != null ? duel.SolvingChainIndex : duel.ActivatingChainIndex));
 +            }
              for (int i = 0; i < cards.Count; ++i)
              {
@@ -518,7 +525,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              answer = answer.Trim();
              if (answer == "0" || answer.Equals("no", StringComparison.OrdinalIgnoreCase))
                  return cancelable ? new List<ClientCard>() : null;
-@@ -721,18 +810,19 @@
+@@ -721,18 +817,19 @@
              {
                  int index;
                  if (!int.TryParse(part, out index) || index < 1 || index > cards.Count)
@@ -542,7 +549,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
          {
              Init();
              if (!_enabled || _tripped || !_idleChoiceEnabled
-@@ -750,7 +840,10 @@
+@@ -750,7 +847,10 @@
                  _idleUsed = 0;
              }
              if (_idleUsed >= _maxIdlePerTurn)
@@ -554,7 +561,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int budgetLeft = BudgetLeft(duel);
              if (budgetLeft <= 0)
                  return 0;
-@@ -761,9 +854,12 @@
+@@ -761,9 +861,12 @@
              lines.Add("id=" + _seq);
              lines.Add("kind=idle_action");
              AppendContext(lines, null, duel);
@@ -568,7 +575,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
              int pick;
              if (!int.TryParse(answer, out pick) || pick < 0 || pick > labels.Count)
                  return 0;
-@@ -786,18 +882,26 @@
+@@ -786,18 +889,26 @@
                  _spentMs = 0;
                  _turnBudget = duel.Player == 0 ? _budgetMs : _oppBudgetMs;
              }
@@ -598,7 +605,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
                  System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                  while (watch.ElapsedMilliseconds < waitLimit)
                  {
-@@ -819,6 +923,7 @@
+@@ -819,6 +930,7 @@
                          }
                          if (answerId == id && answer.Length > 0)
                          {
@@ -606,7 +613,7 @@ diff --git a/Game/AI/MaiBotBrain.cs b/Game/AI/MaiBotBrain.cs
                              try { File.Delete(answerPath); } catch { }
                              _spentMs += (int)watch.ElapsedMilliseconds;
                              _consecutiveTimeouts = 0;
-@@ -847,6 +952,7 @@
+@@ -847,6 +959,7 @@
          /// </summary>
          private static void NoteMiss(string reason)
          {
@@ -874,7 +881,86 @@ diff --git a/Game/GameAI.cs b/Game/GameAI.cs
 diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 --- a/Game/GameBehavior.cs
 +++ b/Game/GameBehavior.cs
-@@ -1095,8 +1095,36 @@
+@@ -141,6 +141,7 @@
+             _messages.Add(GameMessage.AttackDisabled, OnAttackDisabled);
+             _messages.Add(GameMessage.PosChange, OnPosChange);
+             _messages.Add(GameMessage.Chaining, OnChaining);
++            _messages.Add(GameMessage.Chained, OnChained);
+             _messages.Add(GameMessage.ChainSolving, OnChainSolving);
+             _messages.Add(GameMessage.ChainNegated, OnChainNegated);
+             _messages.Add(GameMessage.ChainDisabled, OnChainDisabled);
+@@ -422,6 +423,7 @@
+
+         private void OnStart(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             int type = packet.ReadByte();
+             _duel.IsFirst = (type & 0xF) == 0;
+             // The server may reorder player types for turn order, while room names remain in lobby slots.
+@@ -693,6 +695,7 @@
+
+         private void OnNewTurn(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             _duel.Turn++;
+             _duel.Player = GetLocalPlayer(packet.ReadByte());
+             _ai.OnNewTurn();
+@@ -700,6 +703,7 @@
+
+         private void OnNewPhase(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             _duel.Phase = (DuelPhase)packet.ReadInt16();
+             if (_debug && _duel.Phase == DuelPhase.Standby)
+             {
+@@ -969,6 +973,7 @@
+
+         private void OnChaining(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             int cardId = packet.ReadInt32();
+             int pcc = GetLocalPlayer(packet.ReadByte());
+             int pcl = packet.ReadByte();
+@@ -980,6 +985,7 @@
+             int cc = GetLocalPlayer(packet.ReadByte());
+             packet.ReadInt16(); // trigger location + trigger sequence
+             int desc = packet.ReadInt32();
++            int chainIndex = packet.ReadByte();
+             if (_debug)
+                 if (card != null) Logger.WriteLine("(" + cc.ToString() + " 's " + (card.Name ?? "UnKnowCard") + " activate effect from " + (CardLocation)pcl + ")");
+             _duel.LastChainLocation = (CardLocation)pcl;
+@@ -990,11 +996,21 @@
+             _duel.CurrentChain.Add(card);
+             _duel.CurrentChainInfo.Add(new ChainInfo(card, cc, desc));
+             _duel.LastChainPlayer = cc;
+-
++            // A complete protocol event, including its link number, identifies
++            // activation-time cost/target setup. A stale last activation does not.
++            if (_duel.SolvingChainIndex == 0 && chainIndex == _duel.CurrentChainInfo.Count)
++                _duel.ActivatingChainIndex = chainIndex;
++        }
++
++        private void OnChained(BinaryReader packet)
++        {
++            packet.ReadByte(); // completed chain link
++            _duel.ActivatingChainIndex = 0;
+         }
+
+         private void OnChainSolving(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             int chainIndex = packet.ReadByte();
+             _duel.SolvingChainIndex = chainIndex;
+         }
+@@ -1019,6 +1035,7 @@
+
+         private void OnChainEnd(BinaryReader packet)
+         {
++            _duel.ActivatingChainIndex = 0;
+             _ai.OnChainEnd();
+             _duel.LastChainPlayer = -1;
+             _duel.LastChainLocation = 0;
+@@ -1095,8 +1112,36 @@
 
          private void OnChainSorting(BinaryReader packet)
          {
@@ -913,7 +999,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
          }
 
          private void OnUpdateCard(BinaryReader packet)
-@@ -1369,6 +1397,7 @@
+@@ -1369,6 +1414,7 @@
                  && selected.All(card => card != null && cards.Contains(card));
              if (!isValid)
              {
@@ -921,7 +1007,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  Logger.WriteErrorLine("Invalid card selection, using a legal fallback.");
                  IList<ClientCard> orderedCards = new List<ClientCard>();
                  if (selected != null)
-@@ -1402,6 +1431,7 @@
+@@ -1402,6 +1448,7 @@
                  }
              }
 
@@ -929,7 +1015,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
              if (selected.Count == 0 && cancelable)
              {
                  Connection.Send(CtosMessage.Response, -1);
-@@ -1597,6 +1627,7 @@
+@@ -1597,6 +1644,7 @@
              int seq = packet.ReadByte();
              packet.ReadByte();
              int desc = packet.ReadInt32();
@@ -937,7 +1023,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
 
              if (desc == 0 || desc == 221)
              {
-@@ -1621,7 +1652,7 @@
+@@ -1621,7 +1669,7 @@
                  int pick = MaiBotBrain.AskSimpleChoice(
                      "select_effectyn",
                      new List<string> { "发动", "不发动" },
@@ -946,7 +1032,7 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0)
                  {
                      Connection.Send(CtosMessage.Response, pick == 1 ? 1 : 0);
-@@ -1709,7 +1740,7 @@
+@@ -1709,7 +1757,7 @@
                  List<string> labels = new List<string>();
                  for (int i = 0; i < options.Count; ++i)
                      labels.Add("选项 " + (i + 1) + "（编号 " + options[i] + "）");
@@ -955,6 +1041,15 @@ diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
                  if (pick > 0 && pick <= options.Count)
                  {
                      Connection.Send(CtosMessage.Response, pick - 1);
+@@ -1825,7 +1873,7 @@
+                     else if (position == CardPosition.FaceUpDefence) labels.Add("表侧守备表示");
+                     else labels.Add("里侧守备表示");
+                 }
+-                int pick = MaiBotBrain.AskSimpleChoice("select_position", labels, _duel);
++                int pick = MaiBotBrain.AskSimpleChoice("select_position", labels, _duel, positionCardId: cardId);
+                 if (pick > 0 && pick <= positions.Count)
+                 {
+                     Connection.Send(CtosMessage.Response, (int)positions[pick - 1]);
 diff --git a/Game/AI/DecisionTrace.cs b/Game/AI/DecisionTrace.cs
 new file mode 100644
 --- /dev/null
@@ -1112,3 +1207,29 @@ diff --git a/YGOSharp.Network/YGOClient.cs b/YGOSharp.Network/YGOClient.cs
          }
 
          public void Send(CtosMessage message)
+diff --git a/Game/Duel.cs b/Game/Duel.cs
+--- a/Game/Duel.cs
++++ b/Game/Duel.cs
+@@ -29,6 +29,8 @@
+         public IList<ClientCard> SummoningCards { get; set; }
+         public IList<ClientCard> LastSummonedCards { get; set; }
+         public int SolvingChainIndex { get; set; }
++        // Bound to MSG_CHAINING until MSG_CHAINED, never inferred from the last card.
++        public int ActivatingChainIndex { get; set; }
+         public IList<int> NegatedChainIndexList { get; set; }
+
+         public Duel()
+@@ -230,6 +232,13 @@
+             return CurrentChainInfo[SolvingChainIndex - 1];
+         }
+
++        public ChainInfo GetCurrentActivatingChainInfo()
++        {
++            if (SolvingChainIndex != 0 || ActivatingChainIndex <= 0
++                || ActivatingChainIndex > CurrentChainInfo.Count) return null;
++            return CurrentChainInfo[ActivatingChainIndex - 1];
++        }
++
+         public bool IsCurrentSolvingChainNegated()
+         {
+             return SolvingChainIndex > 0 && NegatedChainIndexList.Contains(SolvingChainIndex);

@@ -94,7 +94,7 @@ docker run --rm -v "$PWD/rebuilt:/src" -w /src \
 
 ## 实时局面客户端构建
 
-前面的183个输入和原DLL记录保留为历史基线。实时局面功能另用增量 [`public-board-snapshot.patch`](../executors/public-board-snapshot.patch)，在已恢复的完整公共服补丁之上新增 `BrainState.cs` 并修改 `MaiBotBrain.cs`、`ClientCard.cs`、`GameAI.cs`。对应的 [`public-board-snapshot-manifest.json`](../executors/public-board-snapshot-manifest.json) 绑定原完整补丁和每个输入修改前后的SHA-256；合并后检查184个构建输入，不覆盖原清单。
+前面的183个输入和原DLL记录保留为历史基线。当前增量 [`public-board-snapshot.patch`](../executors/public-board-snapshot.patch) 在已恢复的完整公共服补丁之上新增 `BrainState.cs`、`DecisionTrace.cs`，并修改 `MaiBotBrain.cs`、`ClientCard.cs`、`GameAI.cs`、`GameBehavior.cs`、`Duel.cs`、`YGOClient.cs`。对应的 [`public-board-snapshot-manifest.json`](../executors/public-board-snapshot-manifest.json) 绑定原完整补丁和这8个输入修改前后的SHA-256；合并后检查185个构建输入，不覆盖原清单。下文早期记录中的184项是当时的历史结果。
 
 在新的临时目录中克隆固定上游提交后执行：
 
@@ -117,9 +117,9 @@ python3 "$PLUGIN/tools/board_state_contract.py" \
   --docker --output /tmp/board-state-contract.json
 ```
 
-Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及五类 `.q/.a` 问答和Python提示，不替代真实网络包重放、真实卡片规则结算或胜率评估。
+Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及 `.q/.a` 问答、Python提示和选卡等处理函数的响应报文，不替代真实卡片规则结算或胜率评估。
 
-本次结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。没有替换线上客户端、运行配置或重启服务。CI另从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
+初版结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：当时固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。该初版检查没有替换线上客户端、运行配置或重启服务。当前探针另覆盖先后攻、选卡、姿态及回退等报文，最新45题结果见[发动来源构建记录](activation-context-build-2026-10-24.json)。CI从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
 
 ### EffectYn 来源修复（1.2.6）
 
@@ -139,3 +139,17 @@ Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读�
 当前增量新增 `Game/AI/DecisionTrace.cs` 并修改实际响应发送入口 `YGOSharp.Network/YGOClient.cs`，可重建源码输入为185项。固定上游基线与 SDK 镜像沿用；校验清单与补丁 SHA 同步更新，私有运行包仅替换已核验的公共服 DLL。构建与35次实际 DLL 问答验证见[执行审计记录](decision-execution-audit-2026-10-23.json)。新增验证检查普通选卡的实际报文、双方座位、同名卡位置、合法自选、非法答案回退、预算回退和审计不可写时行为保持。合成夹具使用受控答复，不代表真实模型棋力或整局胜率。
 
 独立的[实际接口离线检查](typhon-offline-model-probe-2026-10-23.json)仅使用部分观察夹具：各请求一次，旧提示选我方提·丰，更新后选对方龙女管家。保存模型配置ID、输入指纹、规范化选项及明确边界，不保存凭据、接口地址或内部推理。该检查与35次受控答复的客户端契约测试分别计数，不能混称为真实整局对战。
+
+### 表示形式目标传递（2026-10-24 隔离构建）
+
+`OnSelectPosition` 将服务器报文中的卡号通过明确的 `positionCardId` 参数写成 `position_card_id`。Python 为该怪兽提供身份与卡文；怪兽尚未出现在场上快照时也能判断，缺失卡号时明确标为未知。需要同时更新 Python 和重建后的公共服 DLL。
+
+[构建与契约记录](position-context-build-2026-10-24.json)绑定该次补丁、185项构建输入、构建日志与实际 DLL 的 SHA-256。Debug 构建和 Linux x64 自包含 Release 发布通过；实际 DLL 探针共38题、33次答复、34份有效局面，包含5次刻意失败及4次不附局面的开局先后攻请求。新增三份相同局面、不同目标身份的姿态报文，确认协议响应分别为攻击1、守备4、未知目标守备4；只有一种合法姿态时直接响应。
+
+这份记录仅覆盖隔离构建与合成契约测试，未作为生产发布或实战胜率证明。记录保留探针实际使用的 Python 输入哈希；其后修改的阶段提示文案另由回归与隔离对局验证。人工模型测试的完整提示和回执读取见[测试邮箱说明](../manual-duel-testing.md)。
+
+### 发动手续中的选卡来源（2026-10-24 隔离构建）
+
+`Duel.ActivatingChainIndex` 由真实 `CHAINING` 报文及连锁编号建立，`CHAINED` 后清空。选卡时仅在该状态有效时发送 `activating` 来源；`resolving` 继续使用正在处理的连锁编号，其余情况保持 `unknown`。提示明确区分发动手续与效果处理，不能把“除外”提示直接解释成支付代价。
+
+[构建与契约记录](activation-context-build-2026-10-24.json)绑定新版补丁、185项构建输入和新 DLL。Debug 与 Linux x64 Release 构建成功；实际协议注册表和 `OnPacket` 路径验证连续发动选择、发动完成、CL2处理时仍存在CL3、链结束、换局、换回合、换阶段和不匹配连锁编号。共45题、40次答复、41份有效快照，保留原5次刻意失败；105项相关Python回归通过。记录验证合成协议流程，实际内核的消息顺序仍需下一局验证；未替换生产文件。
