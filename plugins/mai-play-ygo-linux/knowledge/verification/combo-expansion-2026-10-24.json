@@ -1,0 +1,688 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "offline_verified_not_deployed",
+  "baseline_commit": "a5e2f7afb84d95058f1222af3b77687cb06cffa4",
+  "backup_branch": "backup/before-combo-expansion-20261024",
+  "candidate_version": "1.2.31",
+  "profile_revision": 6,
+  "changes": [
+    "Five existing routes plus Hospitality, graveyard Tidying and Ernus resource restoration.",
+    "Source effect description, source location and selection timing are checked separately from selected cards.",
+    "Same-effect nested selections preserve activation and history-gap evidence; different effects/chain entries do not inherit it.",
+    "Existing Changeover permits optional Tidying search without blocking already-available fusion.",
+    "Standby follow-up does not finish merely because Changeover was already in hand.",
+    "Static recovery references require real enablers; graveyard counts are not card identities."
+  ],
+  "card_binding": {
+    "validated_card_count": 14,
+    "loaded_recipe_count": 8,
+    "knowledge_revision": "b75b4937de6a78d75dbc585d50a5f98d8b8ab136668bccdaa7a9d988dacdbe43",
+    "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "cards": [
+      {
+        "alias": "chamber",
+        "code": 32600024,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "parlor",
+        "code": 88453933,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "laundry",
+        "code": 13171876,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "lorpar",
+        "code": 15848542,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "ernus",
+        "code": 76782778,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "nudyarl",
+        "code": 49575521,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "tinkhec",
+        "code": 42055234,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "cehrmba",
+        "code": 12163590,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "changeover",
+        "code": 40110009,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "tidying",
+        "code": 57416183,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "sheou",
+        "code": 24799107,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "house",
+        "code": 41232647,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "hospitality",
+        "code": 78231355,
+        "name_matches": true,
+        "fingerprint_matches": true
+      },
+      {
+        "alias": "hospitality_alt",
+        "code": 78231356,
+        "name_matches": true,
+        "fingerprint_matches": true
+      }
+    ]
+  },
+  "script_verification": {
+    "source": "Read-only snapshot of deployed local engine clients/ygopro/Data/script.zip",
+    "archive_sha256": "3bca32629a2f9db5ce4969ddfcce3bb62db4c765e07d8a56e86b52c6dd68b628",
+    "script_sha256": {
+      "script/c13171876.lua": "dec03a186aa205fa8484749cb2bd32a160e55ed5df85090a4852173a7c614dbe",
+      "script/c24799107.lua": "8cf26472e0b3c6f05a68c584237493c8cac7ab6842dba783d977b744aae6fff4",
+      "script/c32600024.lua": "8d8afcbe2fddc00d94a7762c54696321fa397505b826fa237a0be5f8eb3ef26c",
+      "script/c40110009.lua": "40530b372857aceb3498e7385fbc826872c96179aaf5e063f54358f45f9ef828",
+      "script/c57416183.lua": "e689705100ccfcf86898ee8b839765c30a231eecb028961cbbc318bf1b5a48dd",
+      "script/c76782778.lua": "594f05ccf8fb9f6cf964adeb2ade144e0920fb5cc6e36036f89ebb31087341cf",
+      "script/c78231355.lua": "217434a20f5a6ebc6f2dad632549be0592d99d1d390cd06bc2b9ba54f79b01e6",
+      "script/c88453933.lua": "099fc82909eca8b49901615198573d03c251557c4fe940c223aa03666da1c713"
+    },
+    "public_server_scope": "Existing Chamber trace matches; new recovery windows have not been tested in a public-server duel."
+  },
+  "comparison": {
+    "scope": "Synthetic deterministic route guidance, not LLM decisions or duel win rate",
+    "scenario_sha256": "bba863ec73b0eab2e2d10ba4795f1f58741c89a951a5af11840d5d6b812dea9f",
+    "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "baseline_summary": {
+      "cases": 16,
+      "passed": 9,
+      "failed_ids": [
+        "hospitality_activate",
+        "hospitality_revive_choice",
+        "tidying_grave_activate",
+        "tidying_target_choice",
+        "ernus_hand_activate",
+        "ernus_summon_choice",
+        "selection_preserves_activation_evidence"
+      ],
+      "positive_guidance": {
+        "count": 7,
+        "passed": 1
+      },
+      "progress_integrity": {
+        "count": 3,
+        "passed": 2
+      },
+      "safety_guard": {
+        "count": 6,
+        "passed": 6
+      },
+      "unexpected_recommendation_cases": 0
+    },
+    "candidate_summary": {
+      "cases": 16,
+      "passed": 16,
+      "failed_ids": [],
+      "positive_guidance": {
+        "count": 7,
+        "passed": 7
+      },
+      "progress_integrity": {
+        "count": 3,
+        "passed": 3
+      },
+      "safety_guard": {
+        "count": 6,
+        "passed": 6
+      },
+      "unexpected_recommendation_cases": 0
+    },
+    "improved": [
+      "hospitality_activate",
+      "hospitality_revive_choice",
+      "tidying_grave_activate",
+      "tidying_target_choice",
+      "ernus_hand_activate",
+      "ernus_summon_choice",
+      "selection_preserves_activation_evidence"
+    ],
+    "regressed": [],
+    "unchanged_failed": [],
+    "network_calls": 0,
+    "model_calls": 0,
+    "baseline_result_sha256": "0681716d34e7b3a1b756307b8a3f17570136292eda5b10046d44a3d3af040c53",
+    "candidate_result_sha256": "bdf00c95b8af51eed96df78520635b8125b949faecd3c466ea22df614ecc8043",
+    "limits": [
+      "Task-targeted synthetic regression scenarios, not a held-out sample of real duels.",
+      "Expected guidance is resource- and protocol-conditioned support, not a proof of tactical optimality.",
+      "Real production knowledge loader, card database binding and route engine are exercised.",
+      "No chat model, embedding model, game server, engine execution, or live duel is invoked.",
+      "A matching route is advisory; model uptake and execution remain unmeasured.",
+      "Negative cases test conservative rejection even where the presented metadata is deliberately contradictory."
+    ]
+  },
+  "cases": [
+    {
+      "id": "hospitality_activate",
+      "category": "positive_guidance",
+      "reason": "盛情已在手、客厅已在墓地且本题提供合法发动，给出恢复小龙的候选。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              78231355
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            78231355
+          ],
+          "recommendation_indices": [
+            "7"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "hospitality_revive_choice",
+      "category": "positive_guidance",
+      "reason": "盛情正在结算，合法墓地寝室应作为恢复候选。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            32600024
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "tidying_grave_activate",
+      "category": "positive_guidance",
+      "reason": "整理的墓地苏生效果合法可发动，恢复墓地客厅。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            57416183
+          ],
+          "recommendation_indices": [
+            "7"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "tidying_target_choice",
+      "category": "positive_guidance",
+      "reason": "整理墓地效果在结算中选己方墓地小龙（实际脚本使用SelectMatchingCard，不是发动时取对象）。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            32600024
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "ernus_hand_activate",
+      "category": "positive_guidance",
+      "reason": "地慈与寝室在手并有合法手卡效果候选，可以建立特殊召唤展开点。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              76782778
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            76782778
+          ],
+          "recommendation_indices": [
+            "7"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "ernus_summon_choice",
+      "category": "positive_guidance",
+      "reason": "地慈已作为代价进墓，其手卡苏生效果结算只选己方手牌小龙。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            32600024
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "wrong_source_rejected",
+      "category": "safety_guard",
+      "reason": "同样是特殊召唤提示也不能把客厅错误来源当盛情或地慈。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "unknown_source_rejected",
+      "category": "safety_guard",
+      "reason": "来源身份不可靠时不凭上题或卡名补猜苏生路线。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "wrong_tidying_effect_rejected",
+      "category": "safety_guard",
+      "reason": "整理效果0并非墓地苏生；与苏生hint矛盾时拒绝建议。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "wrong_ernus_candidate_zone_rejected",
+      "category": "safety_guard",
+      "reason": "地慈手卡效果只能特召手牌小龙，墓地候选不能套用。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "unknown_resources_do_not_match",
+      "category": "safety_guard",
+      "reason": "看不全墓地且没有已知可苏生小龙，不能假设存在展开资源。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "absent_menu_index_rejected",
+      "category": "safety_guard",
+      "reason": "action_card中的索引未在本题option中，不能制造合法建议。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": []
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "answer_does_not_create_resource",
+      "category": "progress_integrity",
+      "reason": "选择更衣答复不是检索已成功；牌未进手不得推荐下一步融合。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              40110009
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            40110009
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        },
+        {
+          "expected": {
+            "recommendation_codes": [],
+            "pending_present": true,
+            "not_completed": "dragonmaid-basic/chamber-sheou"
+          },
+          "checks": {
+            "recommendation_codes": true,
+            "pending_present": true,
+            "not_completed": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": true
+        }
+      ]
+    },
+    {
+      "id": "selection_preserves_activation_evidence",
+      "category": "progress_integrity",
+      "reason": "同一效果的选卡不能覆盖已观察发动，结算未取得资源时转向已有整理。",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            32600024
+          ],
+          "recommendation_indices": [
+            "1"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        },
+        {
+          "expected": {
+            "recommendation_codes": [
+              40110009
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            40110009
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": true
+        },
+        {
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ],
+            "blocked_route": "dragonmaid-basic/chamber-sheou",
+            "not_completed": "dragonmaid-basic/chamber-sheou"
+          },
+          "checks": {
+            "recommendation_codes": true,
+            "blocked_route": true,
+            "not_completed": true
+          },
+          "recommendation_codes": [
+            57416183
+          ],
+          "recommendation_indices": [
+            "8"
+          ],
+          "blocked_routes": [
+            "dragonmaid-basic/chamber-sheou"
+          ],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "existing_monster_is_not_new_summon",
+      "category": "progress_integrity",
+      "reason": "本轮恢复路线保守限制场上无寝室/客厅；场上已有小龙时不推荐新恢复路线，也不宣称本次苏生完成。合法菜单仍交由模型自主判断。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [],
+            "not_completed": "dragonmaid-basic/hospitality-recover"
+          },
+          "checks": {
+            "recommendation_codes": true,
+            "not_completed": true
+          },
+          "recommendation_codes": [],
+          "recommendation_indices": [],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    },
+    {
+      "id": "existing_changeover_avoids_duplicate_dump",
+      "category": "positive_guidance",
+      "reason": "更衣已在手时，客厅送墓候选应提供整理而非重复更衣。",
+      "baseline_passed": true,
+      "candidate_passed": true,
+      "steps": [
+        {
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ]
+          },
+          "checks": {
+            "recommendation_codes": true
+          },
+          "recommendation_codes": [
+            57416183
+          ],
+          "recommendation_indices": [
+            "4"
+          ],
+          "blocked_routes": [],
+          "pending_present": false
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "full_regression": {
+      "passed": 1435,
+      "skipped": 11,
+      "failed": 0,
+      "seconds": 84.31
+    },
+    "test_command": "python -m pytest tests --asyncio-mode=auto -q",
+    "regression_log_sha256": "dbeeb5424cbb9e85e565778bfa246e5f60e46562f1224bbba38ec219380d6608",
+    "source_hashes": {
+      "duel\\combo_routes.py": "1a7514099eba05707d503f13cc277248faf6e7b5cf5594f6cda7e63c0abb6ae2",
+      "duel\\combo_knowledge.py": "439fb40e1eb079de1f42537e54c32c5cbb766c4843ec829d2fc3eb2c3b17ee93",
+      "knowledge\\dragonmaid-basic.json": "191b6c0d87e9827a13b285c987791f1aca27ea4d10cc4c324e161bce712822bc"
+    },
+    "evaluator_sha256": "76b8aeb5322b951610f74c9c66c94048e6cbcd25402419121c0e3f18f241ebc8",
+    "artifact_sha256": {
+      "final-baseline-result.json": "0681716d34e7b3a1b756307b8a3f17570136292eda5b10046d44a3d3af040c53",
+      "final-candidate-result.json": "bdf00c95b8af51eed96df78520635b8125b949faecd3c466ea22df614ecc8043",
+      "final-comparison.json": "aa467ce13a44f5f842de8611fb52177aa0e8351f09d0e8703aa53d51ab851957",
+      "final-card-binding.json": "d606fd6424d8b477950b0a2ac98c23243d3cb1cc47505ba2ee1e4699074ac52c"
+    },
+    "independent_review": "Lineage and route data reviewed; optional-search guard wording and static enabler filtering corrected."
+  },
+  "deployment": {
+    "deployed": false,
+    "production_files_modified": false,
+    "live_duels_started": 0,
+    "paid_model_calls": 0
+  },
+  "limitations": [
+    "Task-targeted synthetic regression scenarios, not a held-out sample of real duels.",
+    "Expected guidance is resource- and protocol-conditioned support, not a proof of tactical optimality.",
+    "Real production knowledge loader, card database binding and route engine are exercised.",
+    "No chat model, embedding model, game server, engine execution, or live duel is invoked.",
+    "A matching route is advisory; model uptake and execution remain unmeasured.",
+    "Negative cases test conservative rejection even where the presented metadata is deliberately contradictory.",
+    "Restoration routes currently exclude an already-present Chamber or Parlor; duplicate-copy summon progress needs further instance tracking.",
+    "This change does not prove model uptake or stronger play; no paid decision comparison or complete duel ran.",
+    "New schema fields and graveyard entry zones require the candidate engine; do not replace JSON alone on the older release."
+  ]
+}

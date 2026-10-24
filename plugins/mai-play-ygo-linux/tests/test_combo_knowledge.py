@@ -159,7 +159,27 @@ class ComboKnowledgeTests(unittest.TestCase):
 
     def test_bad_profile_does_not_prevent_valid_profile_loading(self):
         (self.directory / "broken.json").write_text('{"not":"knowledge"}', encoding="utf-8")
-        self.assertEqual(len(load_knowledge(self.directory, self.database).recipes), 5)
+        self.assertEqual(len(load_knowledge(self.directory, self.database).recipes), 8)
+
+    def test_graveyard_text_route_uses_visible_cards_not_a_zone_count(self):
+        from test_combo_routes import board
+        book = load_knowledge(self.directory, self.database)
+        raw = self.question(phase="512", hand=f"{CHAMBER};寝室", grave_mine="57416183")
+        self.assertEqual(book.render(raw), ("", ()))
+        state = board(phase=512, hand=["chamber"], grave=["tidying"])
+        question = state.question(raw)
+        self.assertEqual(question["grave_mine"], "1")
+        self.assertIn("dragonmaid-basic/tidying-recover", book.render(question)[1])
+        state.data["players"][0]["zones"]["grave"][0].update(known=False, code=0)
+        self.assertEqual(book.render(state.question(raw)), ("", ()))
+        raw["state"] = "invalid"
+        raw["grave_mine"] = "57416183;整理"
+        self.assertEqual(book.render(raw), ("", ()))
+
+    def test_recovery_text_does_not_claim_a_missing_enabler(self):
+        book = load_knowledge(self.directory, self.database)
+        self.assertEqual(book.render(self.question(phase="512", hand=f"{CHAMBER};寝室")), ("", ()))
+        self.assertEqual(book.render(self.question(phase="512", hand="76782778;地慈")), ("", ()))
 
     def test_invalid_references_duplicate_ids_and_boolean_priority_are_rejected(self):
         for mutation in ("reference", "id", "priority", "unknown", "card_code"):

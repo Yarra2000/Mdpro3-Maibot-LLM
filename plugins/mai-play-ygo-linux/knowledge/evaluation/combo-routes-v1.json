@@ -1,0 +1,2010 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "hospitality_activate",
+      "category": "positive_guidance",
+      "reason": "盛情已在手、客厅已在墓地且本题提供合法发动，给出恢复小龙的候选。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "idle_action",
+            "option": "7;display label deliberately not authoritative\n99;End",
+            "action_card": "7;78231355;Activate;0"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 88453933,
+                      "name": "parlor"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              78231355
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "hospitality_revive_choice",
+      "category": "positive_guidance",
+      "reason": "盛情正在结算，合法墓地寝室应作为恢复候选。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "78231355",
+            "selection_source_player": "0",
+            "selection_source_description": "0",
+            "selection_source_location": "8",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 1,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [
+                    {
+                      "zone": "spell",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "tidying_grave_activate",
+      "category": "positive_guidance",
+      "reason": "整理的墓地苏生效果合法可发动，恢复墓地客厅。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "chain_action",
+            "option": "7;57416183;display;0;0;desc=918658929;controller=0;location=16;sequence=0;forced=0\n99;pass"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 2,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    },
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 88453933,
+                      "name": "parlor"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "tidying_target_choice",
+      "category": "positive_guidance",
+      "reason": "整理墓地效果在结算中选己方墓地小龙（实际脚本使用SelectMatchingCard，不是发动时取对象）。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "57416183",
+            "selection_source_player": "0",
+            "selection_source_description": "918658929",
+            "selection_source_location": "16",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 1,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [
+                    {
+                      "zone": "banished",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    }
+                  ],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "ernus_hand_activate",
+      "category": "positive_guidance",
+      "reason": "地慈与寝室在手并有合法手卡效果候选，可以建立特殊召唤展开点。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "chain_action",
+            "option": "7;76782778;display;0;0;desc=1228524448;controller=0;location=2;sequence=0;forced=0\n99;pass"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 76782778,
+                      "name": "ernus"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              76782778
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "ernus_summon_choice",
+      "category": "positive_guidance",
+      "reason": "地慈已作为代价进墓，其手卡苏生效果结算只选己方手牌小龙。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;2;0",
+            "selection_source_card": "76782778",
+            "selection_source_player": "0",
+            "selection_source_description": "1228524448",
+            "selection_source_location": "2",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 76782778,
+                      "name": "ernus"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "wrong_source_rejected",
+      "category": "safety_guard",
+      "reason": "同样是特殊召唤提示也不能把客厅错误来源当盛情或地慈。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "88453933",
+            "selection_source_player": "0",
+            "selection_source_description": "1415262928",
+            "selection_source_location": "8",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "unknown_source_rejected",
+      "category": "safety_guard",
+      "reason": "来源身份不可靠时不凭上题或卡名补猜苏生路线。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "78231355",
+            "selection_source_player": "0",
+            "selection_source_description": "0",
+            "selection_source_location": "8",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "unknown"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "wrong_tidying_effect_rejected",
+      "category": "safety_guard",
+      "reason": "整理效果0并非墓地苏生；与苏生hint矛盾时拒绝建议。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "57416183",
+            "selection_source_player": "0",
+            "selection_source_description": "918658928",
+            "selection_source_location": "16",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 1,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [
+                    {
+                      "zone": "banished",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    }
+                  ],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "wrong_ernus_candidate_zone_rejected",
+      "category": "safety_guard",
+      "reason": "地慈手卡效果只能特召手牌小龙，墓地候选不能套用。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "509",
+            "min": "1",
+            "max": "1",
+            "option": "4;32600024;display;0;0;0;16;0",
+            "selection_source_card": "76782778",
+            "selection_source_player": "0",
+            "selection_source_description": "1228524448",
+            "selection_source_location": "2",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 2,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 76782778,
+                      "name": "ernus"
+                    },
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "unknown_resources_do_not_match",
+      "category": "safety_guard",
+      "reason": "看不全墓地且没有已知可苏生小龙，不能假设存在展开资源。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "idle_action",
+            "option": "7;display label deliberately not authoritative\n99;End",
+            "action_card": "7;78231355;Activate;0"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": null,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "absent_menu_index_rejected",
+      "category": "safety_guard",
+      "reason": "action_card中的索引未在本题option中，不能制造合法建议。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "idle_action",
+            "option": "7;display label deliberately not authoritative\n99;End",
+            "action_card": "8;32600024;Summon;0"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    }
+                  ],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": []
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "answer_does_not_create_resource",
+      "category": "progress_integrity",
+      "reason": "选择更衣答复不是检索已成功；牌未进手不得推荐下一步融合。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "506",
+            "min": "1",
+            "max": "1",
+            "option": "4;40110009;display;0;0;0;1;0",
+            "selection_source_card": "32600024",
+            "selection_source_player": "0",
+            "selection_source_description": "521600384",
+            "selection_source_location": "4",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              40110009
+            ]
+          },
+          "answer": "4"
+        },
+        {
+          "question": {
+            "id": "2",
+            "kind": "idle_action",
+            "option": "7;display label deliberately not authoritative\n99;End",
+            "action_card": "7;40110009;Activate;641760144"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [],
+            "pending_present": true,
+            "not_completed": "dragonmaid-basic/chamber-sheou"
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "selection_preserves_activation_evidence",
+      "category": "progress_integrity",
+      "reason": "同一效果的选卡不能覆盖已观察发动，结算未取得资源时转向已有整理。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_effectyn",
+            "card": "32600024",
+            "effect_player": "0",
+            "effect_location": "4",
+            "effect_description": "521600384",
+            "option": "1;Activate\n2;Decline"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              32600024
+            ]
+          },
+          "answer": "1"
+        },
+        {
+          "question": {
+            "id": "2",
+            "kind": "select_card",
+            "hint": "506",
+            "min": "1",
+            "max": "1",
+            "option": "4;40110009;display;0;0;0;1;0",
+            "selection_source_card": "32600024",
+            "selection_source_player": "0",
+            "selection_source_description": "521600384",
+            "selection_source_location": "4",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 1,
+            "events": [
+              {
+                "seq": 1,
+                "turn": 1,
+                "phase": 4,
+                "kind": "chain_activated",
+                "player": 0,
+                "card": {
+                  "zone": "monster",
+                  "controller": 0,
+                  "sequence": 0,
+                  "position": 1,
+                  "known": true,
+                  "code": 32600024,
+                  "name": "chamber"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "recommendation_codes": [
+              40110009
+            ]
+          },
+          "answer": "4"
+        },
+        {
+          "question": {
+            "id": "3",
+            "kind": "idle_action",
+            "option": "8;display label deliberately not authoritative\n99;End",
+            "action_card": "8;57416183;SetSpell;0"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 57416183,
+                      "name": "tidying"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 2,
+            "events": [
+              {
+                "seq": 1,
+                "turn": 1,
+                "phase": 4,
+                "kind": "chain_activated",
+                "player": 0,
+                "card": {
+                  "zone": "monster",
+                  "controller": 0,
+                  "sequence": 0,
+                  "position": 1,
+                  "known": true,
+                  "code": 32600024,
+                  "name": "chamber"
+                }
+              },
+              {
+                "seq": 2,
+                "turn": 1,
+                "phase": 4,
+                "kind": "chain_end",
+                "player": -1
+              }
+            ]
+          },
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ],
+            "blocked_route": "dragonmaid-basic/chamber-sheou",
+            "not_completed": "dragonmaid-basic/chamber-sheou"
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "existing_monster_is_not_new_summon",
+      "category": "progress_integrity",
+      "reason": "本轮恢复路线保守限制场上无寝室/客厅；场上已有小龙时不推荐新恢复路线，也不宣称本次苏生完成。合法菜单仍交由模型自主判断。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "idle_action",
+            "option": "7;display label deliberately not authoritative\n99;End",
+            "action_card": "7;78231355;Activate;0"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 0,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 1,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 1,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 78231355,
+                      "name": "hospitality"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 32600024,
+                      "name": "chamber"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [
+                    {
+                      "zone": "grave",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 88453933,
+                      "name": "parlor"
+                    }
+                  ],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [],
+            "not_completed": "dragonmaid-basic/hospitality-recover"
+          },
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "existing_changeover_avoids_duplicate_dump",
+      "category": "positive_guidance",
+      "reason": "更衣已在手时，客厅送墓候选应提供整理而非重复更衣。",
+      "steps": [
+        {
+          "question": {
+            "id": "1",
+            "kind": "select_card",
+            "hint": "504",
+            "min": "1",
+            "max": "1",
+            "option": "4;57416183;display;0;0;0;1;0",
+            "selection_source_card": "88453933",
+            "selection_source_player": "0",
+            "selection_source_description": "1415262928",
+            "selection_source_location": "4",
+            "selection_source_chain_index": "1",
+            "selection_source_status": "resolving"
+          },
+          "state": {
+            "version": 1,
+            "turn": 1,
+            "turn_player": 0,
+            "phase": 4,
+            "chain_depth": 1,
+            "solving_chain_index": 0,
+            "chain": [],
+            "players": [
+              {
+                "side": 0,
+                "lp": 8000,
+                "counts": {
+                  "hand": 2,
+                  "monster": 1,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 40110009,
+                      "name": "changeover"
+                    },
+                    {
+                      "zone": "hand",
+                      "controller": 0,
+                      "sequence": 1,
+                      "position": 1,
+                      "known": true,
+                      "code": 42055234,
+                      "name": "tinkhec"
+                    }
+                  ],
+                  "monster": [
+                    {
+                      "zone": "monster",
+                      "controller": 0,
+                      "sequence": 0,
+                      "position": 1,
+                      "known": true,
+                      "code": 88453933,
+                      "name": "parlor"
+                    }
+                  ],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              },
+              {
+                "side": 1,
+                "lp": 8000,
+                "counts": {
+                  "hand": 0,
+                  "monster": 0,
+                  "spell": 0,
+                  "grave": 0,
+                  "banished": 0,
+                  "deck": 30,
+                  "extra": 15
+                },
+                "zones": {
+                  "hand": [],
+                  "monster": [],
+                  "spell": [],
+                  "grave": [],
+                  "banished": [],
+                  "extra_faceup": []
+                }
+              }
+            ],
+            "event_seq": 0,
+            "events": []
+          },
+          "expected": {
+            "recommendation_codes": [
+              57416183
+            ]
+          },
+          "answer": null
+        }
+      ]
+    }
+  ],
+  "scope": "Synthetic deterministic route guidance, not LLM decisions or duel win rate",
+  "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+  "protocol_note": "Complete visible state is synthetic; labels are intentionally non-authoritative. IDs, regions, sources and effect descriptions are authoritative fixture inputs.",
+  "fixture_revision": 3,
+  "previous_scenario_sha256": "3c012ae64e1422f0b92b0134c48994c940d8396b18efc07f7aa345ba09312a41",
+  "corrections": [
+    "Tidying selection status corrected from activating to resolving using the deployed script spop/SelectMatchingCard evidence.",
+    "Existing small monster case expects conservative no-guidance and no false completion, matching explicitly bounded new-route scope.",
+    "All effect selection windows have chain_depth=1, making the board consistent with an active/resolving source. Expectations remain unchanged. Prior versions retain the inherited unit-fixture simplification chain_depth=0."
+  ],
+  "effect_identity_evidence": {
+    "path": "scripts/server-script-snapshot.json",
+    "sha256": "8509f72eeebbf431f561ac5c609d421bc33d0e1b86d2bfdb391b4c7a8c59d0bc",
+    "deployed_script_archive_sha256": "3bca32629a2f9db5ce4969ddfcce3bb62db4c765e07d8a56e86b52c6dd68b628",
+    "activation_descriptions": {
+      "hospitality": 0,
+      "tidying_grave": 918658929,
+      "ernus_hand": 1228524448,
+      "chamber_search": 521600384
+    }
+  },
+  "protocol_consistency_corrections": [
+    {
+      "id": "hospitality_revive_choice",
+      "step": 1
+    },
+    {
+      "id": "tidying_target_choice",
+      "step": 1
+    },
+    {
+      "id": "ernus_summon_choice",
+      "step": 1
+    },
+    {
+      "id": "wrong_source_rejected",
+      "step": 1
+    },
+    {
+      "id": "unknown_source_rejected",
+      "step": 1
+    },
+    {
+      "id": "wrong_tidying_effect_rejected",
+      "step": 1
+    },
+    {
+      "id": "wrong_ernus_candidate_zone_rejected",
+      "step": 1
+    },
+    {
+      "id": "answer_does_not_create_resource",
+      "step": 1
+    },
+    {
+      "id": "existing_changeover_avoids_duplicate_dump",
+      "step": 1
+    }
+  ]
+}

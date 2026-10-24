@@ -3,7 +3,7 @@
   "id": "dragonmaid-basic",
   "enabled": true,
   "mode": "advisory",
-  "revision": 5,
+  "revision": 6,
   "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
   "cards": {
     "chamber": {
@@ -65,6 +65,16 @@
       "code": 41232647,
       "name": "半龙女仆·龙女管家",
       "fingerprint": "cba4f4697d288ab307ab6ff7c99d087cddca5e069e75667dc4cc95a6f6061dbc"
+    },
+    "hospitality": {
+      "code": 78231355,
+      "name": "半龙女仆的盛情",
+      "fingerprint": "c3bbee2b3a70056bd5fdc4e9456d034252014ea2a55a9c7a1492d8adf34916e5"
+    },
+    "hospitality_alt": {
+      "code": 78231356,
+      "name": "半龙女仆的盛情",
+      "fingerprint": "e24ffc75e35332c782248848d48353dfb48964bbf4ae8d57c36afdf746abfa96"
     }
   },
   "rules": [
@@ -130,12 +140,12 @@
       ],
       "steps": [
         "仅在寝室仍在手卡且本题提供合法通召时通常召唤；已在场则不要重复通召。",
-        "寝室的召唤检索效果可以合法发动且未使用时，优先检索卡组中的更衣。",
+        "寝室的召唤检索效果合法可用时，先核对已有更衣；缺少可用更衣才检索更衣，已有更衣时比较检索整理补干扰，不机械重复拿更衣。",
         "更衣进入手卡后，再从合法候选中发动融合；素材选可用的半龙女仆和另一只5星以上龙族，优先保留后续资源。",
         "只有耀光在实际可选额外怪兽中、且素材合法时才选择耀光；完成后保留其干扰和下次准备阶段的续航。"
       ],
       "guards": [
-        "仅检索成功并拿到更衣后才能继续；被无效时重新规划。",
+        "融合前必须已有可用更衣；关键资源未到时重新规划。已有更衣时，可选的整理检索失败不否定现有融合资源。",
         "大龙不要为了无收益的手卡效果先丢掉；耀光需要两只合法素材。",
         "准备阶段复活与本回合融合是不同窗口；耀光换管家的可用性以服务器候选为准。"
       ],
@@ -234,14 +244,7 @@
               }
             ],
             "branches": [],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "obtain",
@@ -322,10 +325,20 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [521600384],
                 "when": {
-                  "all": []
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand",
+                      "grave"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
                 },
                 "confirm": {
                   "any": [
@@ -365,18 +378,22 @@
                   "changeover"
                 ],
                 "operation": "",
-                "source": [
-                  "chamber"
-                ],
-                "hints": [
-                  506
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
-                  "all": []
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand",
+                      "grave"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
                 },
                 "confirm": {
                   "cards": {
@@ -390,18 +407,13 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
               }
             ],
             "branches": [],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "recover",
@@ -478,9 +490,7 @@
                 "source": [],
                 "hints": [],
                 "locations": [],
-                "descriptions": [
-                  641760145
-                ],
+                "descriptions": [641760145],
                 "when": {
                   "all": []
                 },
@@ -506,15 +516,9 @@
                   "chamber"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  505
-                ],
-                "locations": [
-                  4
-                ],
+                "source": ["changeover"],
+                "hints": [505],
+                "locations": [4],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -531,7 +535,153 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [641760145],
+                "source_locations": [16],
+                "source_statuses": ["activating", "resolving"]
+              },
+              {
+                "kinds": [
+                  "select_effectyn",
+                  "chain_action"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [4],
+                "descriptions": [521600384],
+                "when": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "hand"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        },
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "grave"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tidying"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": true
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "tidying"
+                ],
+                "operation": "",
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
+                "descriptions": [],
+                "when": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "hand"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        },
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "grave"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tidying"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": true,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
               }
             ],
             "branches": [
@@ -558,14 +708,7 @@
                 "next": "backup"
               }
             ],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "fuse",
@@ -650,9 +793,7 @@
                 "source": [],
                 "hints": [],
                 "locations": [],
-                "descriptions": [
-                  641760144
-                ],
+                "descriptions": [641760144],
                 "when": {
                   "all": [
                     {
@@ -722,15 +863,9 @@
                   "sheou"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  509
-                ],
-                "locations": [
-                  64
-                ],
+                "source": ["changeover"],
+                "hints": [509],
+                "locations": [64],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -747,7 +882,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [641760144],
+                "source_locations": [8]
               },
               {
                 "kinds": [
@@ -763,16 +900,9 @@
                   "house"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  511
-                ],
-                "locations": [
-                  2,
-                  4
-                ],
+                "source": ["changeover"],
+                "hints": [511],
+                "locations": [2, 4],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -789,7 +919,152 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [641760144],
+                "source_locations": [8]
+              },
+              {
+                "kinds": [
+                  "select_effectyn",
+                  "chain_action"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [4],
+                "descriptions": [521600384],
+                "when": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "hand"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        },
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "grave"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tidying"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": true
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "tidying"
+                ],
+                "operation": "",
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
+                "descriptions": [],
+                "when": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "hand"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        },
+                        {
+                          "cards": {
+                            "refs": [
+                              "changeover"
+                            ],
+                            "zones": [
+                              "grave"
+                            ],
+                            "min": 1,
+                            "max": 100
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "tidying"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": true,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
               }
             ],
             "branches": [
@@ -839,14 +1114,7 @@
                 "next": "backup"
               }
             ],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "backup",
@@ -1076,14 +1344,7 @@
               }
             ],
             "branches": [],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "obtain",
@@ -1164,8 +1425,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [1415262928],
                 "when": {
                   "all": []
                 },
@@ -1207,15 +1468,9 @@
                   "changeover"
                 ],
                 "operation": "",
-                "source": [
-                  "parlor"
-                ],
-                "hints": [
-                  504
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["parlor"],
+                "hints": [504],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
                   "cards": {
@@ -1242,18 +1497,13 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [1415262928],
+                "source_locations": [4]
               }
             ],
             "branches": [],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "recover",
@@ -1330,9 +1580,7 @@
                 "source": [],
                 "hints": [],
                 "locations": [],
-                "descriptions": [
-                  641760145
-                ],
+                "descriptions": [641760145],
                 "when": {
                   "all": []
                 },
@@ -1358,15 +1606,9 @@
                   "parlor"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  505
-                ],
-                "locations": [
-                  4
-                ],
+                "source": ["changeover"],
+                "hints": [505],
+                "locations": [4],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -1383,7 +1625,10 @@
                     "max": 100
                   }
                 },
-                "optional": true
+                "optional": false,
+                "source_descriptions": [641760145],
+                "source_locations": [16],
+                "source_statuses": ["activating", "resolving"]
               },
               {
                 "kinds": [
@@ -1396,8 +1641,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [1415262928],
                 "when": {
                   "all": [
                     {
@@ -1464,15 +1709,9 @@
                   "tidying"
                 ],
                 "operation": "",
-                "source": [
-                  "parlor"
-                ],
-                "hints": [
-                  504
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["parlor"],
+                "hints": [504],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
                   "all": [
@@ -1530,7 +1769,9 @@
                     "max": 100
                   }
                 },
-                "optional": true
+                "optional": true,
+                "source_descriptions": [1415262928],
+                "source_locations": [4]
               }
             ],
             "branches": [
@@ -1557,14 +1798,7 @@
                 "next": "backup"
               }
             ],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "fuse",
@@ -1649,9 +1883,7 @@
                 "source": [],
                 "hints": [],
                 "locations": [],
-                "descriptions": [
-                  641760144
-                ],
+                "descriptions": [641760144],
                 "when": {
                   "all": [
                     {
@@ -1721,15 +1953,9 @@
                   "sheou"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  509
-                ],
-                "locations": [
-                  64
-                ],
+                "source": ["changeover"],
+                "hints": [509],
+                "locations": [64],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -1746,7 +1972,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [641760144],
+                "source_locations": [8]
               },
               {
                 "kinds": [
@@ -1762,16 +1990,9 @@
                   "house"
                 ],
                 "operation": "",
-                "source": [
-                  "changeover"
-                ],
-                "hints": [
-                  511
-                ],
-                "locations": [
-                  2,
-                  4
-                ],
+                "source": ["changeover"],
+                "hints": [511],
+                "locations": [2, 4],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -1788,7 +2009,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [641760144],
+                "source_locations": [8]
               },
               {
                 "kinds": [
@@ -1801,8 +2024,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [1415262928],
                 "when": {
                   "all": [
                     {
@@ -1869,15 +2092,9 @@
                   "tidying"
                 ],
                 "operation": "",
-                "source": [
-                  "parlor"
-                ],
-                "hints": [
-                  504
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["parlor"],
+                "hints": [504],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
                   "all": [
@@ -1935,7 +2152,9 @@
                     "max": 100
                   }
                 },
-                "optional": true
+                "optional": true,
+                "source_descriptions": [1415262928],
+                "source_locations": [4]
               }
             ],
             "branches": [
@@ -1985,14 +2204,7 @@
                 "next": "backup"
               }
             ],
-            "protect": [
-              "lorpar",
-              "ernus",
-              "nudyarl",
-              "tinkhec",
-              "cehrmba",
-              "house"
-            ]
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
           },
           {
             "id": "backup",
@@ -2269,8 +2481,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [521600384],
                 "when": {
                   "all": []
                 },
@@ -2296,15 +2508,9 @@
                   "tidying"
                 ],
                 "operation": "",
-                "source": [
-                  "chamber"
-                ],
-                "hints": [
-                  506
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -2321,7 +2527,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
               }
             ],
             "branches": [],
@@ -2593,8 +2801,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [210750017],
                 "when": {
                   "phases": [
                     8
@@ -2624,16 +2832,9 @@
                   "nudyarl"
                 ],
                 "operation": "",
-                "source": [
-                  "laundry"
-                ],
-                "hints": [
-                  509
-                ],
-                "locations": [
-                  2,
-                  16
-                ],
+                "source": ["laundry"],
+                "hints": [509],
+                "locations": [2, 16],
                 "descriptions": [],
                 "when": {
                   "phases": [
@@ -2653,7 +2854,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [210750017],
+                "source_locations": [4]
               }
             ],
             "branches": [],
@@ -2773,10 +2976,8 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [
-                  396785712
-                ],
+                "locations": [4],
+                "descriptions": [396785712],
                 "when": {
                   "all": []
                 },
@@ -2802,16 +3003,9 @@
                   "chamber"
                 ],
                 "operation": "",
-                "source": [
-                  "sheou"
-                ],
-                "hints": [
-                  509
-                ],
-                "locations": [
-                  2,
-                  16
-                ],
+                "source": ["sheou"],
+                "hints": [509],
+                "locations": [2, 16],
                 "descriptions": [],
                 "when": {
                   "all": []
@@ -2828,7 +3022,9 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [396785712],
+                "source_locations": [4]
               }
             ],
             "branches": [],
@@ -2836,7 +3032,64 @@
           },
           {
             "id": "followup",
-            "title": "寝室实际登场后按当前缺少的资源选择检索",
+            "title": "寝室实际登场后：缺少更衣则检索，已有更衣转为整理干扰",
+            "requires": {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "complete": {
+              "any": []
+            },
+            "next": "stop",
+            "on_blocked": "stop",
+            "actions": [],
+            "branches": [
+              {
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand",
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "next": "obtain-tidying"
+              },
+              {
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand",
+                      "grave"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                },
+                "next": "obtain-changeover"
+              }
+            ],
+            "protect": []
+          },
+          {
+            "id": "obtain-changeover",
+            "title": "寝室检索更衣作为后续融合资源",
             "requires": {
               "cards": {
                 "refs": [
@@ -2852,7 +3105,119 @@
             "complete": {
               "cards": {
                 "refs": [
-                  "changeover",
+                  "changeover"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "next": "done",
+            "on_blocked": "stop",
+            "actions": [
+              {
+                "kinds": [
+                  "select_effectyn",
+                  "chain_action"
+                ],
+                "cards": [
+                  "chamber"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [4],
+                "descriptions": [521600384],
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "changeover"
+                ],
+                "operation": "",
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
+                "descriptions": [],
+                "when": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 0,
+                    "max": 0
+                  }
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "changeover"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
+              }
+            ],
+            "branches": [],
+            "protect": []
+          },
+          {
+            "id": "obtain-tidying",
+            "title": "寝室检索整理补充干扰；已有更衣不重复检索",
+            "requires": {
+              "cards": {
+                "refs": [
+                  "chamber"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "complete": {
+              "cards": {
+                "refs": [
                   "tidying"
                 ],
                 "zones": [
@@ -2876,52 +3241,15 @@
                 "operation": "Activate",
                 "source": [],
                 "hints": [],
-                "locations": [],
-                "descriptions": [],
+                "locations": [4],
+                "descriptions": [521600384],
                 "when": {
-                  "all": []
-                },
-                "confirm": {
                   "cards": {
                     "refs": [
-                      "changeover",
                       "tidying"
                     ],
                     "zones": [
                       "hand"
-                    ],
-                    "min": 1,
-                    "max": 100
-                  }
-                },
-                "optional": false
-              },
-              {
-                "kinds": [
-                  "select_card"
-                ],
-                "cards": [
-                  "changeover"
-                ],
-                "operation": "",
-                "source": [
-                  "chamber"
-                ],
-                "hints": [
-                  506
-                ],
-                "locations": [
-                  1
-                ],
-                "descriptions": [],
-                "when": {
-                  "cards": {
-                    "refs": [
-                      "changeover"
-                    ],
-                    "zones": [
-                      "hand",
-                      "grave"
                     ],
                     "min": 0,
                     "max": 0
@@ -2930,7 +3258,6 @@
                 "confirm": {
                   "cards": {
                     "refs": [
-                      "changeover",
                       "tidying"
                     ],
                     "zones": [
@@ -2950,33 +3277,25 @@
                   "tidying"
                 ],
                 "operation": "",
-                "source": [
-                  "chamber"
-                ],
-                "hints": [
-                  506
-                ],
-                "locations": [
-                  1
-                ],
+                "source": ["chamber"],
+                "hints": [506],
+                "locations": [1],
                 "descriptions": [],
                 "when": {
                   "cards": {
                     "refs": [
-                      "changeover"
+                      "tidying"
                     ],
                     "zones": [
-                      "hand",
-                      "grave"
+                      "hand"
                     ],
-                    "min": 1,
-                    "max": 100
+                    "min": 0,
+                    "max": 0
                   }
                 },
                 "confirm": {
                   "cards": {
                     "refs": [
-                      "changeover",
                       "tidying"
                     ],
                     "zones": [
@@ -2986,11 +3305,1038 @@
                     "max": 100
                   }
                 },
-                "optional": false
+                "optional": false,
+                "source_descriptions": [521600384],
+                "source_locations": [4]
               }
             ],
             "branches": [],
             "protect": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "hospitality-recover",
+      "title": "盛情补点：手卡或墓地的小龙登场后重评展开",
+      "priority": 120,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "hospitality",
+            "hospitality_alt"
+          ],
+          "zones": [
+            "hand",
+            "my_spell"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "chamber",
+            "parlor"
+          ],
+          "zones": [
+            "hand",
+            "grave_mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "hospitality",
+        "hospitality_alt",
+        "chamber",
+        "parlor",
+        "lorpar",
+        "ernus",
+        "nudyarl",
+        "tinkhec",
+        "cehrmba",
+        "house",
+        "changeover",
+        "tidying"
+      ],
+      "steps": [
+        "从已知手卡或墓地比较寝室、客厅，只有当前合法候选允许盛情发动才建议使用。",
+        "先确认小龙实际守备表示登场；盛情后续可选堆墓须满足同属性、不同等级且服务器给出合法候选，不能把整理等魔陷当作其堆墓对象。",
+        "观察到寝室或客厅登场后本恢复检查点完成；实际可用的寝室检索、客厅送墓与更衣融合由各自路线按最新资源重新匹配。",
+        "连锁结束仍未观察到小龙则停止本恢复路线，保留其他可用计划，不宣称必然被无效，也不重复花费已消耗的资源。"
+      ],
+      "guards": [
+        "盛情一回合只能发动一张；原卡与异画属于同名卡，不是两次机会。",
+        "仅恢复小龙，不强制后续堆墓；公开脚本的发动description为0，不得把可选堆墓询问混成另一次发动。",
+        "当前仅覆盖怪兽区尚无寝室/客厅的恢复；已有小龙再拉第二只不由此路线建议，避免把旧怪兽误当新苏生。",
+        "卡在手或墓地不代表效果能发动；必须匹配当前合法选项、来源效果与区域。隐去身份或只给区域数量时不推定资源可用。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14766&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14763&request_locale=en"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand",
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "any": [
+                {
+                  "cards": {
+                    "refs": [
+                      "hospitality",
+                      "hospitality_alt"
+                    ],
+                    "zones": [
+                      "hand",
+                      "spell"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "chain_empty": false
+                }
+              ]
+            }
+          ]
+        },
+        "start": "restore",
+        "nodes": [
+          {
+            "id": "restore",
+            "title": "等待小龙实际登场，再按现有资源比较检索、堆墓或更衣融合",
+            "requires": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand",
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "hospitality",
+                  "hospitality_alt"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [0],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand",
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "hospitality",
+                          "hospitality_alt"
+                        ],
+                        "zones": [
+                          "hand",
+                          "spell"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "chamber",
+                  "parlor"
+                ],
+                "operation": "",
+                "source": ["hospitality", "hospitality_alt"],
+                "hints": [509],
+                "locations": [2, 16],
+                "descriptions": [],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand",
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [0],
+                "source_locations": [8]
+              }
+            ],
+            "branches": [],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tidying-recover",
+      "title": "墓地整理续展：苏生小龙后接续检索或融合",
+      "priority": 115,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card"
+      ],
+      "turn_player": "either",
+      "phases": [
+        1,
+        2,
+        4,
+        8,
+        128,
+        256,
+        512
+      ],
+      "entry": [
+        {
+          "cards": [
+            "tidying"
+          ],
+          "zones": [
+            "grave_mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "chamber",
+            "parlor"
+          ],
+          "zones": [
+            "hand",
+            "grave_mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "tidying",
+        "chamber",
+        "parlor",
+        "lorpar",
+        "ernus",
+        "nudyarl",
+        "tinkhec",
+        "cehrmba",
+        "house",
+        "changeover"
+      ],
+      "steps": [
+        "只有整理实际在墓地且本题合法提供墓地效果时，才考虑除外整理恢复手卡或墓地的小龙。",
+        "墓地除外是发动代价；即使整理已除外也不代表苏生成功。选择苏生发生在效果处理中，不是发动时取对象。",
+        "观察到寝室或客厅登场后本恢复检查点完成；实际可用的寝室检索、客厅送墓与更衣融合由各自路线按最新资源重新匹配。",
+        "连锁结束仍未观察到小龙则停止本恢复路线，保留其他可用计划，不宣称必然被无效，也不重复花费已消耗的资源。"
+      ],
+      "guards": [
+        "整理的场上回手和墓地苏生一回合只能使用其中一个一次，以当前候选为准。",
+        "用整理苏生的怪兽在结束阶段回手；若要用作融合素材需重新核对窗口、素材及更衣，不把它视为永久终场。",
+        "当前仅覆盖怪兽区尚无寝室/客厅的恢复；已有小龙再拉第二只不由此路线建议，避免把旧怪兽误当新苏生。",
+        "卡在手或墓地不代表效果能发动；必须匹配当前合法选项、来源效果与区域。隐去身份或只给区域数量时不推定资源可用。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15311&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14763&request_locale=en"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand",
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "any": [
+                {
+                  "cards": {
+                    "refs": [
+                      "tidying"
+                    ],
+                    "zones": [
+                      "grave"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "chain_empty": false
+                }
+              ]
+            }
+          ]
+        },
+        "start": "restore",
+        "nodes": [
+          {
+            "id": "restore",
+            "title": "等待小龙实际登场，再按现有资源比较检索、堆墓或更衣融合",
+            "requires": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand",
+                  "grave"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "tidying"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [918658929],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand",
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "chain_action",
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "tidying"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [16],
+                "descriptions": [918658929],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand",
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "tidying"
+                        ],
+                        "zones": [
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "chamber",
+                  "parlor"
+                ],
+                "operation": "",
+                "source": ["tidying"],
+                "hints": [509],
+                "locations": [2, 16],
+                "descriptions": [],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand",
+                          "grave"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [918658929],
+                "source_locations": [16]
+              }
+            ],
+            "branches": [],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": ["lorpar", "ernus", "nudyarl", "tinkhec", "cehrmba", "house"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ernus-extend",
+      "title": "地慈手效补点：消耗地慈后只从手卡特召小龙",
+      "priority": 110,
+      "kinds": [
+        "idle_action",
+        "chain_action",
+        "select_effectyn",
+        "select_card"
+      ],
+      "turn_player": "either",
+      "phases": [
+        1,
+        2,
+        4,
+        8,
+        128,
+        256,
+        512
+      ],
+      "entry": [
+        {
+          "cards": [
+            "ernus"
+          ],
+          "zones": [
+            "hand"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "chamber",
+            "parlor"
+          ],
+          "zones": [
+            "hand"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "ernus",
+        "chamber",
+        "parlor",
+        "lorpar",
+        "nudyarl",
+        "tinkhec",
+        "cehrmba",
+        "house",
+        "changeover",
+        "tidying"
+      ],
+      "steps": [
+        "只有地慈和寝室或客厅都明确在手卡，且手卡效果合法可用时，才比较丢弃地慈补点。",
+        "结算只能从手卡特殊召唤4星以下半龙女仆，不能选择墓地小龙；先观察被选小龙真正上场。",
+        "观察到寝室或客厅登场后本恢复检查点完成；实际可用的寝室检索、客厅送墓与更衣融合由各自路线按最新资源重新匹配。",
+        "连锁结束仍未观察到小龙则停止本恢复路线，保留其他可用计划，不宣称必然被无效，也不重复花费已消耗的资源。"
+      ],
+      "guards": [
+        "丢弃地慈消耗一只大龙；若它是唯一耀光大龙素材，不能同时把它计入后续融合素材。",
+        "地慈手效与战阶结束回手特召是不同效果；此路线不覆盖后者，也不把墓地复活套到手效。",
+        "当前仅覆盖怪兽区尚无寝室/客厅的恢复；已有小龙再拉第二只不由此路线建议，避免把旧怪兽误当新苏生。",
+        "卡在手或墓地不代表效果能发动；必须匹配当前合法选项、来源效果与区域。隐去身份或只给区域数量时不推定资源可用。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14758&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=15012&request_locale=en",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=14763&request_locale=en"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "any": [
+                {
+                  "cards": {
+                    "refs": [
+                      "ernus"
+                    ],
+                    "zones": [
+                      "hand"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                {
+                  "chain_empty": false
+                }
+              ]
+            }
+          ]
+        },
+        "start": "restore",
+        "nodes": [
+          {
+            "id": "restore",
+            "title": "等待小龙实际登场，再按现有资源比较检索、堆墓或更衣融合",
+            "requires": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "hand"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "ernus"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [1228524448],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "ernus"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "chain_action",
+                  "select_effectyn"
+                ],
+                "cards": [
+                  "ernus"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [2],
+                "descriptions": [1228524448],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "ernus"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "chamber",
+                  "parlor"
+                ],
+                "operation": "",
+                "source": ["ernus"],
+                "hints": [509],
+                "locations": [2],
+                "descriptions": [],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 0,
+                        "max": 0
+                      }
+                    },
+                    {
+                      "cards": {
+                        "refs": [
+                          "chamber",
+                          "parlor"
+                        ],
+                        "zones": [
+                          "hand"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "chamber",
+                      "parlor"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [1228524448],
+                "source_locations": [2]
+              }
+            ],
+            "branches": [],
+            "next": "done",
+            "on_blocked": "stop",
+            "protect": ["lorpar", "nudyarl", "tinkhec", "cehrmba", "house"]
           }
         ]
       }

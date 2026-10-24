@@ -11,6 +11,7 @@ import json
 import re
 
 from .activation_context import activation_options
+from .board_state import ZONE_LOCATIONS
 from .selection_context import candidates, integer, source
 
 ZONES = {"hand", "monster", "spell", "grave", "banished"}
@@ -86,16 +87,29 @@ def validate_plan(plan, refs):
         if not isinstance(node["actions"], list) or len(node["actions"]) > 12:
             raise ValueError("路线动作数量无效")
         for action in node["actions"]:
-            _exact(action, {"kinds", "cards", "operation", "source", "hints", "locations", "descriptions", "when", "confirm", "optional"})
+            required = {"kinds", "cards", "operation", "source", "hints", "locations", "descriptions", "when", "confirm", "optional"}
+            extensions = {"source_descriptions", "source_statuses", "source_locations"}
+            if not isinstance(action, dict) or not required <= action.keys() or action.keys() - required - extensions:
+                raise ValueError("路线动作字段缺失或含未知字段")
             if type(action["optional"]) is not bool:
                 raise ValueError("可选资源动作必须为布尔值")
             _refs(action["kinds"], KINDS); _refs(action["cards"], refs)
             _refs(action["source"], refs, empty=True)
             _refs(action["locations"], {1, 2, 4, 8, 16, 32, 64}, empty=True)
-            for key in ("hints", "descriptions"):
-                if not isinstance(action[key], list) or len(action[key]) > 8:
+            for key in ("hints", "descriptions", "source_descriptions"):
+                values = action.get(key, [])
+                if not isinstance(values, list) or len(values) > 8:
                     raise ValueError("路线动作数字列表无效")
-                for item in action[key]:_number(item, -1, 2**31-1)
+                for item in values:_number(item, -1, 2**31-1)
+            if extensions & action.keys():
+                if action["kinds"] != ["select_card"] or not action["source"]:
+                    raise ValueError("来源约束仅用于明确来源的选卡动作")
+                if "source_statuses" in action:
+                    _refs(action["source_statuses"], {"resolving", "activating"})
+                    if "activating" in action["source_statuses"] and (not action.get("source_descriptions") or not action.get("source_locations")):
+                        raise ValueError("发动手续选卡必须绑定来源效果和来源区域")
+                if "source_locations" in action:
+                    _refs(action["source_locations"], {1, 2, 4, 8, 16, 32, 64})
             if action["operation"] not in OPERATIONS:
                 raise ValueError("未知路线动作类型")
             if "select_card" in action["kinds"] and (not action["source"] or not action["hints"] or not action["locations"]):
@@ -157,11 +171,11 @@ def legal_actions(question):
         for line in question.get("action_card","").splitlines():
             parts=line.split(';')
             if len(parts)==4 and parts[0] in menu:
-                result.append({"index":parts[0],"code":integer(parts[1],0),"operation":parts[2],"description":integer(parts[3]),"controller":0,"location":None})
+                result.append({"index":parts[0],"code":integer(parts[1],0),"operation":parts[2],"description":integer(parts[3]),"controller":0,"location":None,"sequence":None})
         return result
     if kind=="chain_action":return [{**v,"operation":"Activate"} for v in activation_options(question) if v["index"] in menu]
     if kind=="select_effectyn":
-        return [{"index":"1","code":integer(question.get("card"),0),"operation":"Activate","description":integer(question.get("effect_description")),"controller":integer(question.get("effect_player")),"location":integer(question.get("effect_location"))}] if "1" in menu else []
+        return [{"index":"1","code":integer(question.get("card"),0),"operation":"Activate","description":integer(question.get("effect_description")),"controller":integer(question.get("effect_player")),"location":integer(question.get("effect_location")),"sequence":integer(question.get("effect_sequence"))}] if "1" in menu else []
     if kind=="select_card":return [{**v,"index":str(v["index"]),"operation":"","description":None} for v in candidates(question) if str(v["index"]) in menu]
     return []
 
@@ -174,8 +188,27 @@ def matches(action, candidate, question, state):
     if action["hints"] and integer(question.get("hint")) not in action["hints"]:return False
     if action["source"]:
         src=source(question)
-        if src["status"]!="resolving" or src["player"]!=0 or src["card"] not in action["source"]:return False
+        if src["status"] not in action.get("source_statuses", ["resolving"]) or src["player"]!=0 or src["card"] not in action["source"]:return False
+        if action.get("source_descriptions") and src["description"] not in action["source_descriptions"]:return False
+        if action.get("source_locations") and src["location"] not in action["source_locations"]:return False
     return condition(action["when"],state) is True
+
+
+def _effect_identity(question, candidate):
+    if question.get("kind") == "select_card":
+        src = source(question)
+        return {"card":src["card"], "description":src["description"], "location":src["location"],
+                "chain_index":src["chain_index"], "sequence":None}
+    return {"card":candidate["code"], "description":candidate.get("description"),
+            "location":candidate.get("location"), "sequence":candidate.get("sequence"), "chain_index":None}
+
+
+def _same_effect(previous, current):
+    # A card ID alone cannot join two questions: one card may have several effects.
+    if previous.get("card") != current.get("card") or previous.get("description") is None or current.get("description") is None:
+        return False
+    return all(previous.get(key) is None or current.get(key) is None or previous[key] == current[key]
+               for key in ("description", "location", "sequence", "chain_index"))
 
 
 class ComboRouteEngine:
@@ -197,6 +230,7 @@ class ComboRouteEngine:
         self.comparison_candidates=[];self.selected_plan=None
         self.selection_source=None;self.reevaluation_reason=reason if previous_plan else None
         self._question_id=None
+        self._last_chain_end=0
         if previous_plan:self._note("plan_reevaluation",route=previous_plan["route"],reason=reason)
 
     def _note(self, event, **values):
@@ -239,6 +273,7 @@ class ComboRouteEngine:
             card=event.get("card",{})
             if event["turn"]==self.turn and event["kind"]=="chain_activated" and event["player"]==0 and card.get("known"):
                 key=str(card["code"]);self.activations[key]=self.activations.get(key,0)+1
+            if event["kind"] == "chain_end":self._last_chain_end=event["seq"]
         for player in state["players"]:
             if player["side"]==0:
                 self.names.update({c["code"]:c.get("name","") for cards in player["zones"].values() for c in cards if c["known"]})
@@ -248,7 +283,17 @@ class ComboRouteEngine:
                 self._note("checkpoint_observed",route=pending["route"],node=pending["node"],question_id=pending["question_id"])
                 self.pending=None
             else:
-                activations=[e["seq"] for e in events if e["kind"]=="chain_activated" and e["player"]==0 and e.get("card",{}).get("code")==pending["source"]]
+                identity = pending.get("effect_identity", {})
+                chain_matches = [(i, item) for i, item in enumerate(state["chain"], 1)
+                                 if item["player"] == 0 and item["code"] == pending["source"]
+                                 and all(identity.get(k) is None or identity[k] == item[k] for k in ("description", "location", "sequence"))
+                                 and (identity.get("chain_index") is None or identity["chain_index"] == i)]
+                if len(chain_matches) == 1:
+                    identity["chain_index"] = chain_matches[0][0]
+                activations=[e["seq"] for e in events if e["kind"]=="chain_activated" and e["player"]==0 and e.get("card",{}).get("code")==pending["source"]
+                             and (not state["chain"] or len(chain_matches) == 1)
+                             and (identity.get("location") is None or identity["location"] == ZONE_LOCATIONS.get(e.get("card", {}).get("zone")))
+                             and (identity.get("sequence") is None or identity["sequence"] == e.get("card", {}).get("sequence"))]
                 if activations:pending["activation_seq"]=max(activations)
                 if not pending["history_gap"] and state["chain_depth"]==0 and pending["activation_seq"] is not None and any(e["kind"]=="chain_end" and e["seq"]>pending["activation_seq"] for e in events):
                     if not pending["optional"]:
@@ -440,12 +485,24 @@ class ComboRouteEngine:
         matched=[c for c in self.recommendations if candidate and c["route"]==candidate["route"] and c["index"] in chosen]
         if matched:
             src=source(question)["card"] if question.get("kind")=="select_card" else matched[0]["code"]
+            identity = _effect_identity(question, matched[0])
+            previous = self.pending
+            continuation = bool(previous and question.get("kind") == "select_card"
+                                and previous["route"] == candidate["route"] and previous["node"] == candidate["node"]
+                                and previous.get("chain_epoch") == self._last_chain_end
+                                and _same_effect(previous.get("effect_identity", {}), identity))
+            if continuation:
+                identity = {key: value if value is not None else previous["effect_identity"].get(key)
+                            for key, value in identity.items()}
             expected=[]
             for item in matched:
                 if item["expected"] not in expected:expected.append(item["expected"])
             self.pending={"route":candidate["route"],"node":candidate["node"],"goal":candidate["checkpoint"],
                           "question_id":question.get("id"),"expected":expected[0] if len(expected)==1 else {"all":expected},
-                          "optional":all(c["optional"] for c in matched),"source":src,"activation_seq":None,"history_gap":False,
+                          "optional":all(c["optional"] for c in matched),"source":src,
+                          "effect_identity":identity,"chain_epoch":self._last_chain_end,
+                          "activation_seq":previous["activation_seq"] if continuation else None,
+                          "history_gap":previous["history_gap"] if continuation else False,
                           "intent_source":"explicit_model_plan" if explicit else "retained_model_plan" if retained else "action_match_only"}
             self.status="awaiting_confirmation"
         elif self.recommendations:

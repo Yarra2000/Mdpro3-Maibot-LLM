@@ -10,12 +10,13 @@ import re
 import sqlite3
 
 from .cards import CardDatabase, CardDatabaseError, CardDetail
+from .board_state import parse_board_state
 from .combo_routes import compile_plan, validate_plan
 
 
 _KEY = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _HASH = re.compile(r"^[a-f0-9]{64}$")
-_ZONES = {"hand", "mine", "my_spell"}
+_ZONES = {"hand", "mine", "my_spell", "grave_mine"}
 _KINDS = {"idle_action", "select_card", "select_option", "select_yesno", "select_effectyn", "chain_choice", "chain_action", "sort_chain", "negate_gate", "battle_action", "select_sum"}
 _PHASES = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
 _PHASE_TEXT = {str(value) for value in _PHASES}
@@ -197,11 +198,21 @@ class ComboKnowledge:
         if phase not in _PHASE_TEXT or player not in ("0", "1"):
             return "", ()
         zones = {}
+        state = None
+        if "state" in question:
+            try:
+                state = parse_board_state(question["state"]).data
+            except (ValueError, TypeError, KeyError, UnicodeError):
+                return "", ()
         for zone in _ZONES:
+            if zone == "grave_mine" and state is not None:
+                zones[zone] = [card["code"] for card in state["players"][0]["zones"]["grave"] if card["known"]]
+                continue
             known = []
             for line in str(question.get(zone, "")).splitlines()[:80]:
-                code = line.partition(";")[0].strip()
-                if code.isascii() and code.isdecimal() and len(code) <= 10 and int(code) > 0:
+                code, separator, _ = line.partition(";")
+                code = code.strip()
+                if separator and code.isascii() and code.isdecimal() and len(code) <= 10 and int(code) > 0:
                     known.append(int(code))
             zones[zone] = known
         header = (

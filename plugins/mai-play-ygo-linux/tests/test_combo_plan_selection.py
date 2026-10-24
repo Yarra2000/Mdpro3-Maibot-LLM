@@ -167,7 +167,7 @@ def test_unrelated_response_window_retains_intent_but_has_no_forced_action():
 
 def test_required_checkpoint_failure_offers_backup_for_a_new_model_choice():
     engine=ComboRouteEngine(book())
-    q={'id':'1','kind':'select_effectyn','card':str(CODES['chamber']),'effect_player':'0','effect_location':'4','option':'1;发动\n2;不发动'}
+    q={'id':'1','kind':'select_effectyn','card':str(CODES['chamber']),'effect_description':str(CODES['chamber']*16),'effect_player':'0','effect_location':'4','option':'1;发动\n2;不发动'}
     engine.render(q,board(hand=['tinkhec','tidying'],monster=['chamber']))
     engine.record(q,'1',plan_id=CHAMBER)
     events=[{'seq':1,'turn':1,'phase':4,'kind':'chain_activated','player':0,'card':card('chamber','monster')},

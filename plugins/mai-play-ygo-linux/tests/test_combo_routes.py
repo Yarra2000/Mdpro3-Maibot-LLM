@@ -47,8 +47,12 @@ def idle(qid='1',action='Summon',name='chamber',index=7,desc=0):
 
 
 def select(name,source='chamber',hint=506,location=1,index=4):
+    offset = 1 if source == 'laundry' or source == 'changeover' and hint == 505 or source == 'tidying' else 0
+    source_location = 16 if source == 'tidying' or source == 'changeover' and hint == 505 else 8 if source == 'changeover' else 4
     return {'id':'2','kind':'select_card','hint':str(hint),'min':'1','max':'1','option':f'{index};{CODES[name]};任意显示名;0;0;0;{location};0',
-            'selection_source_status':'resolving','selection_source_card':str(CODES[source]),'selection_source_player':'0'}
+            'selection_source_status':'resolving','selection_source_card':str(CODES[source]),'selection_source_player':'0',
+            'selection_source_description':str(CODES[source]*16+offset),'selection_source_location':str(source_location),
+            'selection_source_chain_index':'1'}
 
 
 def test_written_answer_does_not_complete_step_and_real_board_does():
@@ -113,7 +117,7 @@ def test_existing_tidying_in_grave_does_not_trigger_duplicate_dump():
 
 
 def test_observed_failed_checkpoint_branches_to_set_existing_trap():
-    engine=ComboRouteEngine(book());q={'id':'1','kind':'select_effectyn','card':str(CODES['chamber']),'effect_player':'0','effect_location':'4','option':'1;发动\n2;不发动'}
+    engine=ComboRouteEngine(book());q={'id':'1','kind':'select_effectyn','card':str(CODES['chamber']),'effect_description':str(CODES['chamber']*16),'effect_player':'0','effect_location':'4','option':'1;发动\n2;不发动'}
     state=board(hand=['tinkhec','tidying'],monster=['chamber']);engine.render(q,state);engine.record(q,'1')
     events=[{'seq':1,'turn':1,'phase':4,'kind':'chain_activated','player':0,'card':card('chamber','monster')}, {'seq':2,'turn':1,'phase':4,'kind':'chain_end','player':-1}]
     nextq=idle('2','SetSpell','tidying',8)
@@ -219,6 +223,36 @@ def test_bad_plans_rejected(mutation):
         node['requires']=value
     else:plan['nodes'][1]['actions'][-1]['source']=[]
     with pytest.raises(ValueError):validate_document(document)
+
+
+@pytest.mark.parametrize('mutation', ['unknown_field', 'unknown_status', 'missing_description', 'missing_location', 'non_selection'])
+def test_activating_source_constraints_require_explicit_effect_and_location(mutation):
+    document=copy.deepcopy(PROFILE)
+    node=next(n for n in document['recipes'][0]['plan']['nodes'] if n['id']=='recover')
+    action=next(a for a in node['actions'] if a['kinds']==['select_card'])
+    if mutation=='unknown_field':action['source_python']='unsafe'
+    elif mutation=='unknown_status':action['source_statuses']=['last_summon']
+    elif mutation=='missing_description':action['source_descriptions']=[]
+    elif mutation=='missing_location':action.pop('source_locations')
+    else:action['kinds']=['idle_action']
+    with pytest.raises(ValueError):validate_document(document)
+
+
+def test_old_profiles_without_source_extensions_keep_resolving_only_semantics():
+    document=copy.deepcopy(PROFILE)
+    for recipe in document['recipes']:
+        for node in recipe['plan']['nodes']:
+            for action in node['actions']:
+                for field in ('source_descriptions', 'source_statuses', 'source_locations'):
+                    action.pop(field, None)
+    engine=ComboRouteEngine(book(document));q=select('changeover')
+    state=board(hand=['tinkhec'],monster=['chamber'])
+    q.pop('selection_source_description');q.pop('selection_source_location')
+    engine.render(q,state)
+    assert engine.recommendations
+    q.update(selection_source_status='activating',selection_source_location='4')
+    engine.render(q,state)
+    assert not engine.recommendations
 
 
 async def test_real_bridge_routes_in_prompt_and_saved_history(tmp_path):
