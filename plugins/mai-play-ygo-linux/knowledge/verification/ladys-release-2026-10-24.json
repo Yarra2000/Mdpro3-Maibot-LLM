@@ -1,0 +1,73 @@
+{
+  "status": "deployed_and_verified",
+  "version": "1.2.35",
+  "runtime_commit": "3e107470e73bc4388b7fa87f0142beecb73c2554",
+  "previous_version": "1.2.34",
+  "previous_runtime_commit": "a8a75ce329bc8a83717c1192331c82f14b66749a",
+  "previous_github_backup_ref": "backup/before-ladys-maid-combo-v135-20261024",
+  "github_release_branch": "release/1.2.35-ladys-maid-combo",
+  "verified_at_utc": "2026-10-24T12:20:24.714396+00:00",
+  "production_backup": "/data/MaiBot/backups/xiaolan-ladys-combo-20261024T121716Z",
+  "host": {
+    "version": "1.2.35",
+    "host_loaded_new_schema": true,
+    "loaded": true,
+    "enabled": true,
+    "webui_healthy": true,
+    "coaching_storage_ready": true
+  },
+  "dll_sha256": "bd6a24d00481e8a4436d485239254649eaae0a7fa47cc51e07dc0842b527cd53",
+  "pdb_sha256": "eee203603755a82d574dc82286d770fcca2dd4eb73033dc8f3ce59e012615f58",
+  "card_database_sha256": {
+    "clients/windbot-0x1362/cards.cdb": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "clients/windbot/cards.cdb": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "clients/ygopro/cards.cdb": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400"
+  },
+  "config_and_unlisted_files_unchanged": true,
+  "combo_enabled": true,
+  "route_tracking_enabled": true,
+  "loaded_recipe_count": 11,
+  "new_routes": [
+    "dragonmaid-ladys/droll-talents-hand-check",
+    "dragonmaid-ladys/kitchen-cehrmba-ladys",
+    "dragonmaid-ladys/ladys-droll-finish",
+    "dragonmaid-ladys/ladys-unlocked-finish",
+    "dragonmaid-ladys/standby-ladys-house",
+    "dragonmaid-ladys/standby-sheou-chamber"
+  ],
+  "native_tests": 1251,
+  "native_skips": 0,
+  "local_targeted_tests": 196,
+  "real_engine_cases": 3,
+  "real_engine_player_answers": 131,
+  "real_engine_state_snapshots": 134,
+  "real_engine_summary": "ladys-real-engine-2026-10-24.json",
+  "actual_dll_contract_questions": 45,
+  "release_scope": "Retains concurrent 1.2.34 lookup changes; only reviewed runtime files plus DLL/PDB changed. Offline test tools remain in Git, preserving older production copies.",
+  "validation_limit": "Deterministic real-engine fixtures validate route legality and actual prompts, not autonomous model win rate.",
+  "native_evidence_sha256": {
+    "candidate-result.json": "01b7875a71d2811f8d965883f3f029c1c02d892ccaf3b990e07f0c41b0f8d843",
+    "native-tests.xml": "dc10206ca93d11e25c29c3c70b881672bc2337a06632cb9104dedc642c9e6199",
+    "container.log": "53f62b3918499a0484ab9a629914dd9b9ec6aa603b05145c772ca46e24d1edf0"
+  },
+  "receipt_sha256": "8a745b8acaf9da627d8da5bd96876a6e9c7352930a4d493057f5851056fc9f4a",
+  "deployed_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "_manifest.json",
+    "clients/windbot-0x1362/WindBot.dll",
+    "clients/windbot-0x1362/WindBot.pdb",
+    "dependency-notes/ladys-turn-facts-build-2026-10-24.json",
+    "duel/board_state.py",
+    "duel/combo_routes.py",
+    "duel/decision_review.py",
+    "executors/public-board-snapshot-manifest.json",
+    "executors/public-board-snapshot.patch",
+    "knowledge/README.md",
+    "knowledge/ROUTES.md",
+    "knowledge/dragonmaid-ladys.json",
+    "knowledge/dragonmaid-ladys.md",
+    "knowledge/schema/combo-knowledge.schema.json",
+    "knowledge/verification/ladys-real-engine-2026-10-24.json"
+  ]
+}
