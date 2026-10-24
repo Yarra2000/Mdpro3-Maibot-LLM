@@ -380,6 +380,14 @@ class CoachingStore:
         except (ValueError, TypeError, KeyError, UnicodeError):
             return (), ()
         with self._connect() as conn:
+            # Check the full active scope before limiting prompt examples. An
+            # older contradictory lesson must not disappear behind newer rows.
+            # Both reads share one snapshot if teaching arrives concurrently.
+            conn.execute("BEGIN")
+            targets = conn.execute("SELECT DISTINCT target FROM human_coaching WHERE stream_id=? AND fingerprint=? AND guard=? AND status='active' LIMIT 2",
+                                   (str(stream_id), str(fingerprint), guard)).fetchall()
+            if len(targets) > 1:
+                return (), ()
             rows = conn.execute("SELECT * FROM human_coaching WHERE stream_id=? AND fingerprint=? AND guard=? AND status='active' ORDER BY created_at DESC,id DESC LIMIT 12",
                                 (str(stream_id), str(fingerprint), guard)).fetchall()
         mapped = []
