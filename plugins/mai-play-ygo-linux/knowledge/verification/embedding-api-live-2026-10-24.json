@@ -1,0 +1,720 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "runtime_gate_failed_not_deployed",
+  "code_commit": "7d855f1094a3a4ab60f346f182b513ab2983fcb7",
+  "embedding_model": "Qwen/Qwen3-Embedding-8B",
+  "embedding_provider": "SiliconFlow",
+  "configuration_source": "Existing MaiBot model_task_config.embedding; mounted read-only in an isolated container",
+  "call_counts": {
+    "maximum_embedding_http_calls": 160,
+    "actual_embedding_http_calls": 69,
+    "original_test_calls": 40,
+    "diagnostic_calls": 29,
+    "embedding_failures": 0,
+    "chat_model_calls": 0,
+    "retry": false
+  },
+  "original_default_runtime_test": {
+    "embedding_provider": "maibot adapter with serial SDK-shaped callback and real HTTP",
+    "settings": {
+      "warmup_budget_seconds": 30,
+      "query_timeout_seconds": 2,
+      "decision_wait_ms": 400
+    },
+    "http_latency": {
+      "count": 40,
+      "min_ms": 278.49960420280695,
+      "median_ms": 783.7634345050901,
+      "mean_ms": 1514.6115330280736,
+      "p95_ms": 3629.7701708972454,
+      "max_ms": 6710.441834758967
+    },
+    "calls_per_stage": {
+      "accuracy": 21,
+      "runtime_warmup": 19
+    },
+    "actual_hybrid_retrieval_cases": 0,
+    "runtime_modes": {
+      "lexical": 16
+    },
+    "interpretation": "Both serial prewarms exceeded 30s. Provider stopped further requests; scores were lexical fallback, not Qwen semantic quality.",
+    "gates": {
+      "accuracy_passed": false,
+      "runtime_passed": false,
+      "ready_for_chat_comparison": false,
+      "deployed": false
+    }
+  },
+  "relaxed_diagnostic": {
+    "settings": {
+      "model": "Qwen/Qwen3-Embedding-8B",
+      "provider": "SiliconFlow",
+      "prior_http_calls": 40,
+      "maximum_additional_calls": 120,
+      "timeout_seconds": 15,
+      "document_batch_size": 16,
+      "runtime_source": "unchanged candidate OpenAICompatibleEmbeddingProvider + HybridRetriever",
+      "scope": "Diagnostic semantic ranking only; no host SDK30s warmup or400ms decision deadline",
+      "gate": "All27 actuallyhybrid, top1andrecall nondecreasing vs lexical andone strictlyimproves, unsafe0",
+      "chat_calls": 0,
+      "deployed": false,
+      "corpus_sha256": "bc45eed8ab862643f64822d3828e6c235638559662b7482eb0aa83fdda8b801a",
+      "harness_sha256": "a7f212c49790b79ea5702d3b2ecebc4eeb7f7bf6c394c64bd055c35a295dea4e"
+    },
+    "summary": {
+      "actual_hybrid": 27,
+      "query_cache_hits": 0,
+      "top1_correct": 24,
+      "metrics": {
+        "count": 27,
+        "top1_accuracy": 0.8888888888888888,
+        "recall_at_3": 1.0,
+        "unsafe_case_rate_at_3": 0.0,
+        "unsafe_hit_count_at_3": 0,
+        "latency_ms": {
+          "mean": 2131.512592063734,
+          "median": 1238.101655151695,
+          "p95": 8979.133266955614,
+          "max": 10855.468603316694
+        }
+      },
+      "http_calls": {
+        "started": 29,
+        "completed": 29,
+        "failed": 0,
+        "consecutive_failures": 0,
+        "stop_reason": ""
+      },
+      "total_http_calls_including_original": 69,
+      "diagnostic_accuracy_passed": true,
+      "production_runtime_gate_passed": false,
+      "chat_calls": 0,
+      "deployed": false
+    },
+    "lexical_metrics": {
+      "count": 27,
+      "top1_accuracy": 0.7777777777777778,
+      "recall_at_3": 0.9629629629629629,
+      "unsafe_case_rate_at_3": 0.0,
+      "unsafe_hit_count_at_3": 0,
+      "latency_ms": {
+        "mean": 0.5011556808043409,
+        "median": 0.47254515811800957,
+        "p95": 0.8758879266679287,
+        "max": 1.422530971467495
+      }
+    },
+    "api_by_category": {
+      "lesson": {
+        "count": 8,
+        "top1_accuracy": 1.0,
+        "recall_at_3": 1.0,
+        "unsafe_case_rate_at_3": 0.0,
+        "unsafe_hit_count_at_3": 0,
+        "latency_ms": {
+          "mean": 1588.5301227099262,
+          "median": 1223.124937620014,
+          "p95": 3574.147703591734,
+          "max": 3574.147703591734
+        }
+      },
+      "rule": {
+        "count": 19,
+        "top1_accuracy": 0.8421052631578947,
+        "recall_at_3": 1.0,
+        "unsafe_case_rate_at_3": 0.0,
+        "unsafe_hit_count_at_3": 0,
+        "latency_ms": {
+          "mean": 2360.13678968639,
+          "median": 1261.9673791341484,
+          "p95": 10855.468603316694,
+          "max": 10855.468603316694
+        }
+      }
+    },
+    "prepare_ms": 7920.074615627527,
+    "query_cases_at_or_below_400ms": 3,
+    "cases": [
+      {
+        "id": "r01-paid-before-negation",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-hidden-information",
+          "ocg-cost-vs-effect",
+          "ocg-activation-target"
+        ],
+        "api_ids": [
+          "ocg-cost-vs-effect",
+          "ocg-destroy-vs-negate",
+          "ocg-hidden-information"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1587.428692728281,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r02-sent-during-resolution",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-hidden-information",
+          "ocg-cost-vs-effect",
+          "ocg-activation-target"
+        ],
+        "api_ids": [
+          "ocg-cost-vs-effect",
+          "ocg-hidden-information",
+          "ocg-destroy-vs-negate"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 2704.163782298565,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r03-stack-processing",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-chain-resolution",
+          "ocg-continuous-effect",
+          "ocg-set-trap"
+        ],
+        "api_ids": [
+          "ocg-chain-resolution",
+          "ocg-chain-order",
+          "ocg-continuous-effect"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1261.9673791341484,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r04-simultaneous-triggers",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": false,
+        "lexical_ids": [
+          "ocg-chain-resolution",
+          "ocg-chain-order",
+          "ocg-trigger-location"
+        ],
+        "api_ids": [
+          "ocg-chain-resolution",
+          "ocg-chain-order",
+          "ocg-trigger-location"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 2259.0133119374514,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r05-speed-response",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-chain-speed",
+          "ocg-set-quickplay",
+          "ocg-hidden-information"
+        ],
+        "api_ids": [
+          "ocg-chain-speed",
+          "ocg-set-quickplay",
+          "ocg-set-trap"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 620.343612972647,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r06-target-timing",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-activation-target",
+          "ocg-cost-vs-effect",
+          "ocg-chain-resolution"
+        ],
+        "api_ids": [
+          "ocg-activation-target",
+          "ocg-chain-resolution",
+          "ocg-cost-vs-effect"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 8979.133266955614,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r07-remove-is-not-negate",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": false,
+        "lexical_ids": [
+          "ocg-trigger-location",
+          "ocg-activation-target",
+          "ocg-cost-vs-effect"
+        ],
+        "api_ids": [
+          "ocg-trigger-location",
+          "ocg-activation-target",
+          "ocg-destroy-vs-negate"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 310.86868699640036,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r08-manual-position",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-position-change",
+          "ocg-link-no-defense",
+          "ocg-defense-no-attack"
+        ],
+        "api_ids": [
+          "ocg-position-change",
+          "ocg-link-no-defense",
+          "ocg-defense-no-attack"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1866.9576835818589,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r09-defender-attack",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-defense-no-attack",
+          "ocg-battle-defense-damage",
+          "ocg-direct-attack"
+        ],
+        "api_ids": [
+          "ocg-defense-no-attack",
+          "ocg-battle-defense-damage",
+          "ocg-link-no-defense"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 10855.468603316694,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r10-open-field",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": false,
+        "lexical_ids": [
+          "ocg-direct-attack",
+          "ocg-battle-defense-damage",
+          "ocg-defense-no-attack"
+        ],
+        "api_ids": [
+          "ocg-battle-defense-damage",
+          "ocg-direct-attack",
+          "ocg-defense-no-attack"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 425.05956115201116,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r11-defense-difference",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-battle-defense-damage",
+          "ocg-link-no-defense",
+          "ocg-hidden-information"
+        ],
+        "api_ids": [
+          "ocg-battle-defense-damage",
+          "ocg-link-no-defense",
+          "ocg-hidden-information"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 873.8252567127347,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r12-opening-battle",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-first-turn-battle",
+          "ocg-direct-attack",
+          "ocg-defense-no-attack"
+        ],
+        "api_ids": [
+          "ocg-first-turn-battle",
+          "ocg-main-phase-actions",
+          "ocg-direct-attack"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 291.25124402344227,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r13-main-two-window",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-main-phase-actions",
+          "ocg-normal-summon-limit",
+          "ocg-set-trap"
+        ],
+        "api_ids": [
+          "ocg-main-phase-actions",
+          "ocg-normal-summon-limit",
+          "ocg-set-trap"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1169.5997789502144,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r14-normal-budget",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-normal-summon-limit",
+          "ocg-direct-attack",
+          "ocg-position-change"
+        ],
+        "api_ids": [
+          "ocg-normal-summon-limit",
+          "ocg-position-change",
+          "ocg-summon-procedure"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 835.7892530038953,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r15-material-location",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-fusion-materials",
+          "ocg-chain-resolution",
+          "ocg-cost-vs-effect"
+        ],
+        "api_ids": [
+          "ocg-fusion-materials",
+          "ocg-summon-procedure",
+          "ocg-chain-resolution"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 922.8117922320962,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r17-faceup-continuous",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-continuous-effect",
+          "ocg-chain-resolution",
+          "ocg-destroy-vs-negate"
+        ],
+        "api_ids": [
+          "ocg-continuous-effect",
+          "ocg-chain-resolution",
+          "ocg-chain-speed"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1897.2386750392616,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r18-quickplay-set-turn",
+        "category": "rule",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-set-quickplay",
+          "ocg-chain-speed",
+          "ocg-set-trap"
+        ],
+        "api_ids": [
+          "ocg-set-quickplay",
+          "ocg-set-trap",
+          "ocg-chain-speed"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 2230.793618131429,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r19-trap-wait",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-chain-speed",
+          "ocg-set-quickplay",
+          "ocg-set-trap"
+        ],
+        "api_ids": [
+          "ocg-set-trap",
+          "ocg-chain-speed",
+          "ocg-set-quickplay"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 699.5556810870767,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "r20-trigger-moved",
+        "category": "rule",
+        "lexical_top1": false,
+        "api_top1": true,
+        "lexical_ids": [
+          "ocg-cost-vs-effect",
+          "ocg-trigger-location",
+          "ocg-chain-resolution"
+        ],
+        "api_ids": [
+          "ocg-trigger-location",
+          "ocg-cost-vs-effect",
+          "ocg-chain-resolution"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 5051.329123787582,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l01-reserve-transform",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-preserve-extender",
+          "synthetic-stale-card-text",
+          "synthetic-avoid-duplicate-grave"
+        ],
+        "api_ids": [
+          "synthetic-preserve-extender",
+          "synthetic-stale-card-text",
+          "synthetic-preserve-attacker"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1208.148220088333,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l02-keep-damage-body",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-preserve-attacker",
+          "synthetic-avoid-duplicate-grave",
+          "synthetic-stale-card-text"
+        ],
+        "api_ids": [
+          "synthetic-preserve-attacker",
+          "synthetic-stale-card-text",
+          "synthetic-avoid-duplicate-grave"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 2920.148163102567,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l03-diverse-grave",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-avoid-duplicate-grave",
+          "synthetic-preserve-extender",
+          "synthetic-preserve-attacker"
+        ],
+        "api_ids": [
+          "synthetic-avoid-duplicate-grave",
+          "synthetic-preserve-extender",
+          "synthetic-stale-card-text"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1485.8126579783857,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l04-optional-resource",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-optional-economy"
+        ],
+        "api_ids": [
+          "synthetic-optional-economy"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1072.0243989489973,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l05-forced-source",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-mandatory-menu"
+        ],
+        "api_ids": [
+          "synthetic-mandatory-menu"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 1238.101655151695,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l06-revised-text",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-revised-card-text"
+        ],
+        "api_ids": [
+          "synthetic-revised-card-text"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 306.14175787195563,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l07-after-battle",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-main-two-resource"
+        ],
+        "api_ids": [
+          "synthetic-main-two-resource"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 903.7164249457419,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      },
+      {
+        "id": "l08-verified-not-shortcut",
+        "category": "lesson",
+        "lexical_top1": true,
+        "api_top1": true,
+        "lexical_ids": [
+          "synthetic-preserve-extender",
+          "synthetic-avoid-duplicate-grave",
+          "synthetic-preserve-attacker"
+        ],
+        "api_ids": [
+          "synthetic-preserve-extender",
+          "synthetic-preserve-attacker",
+          "synthetic-avoid-duplicate-grave"
+        ],
+        "api_mode": "hybrid",
+        "api_query_cache_hit": false,
+        "api_latency_ms": 3574.147703591734,
+        "api_recall_at_3": 1.0,
+        "unsafe_ids": []
+      }
+    ]
+  },
+  "isolation": {
+    "production_version": "1.2.30",
+    "production_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "duels_started": 0,
+    "chat_messages_sent": 0,
+    "deployed": false
+  },
+  "artifact_sha256": {
+    "manifest.json": "5b2dee57c536cea6fce30cb13c0cd0755c18639c726ea00fc63f322ac12348ca",
+    "requests.jsonl": "e862d98ff466e211e69f6450d648a92a5943c9007bd8fcb259932bf0c53d2fac",
+    "stage-report.json": "f50fa167ba3d5c966331b4de500638ab46d746947f768c3bc6d024d0e6276998",
+    "runtime-prompts.jsonl": "f68d52a225c75beecdb70005b85eabb17ca4c8ff37ab811cd56a20e1364495cb",
+    "isolation.json": "772ac8a831f6bef2af4a6dd0beb4c2f8f27828f12cb9c160d7355621eeb883fc",
+    "diagnostic/manifest.json": "b3d036721a624e1cf0186729f920147d2c274cda7e73d09b757be5bf4432e1e0",
+    "diagnostic/requests.jsonl": "b263b5395fa1383f44c3c0c1061e479216fbcfccf6f0f9f432aa6660a52eace9",
+    "diagnostic/retrieval.json": "01fdd76873e9f69df5ecef6e1212d5da8777365f26eb62d8241757219b7a7054",
+    "diagnostic/summary.json": "2634745ffb282a50b379c8ddcea983b4162f34a2edbc4b5b23fdab8608f69fc5",
+    "diagnostic-isolation.json": "6dfbf9d4d7b863a3a4f7bd102fb71e3c004206bd39eb736c11148660418c9419"
+  },
+  "limitations": [
+    "No real MaiBot cross-process RPC transport or full live duel was tested.",
+    "Diagnostic batched document preparation and 15s timeout intentionally differ from production defaults; its result cannot pass the original runtime gate.",
+    "27 synthetic development queries and 16 fixed visible positions are not held-out evaluation or win-rate estimates.",
+    "Lesson fixtures are synthetic; production reviewed lessons were not sent.",
+    "Document HTTP latencies are not a substitute for current-position query timings.",
+    "No chat decision comparison ran because the default runtime gate failed."
+  ]
+}
