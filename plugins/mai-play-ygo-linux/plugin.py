@@ -98,6 +98,7 @@ from .ocgbot import OcgBotTools, OcgConfig
 from .card_pool_plugin import CardPoolConfig, CardPoolTools
 from .ocg_legacy.plugin import LegacyQQTools
 from .duel_request import DuelRequestTools, START_COMMAND
+from .deck_files import DeckFileTools
 from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
@@ -968,7 +969,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
@@ -2033,7 +2034,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
         TOOL_LIST_DECKS,
         brief_description=(
             "查看本群可用的卡组：WindBot 自带的内置卡组与群友投稿，并标出哪些在随机池里、"
-            "哪副是当前固定使用的。"
+            "哪副是当前固定使用的。用户索要卡组文件时，查到名称或编号后继续调用 ygo_deck_send 实际发送 .ydk。"
         ),
         parameters=[],
         visibility="visible",
@@ -2666,6 +2667,7 @@ class MaiPlayYgo(DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearning
             "卡组\n"
             "/卡组列表：查看编号；/卡组详情 <编号>：查看详情\n"
             "/加卡组 <卡组码> [卡组名]：投稿；也可直接发送 .ydk 文件\n"
+            "/发卡组 <编号或卡组名>：发送 .ydk 卡组文件\n"
             "/随机池：查看随机卡组\n"
             "/加入随机 <编号|全部>、/移出随机 <编号|全部>\n"
             "/固定卡组 <编号>：指定机器人卡组\n"
