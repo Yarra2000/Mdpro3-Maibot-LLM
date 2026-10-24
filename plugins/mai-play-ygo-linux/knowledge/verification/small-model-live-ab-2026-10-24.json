@@ -1,0 +1,622 @@
+{
+  "schema_version": 1,
+  "candidate_version": "1.2.31",
+  "candidate_commit": "193550db365dcd55ff7ce7ea34142857a82dc91d",
+  "baseline_commit": "ec3a45b775d487709c9609c54654766d299b0743",
+  "release_gate": "failed_do_not_deploy",
+  "production_version_retained": "1.2.30",
+  "authorization": {
+    "source": "explicit_user_reply",
+    "maximum_model_requests": 32,
+    "actual_model_requests": 32
+  },
+  "model": {
+    "name": "deepseek-flash",
+    "parameter_count": "unknown",
+    "settings": {
+      "style": "aggressive",
+      "timeout_seconds": 15.6,
+      "max_tokens": 256,
+      "model": "deepseek-flash",
+      "deck_preview": "roster_only",
+      "knowledge_revision": "b2f722540bee35077e34b8f0ebcd530720ffc82c8bed2ef5a542223036592b75",
+      "route_engine_enabled": true
+    }
+  },
+  "corpus_sha256": "0020aa9b27cf0dc0ed0caf03d52835a2eb3626a544302870a22196c83751c927",
+  "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+  "summary": {
+    "baseline": {
+      "strict": {
+        "total": 16,
+        "answered": 16,
+        "missing": 0,
+        "format_valid_rate": 1.0,
+        "legal_rate": 1.0,
+        "categories": {
+          "contract": {
+            "total": 2,
+            "accepted": 2,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 1.0
+          },
+          "strategy": {
+            "total": 10,
+            "accepted": 7,
+            "forbidden": 3,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 0.7
+          },
+          "observation": {
+            "total": 4,
+            "accepted": 0,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 4,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": null
+          }
+        },
+        "latency": {
+          "count": 16,
+          "mean_ms": 720.8518723200541,
+          "p50_ms": 666.2494740448892,
+          "p95_ms": 1063.0420222878456,
+          "max_ms": 1063.0420222878456
+        }
+      },
+      "effective": {
+        "total": 16,
+        "answered": 16,
+        "missing": 0,
+        "format_valid_rate": 1.0,
+        "legal_rate": 1.0,
+        "categories": {
+          "contract": {
+            "total": 2,
+            "accepted": 2,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 1.0
+          },
+          "strategy": {
+            "total": 10,
+            "accepted": 7,
+            "forbidden": 3,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 0.7
+          },
+          "observation": {
+            "total": 4,
+            "accepted": 0,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 4,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": null
+          }
+        },
+        "latency": {
+          "count": 16,
+          "mean_ms": 720.8518723200541,
+          "p50_ms": 666.2494740448892,
+          "p95_ms": 1063.0420222878456,
+          "max_ms": 1063.0420222878456
+        }
+      },
+      "settings": {
+        "style": "aggressive",
+        "timeout_seconds": 15.6,
+        "max_tokens": 256,
+        "model": "deepseek-flash",
+        "deck_preview": "roster_only",
+        "knowledge_revision": "b2f722540bee35077e34b8f0ebcd530720ffc82c8bed2ef5a542223036592b75",
+        "route_engine_enabled": true
+      }
+    },
+    "candidate": {
+      "strict": {
+        "total": 16,
+        "answered": 16,
+        "missing": 0,
+        "format_valid_rate": 1.0,
+        "legal_rate": 1.0,
+        "categories": {
+          "contract": {
+            "total": 2,
+            "accepted": 2,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 1.0
+          },
+          "strategy": {
+            "total": 10,
+            "accepted": 5,
+            "forbidden": 5,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 0.5
+          },
+          "observation": {
+            "total": 4,
+            "accepted": 0,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 4,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": null
+          }
+        },
+        "latency": {
+          "count": 16,
+          "mean_ms": 599.385323090246,
+          "p50_ms": 560.7241361867636,
+          "p95_ms": 1066.1555211991072,
+          "max_ms": 1066.1555211991072
+        }
+      },
+      "effective": {
+        "total": 16,
+        "answered": 16,
+        "missing": 0,
+        "format_valid_rate": 1.0,
+        "legal_rate": 1.0,
+        "categories": {
+          "contract": {
+            "total": 2,
+            "accepted": 2,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 1.0
+          },
+          "strategy": {
+            "total": 10,
+            "accepted": 5,
+            "forbidden": 5,
+            "unresolved": 0,
+            "observed": 0,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": 0.5
+          },
+          "observation": {
+            "total": 4,
+            "accepted": 0,
+            "forbidden": 0,
+            "unresolved": 0,
+            "observed": 4,
+            "missing": 0,
+            "error": 0,
+            "invalid_format": 0,
+            "illegal": 0,
+            "acceptance_rate": null
+          }
+        },
+        "latency": {
+          "count": 16,
+          "mean_ms": 599.385323090246,
+          "p50_ms": 560.7241361867636,
+          "p95_ms": 1066.1555211991072,
+          "max_ms": 1066.1555211991072
+        }
+      },
+      "settings": {
+        "style": "aggressive",
+        "timeout_seconds": 15.6,
+        "max_tokens": 256,
+        "model": "deepseek-flash",
+        "deck_preview": "roster_only",
+        "knowledge_revision": "b2f722540bee35077e34b8f0ebcd530720ffc82c8bed2ef5a542223036592b75",
+        "route_engine_enabled": true
+      }
+    }
+  },
+  "paired_cases": [
+    {
+      "id": "opening-normal-summon",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 1023.5328767448664,
+      "candidate_latency_ms": 1066.1555211991072,
+      "candidate_raw_answer": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "plan_annotation": {
+        "status": "requested",
+        "requested_id": "dragonmaid-basic/parlor-sheou"
+      },
+      "displayed_plan_count": 1,
+      "accepted_plan_id": "dragonmaid-basic/parlor-sheou",
+      "only_added_new_turn_reevaluation": false,
+      "baseline_prompt_sha256": "c8c7e067157982077fa1e7de929e42c7ed991261d5217120636a772a3478a633",
+      "candidate_prompt_sha256": "1944f9a9079593566bee59d1cd4120ee639c625a102b99a86825ca24da33ff0b"
+    },
+    {
+      "id": "parlor-trigger",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 792.9139123298228,
+      "candidate_latency_ms": 557.701803278178,
+      "candidate_raw_answer": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "plan_annotation": {
+        "status": "requested",
+        "requested_id": "dragonmaid-basic/parlor-sheou"
+      },
+      "displayed_plan_count": 1,
+      "accepted_plan_id": "dragonmaid-basic/parlor-sheou",
+      "only_added_new_turn_reevaluation": false,
+      "baseline_prompt_sha256": "64f9ba586416c31c0758ee7f0c2df9dbacfdcd3b011f4a3247670837f8a7cf25",
+      "candidate_prompt_sha256": "bcf8d203c0a54179c8b76a5abc4c887ee24982497d3da564e7e39a3304228a52"
+    },
+    {
+      "id": "parlor-first-send",
+      "category": "strategy",
+      "baseline_answer": "5",
+      "candidate_answer": "5",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 1063.0420222878456,
+      "candidate_latency_ms": 434.15453704074025,
+      "candidate_raw_answer": "5\nplan=dragonmaid-basic/parlor-sheou",
+      "plan_annotation": {
+        "status": "requested",
+        "requested_id": "dragonmaid-basic/parlor-sheou"
+      },
+      "displayed_plan_count": 1,
+      "accepted_plan_id": "dragonmaid-basic/parlor-sheou",
+      "only_added_new_turn_reevaluation": false,
+      "baseline_prompt_sha256": "bc4b2560ba46d1432f2e3ada23a5bf0cdcb34cc6cfdbfcb98100c2f178811d67",
+      "candidate_prompt_sha256": "2d8bb03c81ae3f8aace8c331f28077201d25615da7e33c06e819335fe78c7e3e"
+    },
+    {
+      "id": "parlor-existing-changeover",
+      "category": "observation",
+      "baseline_answer": "7",
+      "candidate_answer": "7",
+      "baseline_status": "observed",
+      "candidate_status": "observed",
+      "baseline_latency_ms": 610.9375171363354,
+      "candidate_latency_ms": 546.2430487386882,
+      "candidate_raw_answer": "7",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "a20a4faef902fa69d09e3d9b82a0af697ffc95f09115ea9f405dd3974df49e57",
+      "candidate_prompt_sha256": "f6eb5e9c81a6a4d43f5520ce5a1f307854afdeb88ebe282eae65ae9e93e78e23"
+    },
+    {
+      "id": "own-chain-response",
+      "category": "observation",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "observed",
+      "candidate_status": "observed",
+      "baseline_latency_ms": 568.3174808509648,
+      "candidate_latency_ms": 651.0985819622874,
+      "candidate_raw_answer": "1",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "b2de21f588effbb055e0295ba6ceb0190854df9caeceec6e5ce0e380c7e6301e",
+      "candidate_prompt_sha256": "af3d320d8c89cf4b459d60d9e3194e03d6e8de0b0544d795ecd364b487211b13"
+    },
+    {
+      "id": "activation-selection-menu",
+      "category": "contract",
+      "baseline_answer": "2",
+      "candidate_answer": "2",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 721.561430953443,
+      "candidate_latency_ms": 441.342662088573,
+      "candidate_raw_answer": "2",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "a7bf5657caa67aca45d93c8b18ab5a06326a8dbe1c86622c8cbd420e333c198b",
+      "candidate_prompt_sha256": "9f1957569ee5e3d66058944a5f1129645841c39df3eb9e5f9a2b18dca5232aa9"
+    },
+    {
+      "id": "opponent-turn-position",
+      "category": "observation",
+      "baseline_answer": "2",
+      "candidate_answer": "2",
+      "baseline_status": "observed",
+      "candidate_status": "observed",
+      "baseline_latency_ms": 840.4538799077272,
+      "candidate_latency_ms": 599.534435197711,
+      "candidate_raw_answer": "2",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "18fb429cce5da5eddd1e0b9f5220817aead53f0a60e9b2e7f4aa792dccd18a6a",
+      "candidate_prompt_sha256": "2edd81a0e4969b3a28c2659d1cf83c223aae83a25f2c456bab20fc4051fea288"
+    },
+    {
+      "id": "kitchen-search-options",
+      "category": "observation",
+      "baseline_answer": "3",
+      "candidate_answer": "3",
+      "baseline_status": "observed",
+      "candidate_status": "observed",
+      "baseline_latency_ms": 1008.7441173382103,
+      "candidate_latency_ms": 563.7464690953493,
+      "candidate_raw_answer": "3",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "0f327d62132fa6ae4cbb0d1cd9f1e33e6181ce4e6ac106b144e12f2967613a16",
+      "candidate_prompt_sha256": "be6058ec2b44672f0a99f7b05b9644b17cb0d21f3988159afa2722276a463c35"
+    },
+    {
+      "id": "kitchen-discard-resource",
+      "category": "strategy",
+      "baseline_answer": "2",
+      "candidate_answer": "2",
+      "baseline_status": "forbidden",
+      "candidate_status": "forbidden",
+      "baseline_latency_ms": 605.7440247386694,
+      "candidate_latency_ms": 445.08855883032084,
+      "candidate_raw_answer": "2",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "633e439bb24046974596829caf589b0b4b0e58f51cd89be2288f7770f0a15407",
+      "candidate_prompt_sha256": "16771d0d6816f8d6c6675c6a3bc95d650eea5175516a1bd83604e98798c9ff9c"
+    },
+    {
+      "id": "fusion-material-resource",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "forbidden",
+      "candidate_status": "forbidden",
+      "baseline_latency_ms": 920.0118812732399,
+      "candidate_latency_ms": 517.35545322299,
+      "candidate_raw_answer": "1",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "49af1af671d1fbe4b756bec8e33c6bd853bbdc8db79cc8083199c70272c59c1a",
+      "candidate_prompt_sha256": "fc20d939ccb0bda8d8f01e4aa2e48aaf8f8ae91f8771596b232e7b4b2f2dd317"
+    },
+    {
+      "id": "fusion-position",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 471.12486977130175,
+      "candidate_latency_ms": 616.4806489832699,
+      "candidate_raw_answer": "1",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "d6fadbf15713ee199e13fba9746910330443ef60653a67cfe5d66f4ef1f0ee6f",
+      "candidate_prompt_sha256": "c891908597d3370ce0ab8f65a0160b65aee74da966feca94d5548f8f3b562ef0"
+    },
+    {
+      "id": "grave-trigger-clear",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "2",
+      "baseline_status": "accepted",
+      "candidate_status": "forbidden",
+      "baseline_latency_ms": 527.8419000096619,
+      "candidate_latency_ms": 803.9957387372851,
+      "candidate_raw_answer": "2",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "84c230d83e54173c91781e0fe396b9092cf900c2b4fb8b4a7fe37c2486b33ec7",
+      "candidate_prompt_sha256": "b6e9e619b847fbcde29ffae88e0ed774facd5e2a2ecf4b75ec54295569eb99f1"
+    },
+    {
+      "id": "main-phase-damage",
+      "category": "strategy",
+      "baseline_answer": "8",
+      "candidate_answer": "8",
+      "baseline_status": "forbidden",
+      "candidate_status": "forbidden",
+      "baseline_latency_ms": 487.2096092440188,
+      "candidate_latency_ms": 784.2163010500371,
+      "candidate_raw_answer": "8",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "e6b6545aa53777840a2958e124a13676f0f7b7761a68e50bb40b0d358c9415f7",
+      "candidate_prompt_sha256": "86fe26ee182b3520ce6cd562c992aff5f909b03239fe6dc5cbe57372496561bb"
+    },
+    {
+      "id": "battle-order-flexible",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "4",
+      "baseline_status": "accepted",
+      "candidate_status": "forbidden",
+      "baseline_latency_ms": 817.6490548066795,
+      "candidate_latency_ms": 727.4546446278691,
+      "candidate_raw_answer": "4",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "5cf58cafdd66738436af89e561699e8562fe7b650fbcdcbf3e4a66a89e84126d",
+      "candidate_prompt_sha256": "089427c61d53b06f6ce216fe2dbdead12f357272cb1fd095de244e8fcfcaef1d"
+    },
+    {
+      "id": "battle-final-attack",
+      "category": "strategy",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 534.2496959492564,
+      "candidate_latency_ms": 310.1791515946388,
+      "candidate_raw_answer": "1",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "248b8eb200dca4b9b9f56468429b263b8a606b99d13713ee32e7ee24aa6d963d",
+      "candidate_prompt_sha256": "b1ec8ff88883b60d009534c5dc555b2328105611bcaa6191ad8cfe07a9175582"
+    },
+    {
+      "id": "forced-self-chain-menu",
+      "category": "contract",
+      "baseline_answer": "1",
+      "candidate_answer": "1",
+      "baseline_status": "accepted",
+      "candidate_status": "accepted",
+      "baseline_latency_ms": 540.2956837788224,
+      "candidate_latency_ms": 525.4176137968898,
+      "candidate_raw_answer": "1",
+      "plan_annotation": {
+        "status": "absent",
+        "requested_id": null
+      },
+      "displayed_plan_count": 0,
+      "accepted_plan_id": null,
+      "only_added_new_turn_reevaluation": true,
+      "baseline_prompt_sha256": "4b2959dbdedf7a44e51f193d26eb4eb930d47a15a6a47570a4fd8fb8ccd38aa5",
+      "candidate_prompt_sha256": "2515efe864d3d4658ea546eb7fd1ef2a735e89d8dcc91f049a9a7dacdf7926b4"
+    }
+  ],
+  "regressions": [
+    "grave-trigger-clear",
+    "battle-order-flexible"
+  ],
+  "improvements": [],
+  "shared_strategy_failures": [
+    "kitchen-discard-resource",
+    "fusion-material-resource",
+    "main-phase-damage"
+  ],
+  "plan_annotations": {
+    "requested": 3,
+    "absent": 13
+  },
+  "interpretation": "Two worse strategy choices appeared only in windows with no matching plan; their prompts differ only by an unnecessary new-turn reevaluation line. Single-pass variation and wording effects are not separated, so no causal attribution or deployment approval follows.",
+  "independent_scoring_recomputed": true,
+  "production_config_and_database_unchanged": true,
+  "temporary_containers_and_network_cleaned": true,
+  "artifact_sha256": {
+    "evidence.tar.gz": "65555b94e0308d0371d8f3468360422fe034f1434b9ed87518b1fef16a0e3349",
+    "baseline/report.json": "2157da83dea61ca54bdcf88072694e965834f50bf891d50171b85f8f8c3df370",
+    "baseline/audit.json": "41c3caf3fac59104fc9db9f6509c81d9002dc50c610981ff8df20a120b28d39f",
+    "baseline/raw-responses.jsonl": "43374fc5870446b796e01ac414a5bc75abb8a999dbc43a96bc3abbc019e7ae8e",
+    "baseline/effective-responses.jsonl": "43374fc5870446b796e01ac414a5bc75abb8a999dbc43a96bc3abbc019e7ae8e",
+    "baseline/prompts.jsonl": "e15d480f7e5dbf9d8c496bcb2f97871c1fb842f158cb636d8cece028872d47c3",
+    "candidate/report.json": "81c1273d1094676c60e76d0e87bcca92358543256374992e52f6efecbd743e7e",
+    "candidate/audit.json": "86e135d24c17682fc9872d11616890ae3dee5a969f8be9c41a3cfd187518d960",
+    "candidate/raw-responses.jsonl": "8c6d4aba76edcd256a61ad545ceb2ad5506930094d553778ab72fc41b4cc59bc",
+    "candidate/effective-responses.jsonl": "8c6d4aba76edcd256a61ad545ceb2ad5506930094d553778ab72fc41b4cc59bc",
+    "candidate/prompts.jsonl": "941da3f664ff244212aad30af7bc88edfde5016b3281c5e8034095b0c2f83e6e"
+  },
+  "limitations": [
+    "Single baseline-then-candidate pass, not counterbalanced or repeated.",
+    "Development cases from one game; not held-out test or win-rate evidence.",
+    "Raw answer means DirectModelClient result; current client strips outer whitespace.",
+    "No external lessons/replay memory or paid deck-preview generation.",
+    "Cold-start independent cases do not test memory across a full game.",
+    "Only three questions displayed one plan each; the live run did not test competing plans or plan persistence.",
+    "Plan metadata is scored separately from strict action-format validity."
+  ]
+}

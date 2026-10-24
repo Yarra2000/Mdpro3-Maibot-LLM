@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "candidate_version": "1.2.31",
+  "status": "corrected_locally_not_deployed",
+  "tested_candidate_commit": "193550db365dcd55ff7ce7ea34142857a82dc91d",
+  "live_evaluation_record": "small-model-live-ab-2026-10-24.json",
+  "live_evaluation_release_gate": "failed_do_not_deploy",
+  "fix": "Only render a plan reevaluation reason when there was an actual selected plan; remove cold-start/no-plan new_turn noise without changing the model final action authority.",
+  "corrected_runtime_sha256": {
+    "duel/brain_bridge.py": "eb9576096d608166f592445c1dafa542b37e69bc93157eb3cb765af7e169072e",
+    "duel/combo_routes.py": "7520760575d159b4faac7d4ce8af8c5266077ff20933bc22262e034801f9345e"
+  },
+  "regression": {
+    "tests": 1102,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 11,
+    "passed": 1091
+  },
+  "regression_xml_sha256": "ee358a65244720b5bb8fc4e7c3eb470253c1c01805007c6c8ea42df77d647b5a",
+  "offline_prompt_capture": {
+    "cases": 16,
+    "model_calls": 0,
+    "identical_to_live_baseline_count": 13,
+    "identical_case_ids": [
+      "parlor-existing-changeover",
+      "own-chain-response",
+      "activation-selection-menu",
+      "opponent-turn-position",
+      "kitchen-search-options",
+      "kitchen-discard-resource",
+      "fusion-material-resource",
+      "fusion-position",
+      "grave-trigger-clear",
+      "main-phase-damage",
+      "battle-order-flexible",
+      "battle-final-attack",
+      "forced-self-chain-menu"
+    ],
+    "changed_plan_cases": [
+      "opening-normal-summon",
+      "parlor-trigger",
+      "parlor-first-send"
+    ],
+    "settings": {
+      "style": "aggressive",
+      "timeout_seconds": 15.6,
+      "max_tokens": 256,
+      "model": null,
+      "deck_preview": "roster_only",
+      "knowledge_revision": "b2f722540bee35077e34b8f0ebcd530720ffc82c8bed2ef5a542223036592b75",
+      "route_engine_enabled": true
+    },
+    "prompts_sha256": "213f6efa634c84a215797f84ac4059d0e14e2ffdad11ca70bf739bf8d90d9fea"
+  },
+  "model_calls": {
+    "authorized_maximum": 32,
+    "completed": 32,
+    "additional_calls_after_fix": 0
+  },
+  "online_readonly_check": {
+    "version": "1.2.30",
+    "production_tree_unchanged": true,
+    "candidate_deployed": false
+  },
+  "limitations": [
+    "No causal claim: one-pass model variance and the extra reevaluation text were not isolated.",
+    "The corrected candidate has not been evaluated through the real model interface.",
+    "13 baseline-identical prompts are a compatibility check, not new model answers or an accuracy estimate.",
+    "Existing native candidate checks apply to the originally tested commit, not a fresh server run of this local correction."
+  ]
+}

@@ -188,14 +188,16 @@ class ComboRouteEngine:
         self.reset("new_duel")
 
     def reset(self, reason):
+        previous_plan=getattr(self,"selected_plan",None)
         self.names={}
         self.turn=None;self.seq=0;self.pending=None;self.current=None
         self.progress={};self.blocked={};self.completed=set();self.activations={}
         self.journal=deque(maxlen=64);self.status=reason;self.recommendations=[];self.gap=False
         self.reservations=[]
         self.comparison_candidates=[];self.selected_plan=None
-        self.selection_source=None;self.reevaluation_reason=reason
+        self.selection_source=None;self.reevaluation_reason=reason if previous_plan else None
         self._question_id=None
+        if previous_plan:self._note("plan_reevaluation",route=previous_plan["route"],reason=reason)
 
     def _note(self, event, **values):
         self.journal.append({"event":event,"turn":self.turn,**values})
@@ -214,15 +216,20 @@ class ComboRouteEngine:
         if question.get("kind")=="select_turn_order":
             self.reset("pregame_reset");return ""
         if board is None:
+            had_selected_plan=bool(self.selected_plan)
             self.pending=None;self.status="state_unavailable"
             self.progress={};self.blocked={};self.completed=set()
             self._reevaluate("state_unavailable")
-            return "【Combo路线进度】实时局面缺失或无效，暂停路线推进并重新评估计划；不从旧区域行猜测资源。"
+            reassessment="并重新评估计划" if had_selected_plan else ""
+            return f"【Combo路线进度】实时局面缺失或无效，暂停路线推进{reassessment}；不从旧区域行猜测资源。"
         state=board.data
         if self.turn is not None and (state["turn"]<self.turn or state["event_seq"]<self.seq):self.reset("new_game_reset")
         if self.turn!=state["turn"]:
             self.pending=None;self.progress={};self.blocked={};self.completed=set();self.activations={}
-            self._reevaluate("new_turn")
+            # Entering the first observed turn is initialization, not a change
+            # to model intent. Preserve a real reset reason, if reset cleared a
+            # selected plan, without manufacturing one for a cold start.
+            if self.turn is not None:self._reevaluate("new_turn")
         self.turn=state["turn"]
         events=[e for e in state["events"] if e["seq"]>self.seq]
         self.gap=bool((events and events[0]["seq"]>self.seq+1) or state["event_seq"]>self.seq and not events)
@@ -314,7 +321,10 @@ class ComboRouteEngine:
     def _reevaluate(self, reason):
         if self.selected_plan:
             self._note("plan_reevaluation",route=self.selected_plan["route"],reason=reason)
-        self.selected_plan=None;self.selection_source=None;self.reevaluation_reason=reason
+            self.reevaluation_reason=reason
+        else:
+            self.reevaluation_reason=None
+        self.selected_plan=None;self.selection_source=None
 
     @staticmethod
     def _clip(text, limit):

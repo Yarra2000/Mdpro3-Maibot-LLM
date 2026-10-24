@@ -22,6 +22,49 @@ def comparison_board(**kwargs):
     return board(hand=['chamber','parlor','tinkhec'],**kwargs)
 
 
+@pytest.mark.parametrize('turn',[0,1,5])
+def test_cold_start_without_matching_plan_preserves_baseline_hint_exactly(turn):
+    engine=ComboRouteEngine(book())
+    assert engine.evidence()['reevaluation_reason'] is None
+    text=engine.render(idle(),board(turn=turn))
+    # This is the pre-comparison engine's full hint for the same empty board.
+    assert text=='【Combo路线进度】状态：no_matching_action'
+    assert engine.evidence()['reevaluation_reason'] is None
+    assert not engine.comparison_candidates and not engine.journal
+
+
+def test_new_turn_without_a_selected_plan_adds_no_reassessment_prompt():
+    engine=ComboRouteEngine(book());engine.render(idle(),board(turn=1))
+    text=engine.render(idle('2'),board(turn=2))
+    assert text=='【Combo路线进度】状态：no_matching_action'
+    assert engine.reevaluation_reason is None
+    assert not any(event['event']=='plan_reevaluation' for event in engine.journal)
+
+
+def test_legacy_action_match_is_not_a_plan_to_reassess_on_new_turn():
+    engine=ComboRouteEngine(book());q=comparison_question()
+    engine.render(q,comparison_board());engine.record(q,'7')
+    text=engine.render(idle('2'),board(turn=2))
+    assert engine.selected_plan is None and engine.reevaluation_reason is None
+    assert '计划需重新评估' not in text
+    assert not any(event['event']=='plan_reevaluation' for event in engine.journal)
+
+
+def test_real_selected_plan_on_new_turn_is_recorded_and_prompted_for_reassessment():
+    engine=ComboRouteEngine(book());q=comparison_question()
+    engine.render(q,comparison_board());engine.record(q,'7',plan_id=CHAMBER)
+    text=engine.render(idle('2'),board(turn=2))
+    assert engine.selected_plan is None and engine.reevaluation_reason=='new_turn'
+    assert '计划需重新评估：new_turn' in text
+    assert any(event['event']=='plan_reevaluation' and event['route']==CHAMBER and event['reason']=='new_turn' for event in engine.journal)
+
+
+def test_missing_state_without_selected_plan_preserves_baseline_warning():
+    engine=ComboRouteEngine(book())
+    assert engine.render(idle(),None)=='【Combo路线进度】实时局面缺失或无效，暂停路线推进；不从旧区域行猜测资源。'
+    assert engine.reevaluation_reason is None
+
+
 def test_two_real_candidates_are_compared_without_implying_model_selection():
     engine=ComboRouteEngine(book());q=comparison_question()
     text=engine.render(q,comparison_board());trace=engine.evidence()
