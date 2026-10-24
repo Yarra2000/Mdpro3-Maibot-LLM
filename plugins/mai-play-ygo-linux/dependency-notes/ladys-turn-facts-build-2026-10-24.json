@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "recorded_date": "2026-10-24",
-  "plugin_version": "1.2.33",
+  "plugin_version": "1.2.35",
   "release_status": "candidate_verified_by_protocol_contract; deployment recorded separately",
   "change": "Persist current-turn resolved non-negated Droll facts independently of the 12-event window; reset only on actual new turn, incomplete context remains unknown.",
   "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",

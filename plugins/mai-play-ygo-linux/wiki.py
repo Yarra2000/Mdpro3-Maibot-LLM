@@ -288,13 +288,13 @@ class YugiohWikiTools:
     @Tool(
         "ygo_card_search",
         brief_description=(
-            "搜索游戏王卡牌信息。当用户询问游戏王卡牌效果、攻击力、防御力、"
-            "卡牌类型、规则等相关问题时，调用本工具检索准确的卡牌信息。"
+            "缺少回答所需的关键卡片事实时，静默搜索游戏王卡牌资料。"
         ),
         detailed_description=(
             "游戏王卡牌查询工具，支持中文、日文、英文卡牌名搜索。"
             "返回卡牌的完整信息，包括：卡名、类型、属性、种族、等级、攻击力、防御力、卡牌效果等。"
-            "当对话中涉及游戏王卡牌相关内容，需要准确的卡牌信息时，请调用本工具。"
+            "优先复用当前会话已有的 OCG 资料；普通群聊、吐槽或只提到卡名不需要调用。"
+            "缺少关键事实时查一次，拿到完整资料后不要再串联同义 search/inspect/image。"
         ),
         parameters=[
             ToolParameterInfo(
@@ -356,14 +356,15 @@ class YugiohWikiTools:
 
     @Tool(
         "ygo_card_image",
-        brief_description="获取游戏王卡牌图片。当用户想看某张卡的卡图、要求发卡牌图片、或者需要展示卡牌外观时调用。",
+        brief_description="需要卡图时获取游戏王卡牌图片，默认静默，明确要求展示才发送。",
         detailed_description="""
-获取游戏王卡牌图片并发送到当前会话。
+获取游戏王卡牌图片；仅 show_to_chat=true 时发送到当前会话。
 支持通过卡牌名称或卡牌 ID 获取图片。
 
-使用场景：用户说"给我看一下青眼白龙的卡图"、"发一张 XXX 的图片"、"这张卡长什么样"。
+优先复用已有卡片资料和视觉结果；普通群聊、吐槽或提到卡名不需要调用。
+仅群友明确要求查卡或看图时设置 show_to_chat=true。完整返回后不要串联同义 search/inspect/image。
 
-注意：先搜索找到正确的卡牌，再获取图片；如果有多张同名卡，返回最相关的那张。
+本方法只获取图片，不代表已经由视觉模型读取，不可据卡名编造外观。
 本机有卡图（客户端 `Picture/Art` / `Closeup`）时**直接用本机的**，没有再走在线 CDN。
         """,
         parameters=[
@@ -373,13 +374,19 @@ class YugiohWikiTools:
                 description="卡牌名称（中文/日文/英文均可），或者卡牌 ID",
                 required=True,
             ),
+            ToolParameterInfo(
+                name="show_to_chat",
+                param_type=ToolParamType.BOOLEAN,
+                description="默认 false；仅群友明确要求查卡或看图时设 true，向当前会话发送卡图",
+                required=False,
+            ),
         ],
         chat_scope="all",
         visibility="visible",
         timeout_ms=30000,
     )
-    async def get_card_image(self, card_name: str, **kwargs) -> Dict[str, Any]:
-        """获取卡牌图片并发送。"""
+    async def get_card_image(self, card_name: str, show_to_chat: bool = False, **kwargs) -> Dict[str, Any]:
+        """获取卡牌图片；仅显式请求展示时发送，不冒充视觉识别。"""
 
         try:
             cards = await self._search_cards(card_name.strip())
@@ -406,22 +413,33 @@ class YugiohWikiTools:
                     "card_id": card_id,
                 }
 
-            stream_id = self._session_from(kwargs)
-            if not stream_id:
-                return {
-                    "success": True,
-                    "message": f"找到【{display_name}】的卡图，但无法发送（缺少会话信息）",
-                    "card_name": display_name,
-                    "card_id": card_id,
-                }
-            await self.ctx.send.image(image_b64, stream_id)
-            logger.info("已发送卡牌图片: %s（%s）", display_name, source)
-            return {
+            result = {
                 "success": True,
-                "message": f"已发送【{display_name}】的卡图",
+                "notice_sent": False,
+                "image_sent": False,
+                "image_available": True,
                 "card_name": display_name,
                 "card_id": card_id,
                 "source": source,
+                "visual": {"status": "not_requested", "description": ""},
+            }
+            if show_to_chat is not True:
+                return {**result, "message": f"已获取【{display_name}】的卡图，尚未发送或进行视觉识别"}
+            stream_id = self._session_from(kwargs)
+            if not stream_id:
+                return {
+                    **result,
+                    "message": f"找到【{display_name}】的卡图，但无法发送（缺少会话信息）",
+                }
+            response = await self.ctx.send.image(image_b64, stream_id)
+            sent = bool(response.get("success")) if isinstance(response, dict) else bool(response)
+            if sent:
+                logger.info("已发送卡牌图片: %s（%s）", display_name, source)
+            return {
+                **result,
+                "notice_sent": sent,
+                "image_sent": sent,
+                "message": f"已发送【{display_name}】的卡图" if sent else f"找到【{display_name}】的卡图，但发送未成功",
             }
         except Exception as error:  # noqa: BLE001
             logger.error("获取卡牌图片失败: %s", error)

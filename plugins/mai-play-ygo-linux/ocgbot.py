@@ -143,47 +143,59 @@ class OcgBotTools:
                 "page": page, "pages": pages, "source": "ygocdb 在线查询"}
 
     @Tool(
-        "ygo_card_search", brief_description="查询游戏王卡名、卡号、俗称及效果，支持分页，优先使用本地对局卡库。",
-        detailed_description="返回结构化候选卡名、卡号与完整资料。唯一匹配或准确卡名会自动展开单卡、发送卡图并调用视觉模型读取插画，返回 visual。"
-        "候选不唯一时按用户原意用具体卡号调用 ygo_card_inspect 继续，不要停在要求用户输入序号的命令流程。"
-        "外观只能根据 visual.status=recognized 的 description 回答。notice_sent=true 表示图已发送，避免重复发图；仍需回答用户的问题。",
+        "ygo_card_search", brief_description="缺少回答所需的关键卡片事实时查询游戏王资料；默认静默，不向群里发图。",
+        detailed_description="优先使用当前会话已有的 OCG 资料；普通群聊、吐槽或提到卡名不需要逢卡必查。"
+        "仅缺关键事实时查询一次，返回结构化候选卡名、卡号与完整资料；拿到完整资料后不要串联 search/inspect/image 重复查询同一卡。"
+        "默认只取资料。群友明确要求查卡或看图时才设 show_to_chat=true；问题需要实际外观且尚无视觉结果时才设 read_image=true。"
+        "候选不唯一时仅在缺少必要信息或需要看图时按具体卡号继续；无法判断用户指哪张卡则先确认。"
+        "外观只能根据 visual.status=recognized 的 description 回答。notice_sent=true 表示展示已发送，勿重复发图。",
         parameters=[
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="卡名、俗称或卡号", required=True),
             ToolParameterInfo(name="page", param_type=ToolParamType.INTEGER, description="页码，从 1 开始", required=False),
+            ToolParameterInfo(name="show_to_chat", param_type=ToolParamType.BOOLEAN, description="默认 false；仅群友明确让你查卡或看图时设 true，向当前会话发送展示并识图", required=False),
+            ToolParameterInfo(name="read_image", param_type=ToolParamType.BOOLEAN, description="默认 false；仅回答实际外观需要识图时设 true，可静默读取卡图", required=False),
         ], chat_scope="all", visibility="visible", timeout_ms=90000,
     )
-    async def search_card(self, keyword: str, page: int = 1, **kwargs: Any) -> dict:
-        if self.config.ocg.legacy_qq and self._session_from(kwargs):
-            return await self._legacy_lookup_tool(keyword,page,**kwargs)
+    async def search_card(self, keyword: str, page: int = 1, show_to_chat: bool = False,
+                          read_image: bool = False, **kwargs: Any) -> dict:
+        if not self.config.ocg.enabled:
+            return {"success": False, "message": "OCG 卡查功能已关闭。", "results": []}
+        if (self.config.ocg.legacy_qq and self._session_from(kwargs)) or show_to_chat or read_image:
+            return await self._legacy_lookup_tool(keyword,page,show_to_chat=show_to_chat,read_image=read_image,**kwargs)
         try:
             result = await self._ocg_search(keyword.strip(), int(page))
             cards = result.pop("cards")
             rows = [{"id": c["id"], "name": c.get("cn_name") or c.get("sc_name"),
                      "type": c.get("data", {}).get("type", 0), "info": format_card_info(c)} for c in cards]
             content = "\n\n".join(r["info"] for r in rows)
-            return {**result, "success": bool(cards), "results": rows, "count": len(rows),
+            return {**result, "success": bool(cards), "results": rows, "count": len(rows), "notice_sent": False,
+                    "visual": {"status": "not_requested", "description": ""},
                     "message": f"找到 {result['total']} 张卡，第 {result['page']}/{result['pages']} 页" if cards else "没有找到相关卡片。",
                     "content": content, "full_text": content}
         except Exception as exc:
             return {"success": False, "message": str(exc), "results": []}
 
-    @Tool('ygo_card_inspect',brief_description='用准确卡名或卡号展开游戏王卡片，取得完整资料、卡图并实际识别插画。',
-        detailed_description='查卡候选列表之后的继续入口。输入具体卡号，自动读取卡图并把视觉描述交回当前会话。'
+    @Tool('ygo_card_inspect',brief_description='需要实际卡片外观时，按准确卡名或卡号识图；默认静默。',
+        detailed_description='优先复用当前会话已有资料和视觉结果；普通聊天、吐槽不需要调用。'
+        '只在回答实际外观需要识图、且尚无结果时调用；完整 search/inspect/image 返回后不要再串联同义工具。'
+        '输入具体卡号取得资料与视觉描述。仅群友明确要求查卡或看图时设 show_to_chat=true。'
         'visual.status=recognized 才表示视觉识别成功；失败时可回答资料，但不能编造外观。',
-        parameters=[ToolParameterInfo(name='keyword',param_type=ToolParamType.STRING,description='准确卡名或查卡返回的卡号',required=True)],
+        parameters=[ToolParameterInfo(name='keyword',param_type=ToolParamType.STRING,description='准确卡名或查卡返回的卡号',required=True),
+                    ToolParameterInfo(name='show_to_chat',param_type=ToolParamType.BOOLEAN,description='默认 false；仅群友明确让你查卡或看图时设 true，向当前会话发送展示',required=False)],
         chat_scope='all',visibility='visible',timeout_ms=90000)
-    async def inspect_card(self,keyword: str,**kwargs: Any) -> dict:
-        return await self._legacy_lookup_tool(keyword,1,**kwargs)
+    async def inspect_card(self,keyword: str,show_to_chat: bool = False,**kwargs: Any) -> dict:
+        return await self._legacy_lookup_tool(keyword,1,show_to_chat=show_to_chat,read_image=True,**kwargs)
 
-    @Tool('ygo_card_image',brief_description='查看和发送游戏王卡图，并用视觉模型读取实际画面。',
-        detailed_description='支持准确卡名或卡号。原版模式下同时返回卡片资料和 visual 识图结果；多候选时返回卡号供继续选择。'
+    @Tool('ygo_card_image',brief_description='实际读取游戏王卡图；仅明确要求展示时发送，默认静默。',
+        detailed_description='优先复用已有卡片资料和视觉结果；普通群聊、吐槽或只提到卡名不要调用。'
+        '本工具与 ygo_card_inspect 功能相同，完整返回后不要串联 search/inspect/image 重复查询。'
+        '支持准确卡名或卡号，返回资料与 visual 结果；仅群友明确要求查卡或看图时设 show_to_chat=true。'
         '只有 visual.status=recognized 才能据 description 描述画面，notice_sent 表示图片已发出，勿重复发图。',
-        parameters=[ToolParameterInfo(name='card_name',param_type=ToolParamType.STRING,description='准确卡名或卡号',required=True)],
+        parameters=[ToolParameterInfo(name='card_name',param_type=ToolParamType.STRING,description='准确卡名或卡号',required=True),
+                    ToolParameterInfo(name='show_to_chat',param_type=ToolParamType.BOOLEAN,description='默认 false；仅群友明确让你查卡或看图时设 true，向当前会话发送展示',required=False)],
         chat_scope='all',visibility='visible',timeout_ms=90000)
-    async def get_card_image(self,card_name: str,**kwargs: Any) -> dict:
-        if self.config.ocg.legacy_qq:
-            return await self._legacy_lookup_tool(card_name,1,**kwargs)
-        return await super().get_card_image(card_name,**kwargs)
+    async def get_card_image(self,card_name: str,show_to_chat: bool = False,**kwargs: Any) -> dict:
+        return await self._legacy_lookup_tool(card_name,1,show_to_chat=show_to_chat,read_image=True,**kwargs)
 
     async def _ocg_json(self, url: str, params: dict) -> Any:
         if not url.startswith("https://") or "?" in url or "#" in url:
@@ -196,24 +208,30 @@ class OcgBotTools:
 
     @Tool(
         "ygo_ocg", brief_description="游戏王抽卡、今日卡运、猜卡、卡价、萌卡饼图、禁卡表和小蓝卡组查卡。",
-        detailed_description="operation: search 查卡并在唯一或准确匹配后自动展开卡图和视觉识别；inspect 按具体卡号继续读取单卡；random 随机一卡；daily 个人卡运；guess 开始猜卡并发送裁剪图；"
+        detailed_description="operation: search 默认静默查资料；inspect 读取单卡并识图，默认静默；random 随机一卡；daily 个人卡运；guess 开始猜卡并发送裁剪图；"
         "answer 用 keyword 提交答案/提示/跳过；price 集换社卡价；meta 萌卡使用统计；banlist 本地禁限表；"
         "deck 按 deck_number 查询当前小蓝卡组池的卡片。玩家与会话身份由宿主提供。"
         "卡运是娱乐。价格和统计可能过期，须保留来源与采样/查询时间。guess 返回值不会泄露答案。"
         "random 返回抽中卡的卡名、类型、效果和完整资料；命令和工具抽卡成功后都会将游戏王 OCG 抽卡记录同步到当前会话。"
         "抽卡记录意味着你已知道这次抽到什么，可据此回答卡名和效果；卡图的画面细节以实际识图结果为准。"
-        "默认直接发送原版展示；notice_sent=true 表示本次展示已发送，避免当场复述或重复发图，后续用户追问时按已知资料正常回答。",
+        "search/inspect 优先复用会话已有 OCG 资料，普通群聊、吐槽或提到卡名不要逢卡必查；缺关键事实才查一次。"
+        "完整返回后不要串联同义 search/inspect/image；仅群友明确要求查卡或看图时设 show_to_chat=true，只有外观问题才需要 read_image。"
+        "抽卡等其他功能保留原版展示；notice_sent=true 表示本次展示已发送，避免当场复述或重复发图，后续用户追问时按已知资料正常回答。",
         parameters=[
             ToolParameterInfo(name="operation", param_type=ToolParamType.STRING, description="功能", required=True, enum_values=OPERATIONS),
             ToolParameterInfo(name="keyword", param_type=ToolParamType.STRING, description="查卡/卡价关键词、猜卡答案、提示或跳过", required=False),
             ToolParameterInfo(name="page", param_type=ToolParamType.INTEGER, description="查询页码", required=False),
             ToolParameterInfo(name="deck_number", param_type=ToolParamType.INTEGER, description="/卡组列表 中的编号", required=False),
+            ToolParameterInfo(name="show_to_chat", param_type=ToolParamType.BOOLEAN, description="仅 search/inspect 使用，默认 false；群友明确要求查卡或看图时才发送展示", required=False),
+            ToolParameterInfo(name="read_image", param_type=ToolParamType.BOOLEAN, description="仅 search 使用，默认 false；需要实际外观时静默识图，inspect 始终识图", required=False),
         ], chat_scope="all", visibility="visible", timeout_ms=90000,
     )
     async def tool_ocg(self, operation: str, keyword: str = "", page: int = 1,
-                       deck_number: int = 0, **kwargs: Any) -> dict:
-        if operation=='inspect' or self.config.ocg.legacy_qq and operation=='search':
-            return await self._legacy_lookup_tool(keyword,page,**kwargs)
+                       deck_number: int = 0, show_to_chat: bool = False, read_image: bool = False, **kwargs: Any) -> dict:
+        if operation=='inspect':
+            return await self._legacy_lookup_tool(keyword,page,show_to_chat=show_to_chat,read_image=True,**kwargs)
+        if operation=='search':
+            return await self.search_card(keyword,page,show_to_chat=show_to_chat,read_image=read_image,**kwargs)
         if self.config.ocg.legacy_qq and operation in ("random","daily","guess","answer","price","meta","search"):
             return await self._legacy_tool(operation,keyword,page,**kwargs)
         self._ocg_state()
@@ -231,8 +249,6 @@ class OcgBotTools:
             if len(keyword) > 150 or not 1 <= page <= 10000:
                 raise ValueError("关键词最多 150 字，页码范围 1～10000。")
             catalog = self._ocg_catalog()
-            if operation == "search":
-                return await self.search_card(keyword, page)
             if operation in ("random", "guess", "answer", "daily") and not identity:
                 raise ValueError("缺少宿主提供的玩家身份，请使用对应命令。")
             if operation in ("random", "guess", "answer") and not stream:
@@ -507,7 +523,7 @@ class OcgBotTools:
                 lines.append("/下一页、/上一页 翻页；/选卡 <序号> 看详情和卡图。")
                 return await self._ocg_reply({"success": True, "content": "\n\n".join(lines), "card_id": cards[0]["id"]}, stream_id, image=mode == 3)
             if command == "卡图":
-                result = await self.get_card_image(arg, **caller)
+                result = await super().get_card_image(arg, show_to_chat=True, **caller)
                 return await self._ocg_reply(result, stream_id)
             if command in ("随机一卡", "抽一张卡"):
                 return await self._ocg_reply(await self.tool_ocg("random", **caller), stream_id, image=True)
