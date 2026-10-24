@@ -41,7 +41,7 @@ def action_without_plan(raw):
 
 async def run_cases(corpus, output, *, bridge_type, card_db=None, knowledge=None,
                     deck_preview=None, generate=None, timeout=15.6, style='normal', limit=16,
-                    route_engine_enabled=True):
+                    route_engine_enabled=True, retrieval=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     raw_rows, wire_rows, audit, prompts = [], [], [], []
@@ -83,10 +83,14 @@ async def run_cases(corpus, output, *, bridge_type, card_db=None, knowledge=None
                     raise
 
             prefix = Path(scratch) / case['id']
+            async def retrieve(question):
+                return await retrieval.context(question, card_db=card_db,
+                    fingerprint=deck_preview.fingerprint if deck_preview else '')
             bridge = bridge_type(prefix=prefix, generate=ask, card_db=card_db,
                                  combo_knowledge=knowledge, deck_preview=deck_preview,
                                  timeout=timeout, cache_size=0, style=style,
-                                 route_engine_enabled=route_engine_enabled)
+                                 route_engine_enabled=route_engine_enabled,
+                                 **({'knowledge_retriever': retrieve} if retrieval is not None else {}))
             question = case['question']
             Path(str(prefix) + '.q').write_text('\n'.join(
                 f'{key}={line}' for key, value in question.items() for line in value.splitlines()
@@ -99,6 +103,7 @@ async def run_cases(corpus, output, *, bridge_type, card_db=None, knowledge=None
             if captured is None:
                 raise RuntimeError(f"No model prompt generated for case {case['id']}")
             prompts.append({'id':case['id'], 'prompt':captured,
+                            'knowledge_retrieval':dict(getattr(bridge, '_retrieval_audit', {})),
                             'prompt_sha256':hashlib.sha256(captured.encode()).hexdigest()})
             if generate is None:
                 continue
@@ -145,6 +150,8 @@ async def main(argv=None):
     parser.add_argument('--deck', type=Path)
     parser.add_argument('--config', type=Path, help='Local config; never included in output')
     parser.add_argument('--mode', choices=['prompts','live'], default='prompts')
+    parser.add_argument('--retrieval', choices=['off', 'lexical', 'hybrid'], default='off')
+    parser.add_argument('--model-cache', type=Path)
     parser.add_argument('--limit', type=int, default=16)
     args = parser.parse_args(argv)
     if not 1 <= args.limit <= 64:
@@ -177,6 +184,15 @@ async def main(argv=None):
     if combo.get('enabled',True) and knowledge is None:
         raise RuntimeError('No card-database-bound Combo knowledge; refusing an unrepresentative comparison')
     preview = load_deck_preview(args.deck, card_db) if args.deck and llm.get('deck_preview_enabled',True) else None
+    retrieval = None
+    if args.retrieval != 'off':
+        from duel.decision_knowledge import DecisionKnowledge
+        from duel.knowledge_retrieval import HybridRetriever, FastEmbedProvider
+        from duel.rule_knowledge import load_rule_documents
+        provider = FastEmbedProvider(cache_dir=args.model_cache) if args.retrieval == 'hybrid' else None
+        retrieval = DecisionKnowledge(HybridRetriever(provider, args.output / 'vectors.db'),
+            load_rule_documents(args.plugin_root / 'knowledge/rules/core-v1.json'))
+        await retrieval.prepare()
     if args.mode == 'live':
         if not args.config or not llm.get('decision_api_enabled'):
             raise RuntimeError('Live evaluation requires an explicit independent-model configuration')
@@ -192,15 +208,18 @@ async def main(argv=None):
         report = await run_cases(corpus, args.output, bridge_type=BrainBridge, card_db=card_db,
                     knowledge=knowledge, deck_preview=preview, generate=generate if client else None,
                     timeout=timeout, style=style, limit=args.limit,
-                    route_engine_enabled=bool(combo.get('track_routes',True)))
+                    route_engine_enabled=bool(combo.get('track_routes',True)), retrieval=retrieval)
         report['settings'] = {'style':style, 'timeout_seconds':timeout, 'max_tokens':tokens,
                               'model':llm.get('decision_api_model') if client else None,
                               'deck_preview':'roster_only' if preview else 'absent',
                               'knowledge_revision':knowledge.revision if knowledge else None,
                               'route_engine_enabled':bool(combo.get('track_routes',True))}
+        report['settings']['retrieval'] = args.retrieval
         write_json(args.output / 'report.json', report)
         print(json.dumps({k:report[k] for k in ('mode','case_count','model_calls','prompts','settings')},ensure_ascii=False))
     finally:
+        if retrieval:
+            retrieval.close()
         if client:
             await client.close()
         card_db.close()

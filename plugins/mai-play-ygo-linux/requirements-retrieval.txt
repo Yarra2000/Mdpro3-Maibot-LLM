@@ -1,0 +1,4 @@
+# Optional local CPU embeddings. Base plugin/tests do not import this package.
+# Provision the BAAI/bge-small-zh-v1.5 model before enabling retrieval.
+# Runtime uses local_files_only=True and never downloads a model during a duel.
+fastembed==0.9.0

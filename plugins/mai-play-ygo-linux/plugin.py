@@ -62,6 +62,7 @@ from .duel.brain_bridge import BrainBridge
 from .duel.builtin_decks import builtin_decks
 from .duel.cards import CardDatabase, CardDatabaseError
 from .duel.combo_knowledge import load_knowledge
+from .duel.decision_knowledge import create_decision_knowledge
 # ⚠ 这里原来还有 `from .duel.knowledge import ...`（AI 打牌的知识库/决策日志）。
 # 2026-10-07 用户口径：AI 打牌整条链路去掉，`duel/knowledge.py` 也删了，所以这行没了。
 from .duel.deckcode import Deck, DeckCodeError, deck_summary, describe_issues, parse_deck_code
@@ -507,6 +508,22 @@ class ComboKnowledgeConfig(PluginConfigBase):
     max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 
 
+class KnowledgeRetrievalConfig(PluginConfigBase):
+    """可选的本地规则与核验教训检索；开局不等待模型加载。"""
+
+    __ui_label__ = "规则与教训检索"
+    __ui_icon__ = "search"
+    __ui_order__ = 7
+
+    enabled: bool = Field(default=False, description="启用本地混合检索；先安装可选依赖和模型，运行时不自动下载")
+    model_cache_dir: str = Field(default="", description="已安装嵌入模型的缓存目录；留空使用插件数据目录 embedding-models")
+    model_revision: str = Field(default="registry", description="本地嵌入模型版本标识，用于隔离不同模型的向量缓存")
+    ruleset: str = Field(default="ocg", description="规则集；当前仅支持 ocg，其他值不复用 OCG 规则")
+    top_k: int = Field(default=3, ge=1, le=4, description="每步最多加入的规则和核验教训总数，1～4 条")
+    max_context_chars: int = Field(default=1200, ge=200, le=2000, description="每步检索参考的总字符预算，200～2000")
+    timeout_ms: int = Field(default=400, ge=20, le=1000, description="每步检索等待上限，20～1000 毫秒；超时沿用原有教训检索")
+
+
 class TrainingConfig(PluginConfigBase):
     """训练功能（插件里的「研究台」）：面板上就四件事——卡组互打、编写脚本、卡组迭代、复盘优化。
 
@@ -924,6 +941,7 @@ class MaiPlayYgoConfig(PluginConfigBase):
     training: TrainingConfig = Field(default_factory=TrainingConfig)
     webui: WebUiConfig = Field(default_factory=WebUiConfig)
     combo_knowledge: ComboKnowledgeConfig = Field(default_factory=ComboKnowledgeConfig)
+    knowledge_retrieval: KnowledgeRetrievalConfig = Field(default_factory=KnowledgeRetrievalConfig)
     replay_learning: ReplayLearningConfig = Field(default_factory=ReplayLearningConfig)
 
 
@@ -1016,6 +1034,11 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         #: 当前面板是按哪份 webui 配置起的（配置热更新时用来判断"要不要重启面板"）
         self._webui_settings: Dict[str, Any] = {}
         self._lessons: Optional[LessonStore] = None
+        self._decision_knowledge = None
+        self._knowledge_settings: Dict[str, Any] = {}
+        self._retired_decision_knowledge: List[Any] = []
+        self._brain_knowledge_services: Dict[str, Any] = {}
+        self._retrieval_warmups: Dict[Any, asyncio.Task] = {}
         self._train_store: Optional[TrainingStore] = None
         self._train_runner: Optional[TrainingRunner] = None
         # 面板的 HTTP 线程要把"起任务/停任务"送回插件自己的事件循环执行，所以这里记下它。
@@ -1048,6 +1071,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
             self._lessons = None
             if self.ctx.logger is not None:
                 self.ctx.logger.exception("对局知识库初始化失败，本次运行不做复盘检索")
+        self._restart_decision_knowledge()
         self._seed_builtin_decks()
         # ⚠ 这里原来还会起两个常驻循环：`_invite_loop`（空闲主动约战）与 `_persist_room_loop`
         # （常驻房，插件一启动就拉一副 ygopro + WindBot 一直等着）。2026-10-07 用户口径把
@@ -1503,6 +1527,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
 
         self._reset_duel_requests()
         self._unloading = True
+        self._shutdown_decision_knowledge()
         await self._stop_card_pool_updates()
         await self._ocg_shutdown()
         # ⚠ 这里原来还要收尾一批后台东西：`_background_tasks`（写展开流程的任务）、
@@ -1582,6 +1607,7 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         await self._ocg_shutdown()
         # 卡库换实例时**房间在打就不能关旧的那个**（见 `_swap_card_db`）
         self._swap_card_db(CardDatabase(self._resolve_cards_cdb()))
+        self._restart_decision_knowledge()
         if self._deck_pool is not None:
             self._deck_pool.close()
             self._deck_pool = DeckPool(
@@ -1596,6 +1622,86 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         self._log_effective_config()
 
         await self._restart_card_pool_updates()
+
+    def _close_knowledge_service(self, service) -> None:
+        """取消预热等待并发出关闭，不等待后台嵌入线程结束。"""
+        task = self._retrieval_warmups.pop(service, None)
+        if task is not None and not task.done():
+            task.cancel()
+        try:
+            service.close()
+        except Exception:
+            if self._logger is not None:
+                self._logger.warning("【规则与教训检索】模式 close_error")
+
+    def _close_retired_knowledge(self) -> None:
+        retained = []
+        for service in self._retired_decision_knowledge:
+            if any(bound is service for bound in self._brain_knowledge_services.values()):
+                retained.append(service)
+            else:
+                self._close_knowledge_service(service)
+        self._retired_decision_knowledge = retained
+
+    async def _prepare_decision_knowledge(self, service) -> None:
+        try:
+            status = await service.prepare()
+            mode = status.get("mode", "unknown") if isinstance(status, dict) else "unknown"
+            if not isinstance(mode, str) or not re.fullmatch(r"[a-z_]{1,32}", mode):
+                mode = "unknown"
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            mode = "unavailable"
+        if not self._unloading and self._logger is not None:
+            # No paths, model payloads or provider exception text in this log.
+            self._logger.info("【规则与教训检索】模式 %s", mode)
+
+    def _restart_decision_knowledge(self) -> None:
+        """热更新只影响下一局；当前决策回调保留其原服务。"""
+        if self._unloading:
+            return
+        settings = self.config.knowledge_retrieval.model_dump()
+        if settings == self._knowledge_settings:
+            return
+        self._knowledge_settings = settings
+        fresh = None
+        if settings["enabled"]:
+            try:
+                fresh = create_decision_knowledge(
+                    self.config.knowledge_retrieval,
+                    plugin_root=Path(__file__).resolve().parent,
+                    data_dir=Path(self.ctx.paths.data_dir), lesson_store=self._lessons,
+                )
+            except Exception:
+                if self._logger is not None:
+                    self._logger.warning("【规则与教训检索】模式 unavailable")
+        previous, self._decision_knowledge = self._decision_knowledge, fresh
+        if previous is not None:
+            self._retired_decision_knowledge.append(previous)
+        self._close_retired_knowledge()
+        if fresh is not None:
+            task = asyncio.create_task(self._prepare_decision_knowledge(fresh), name="mai-play-ygo-retrieval-warmup")
+            self._retrieval_warmups[fresh] = task
+            def finished(done):
+                if self._retrieval_warmups.get(fresh) is done:
+                    self._retrieval_warmups.pop(fresh, None)
+                if not done.cancelled():
+                    done.exception()
+            task.add_done_callback(finished)
+
+    def _shutdown_decision_knowledge(self) -> None:
+        services = [self._decision_knowledge, *self._retired_decision_knowledge,
+                    *self._brain_knowledge_services.values(), *self._retrieval_warmups]
+        seen = set()
+        for service in services:
+            if service is not None and id(service) not in seen:
+                seen.add(id(service))
+                self._close_knowledge_service(service)
+        self._decision_knowledge = None
+        self._retired_decision_knowledge.clear()
+        self._brain_knowledge_services.clear()
+        self._knowledge_settings = {}
 
     def _swap_card_db(self, fresh: CardDatabase) -> None:
         """换掉卡库实例（配置热更新走这里）。
@@ -3747,6 +3853,12 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         if existing is not None:
             self._stop_room_brain(stream_id)
 
+        local_db = self._card_db
+        retrieval_service = self._decision_knowledge
+        if retrieval_service is not None:
+            # Bind before the first await: a hot config update during preview
+            # must not close the service selected by this opening duel.
+            self._brain_knowledge_services[stream_id] = retrieval_service
         prefix = self._brain_prefix(stream_id)
         preview = None
         if self.config.llm.deck_preview_enabled:
@@ -3770,17 +3882,22 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         # 并记账（`timed_out` 计数是排查"决策层是不是在拖时间"的唯一凭据），否则 WindBot
         # 已经放弃、这边还在等，日志里什么都看不见。
         timeout = max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5)
+        deck_name = deck.display_name if deck is not None else ""
+        fingerprint = preview.fingerprint if preview is not None else ""
         lesson_provider = None
         if self._lessons is not None:
             store = self._lessons
-            deck_name = deck.display_name if deck is not None else ""
-            fingerprint = preview.fingerprint if preview is not None else ""
             lesson_provider = lambda question: store.context_for_question(deck_name, question, fingerprint)
+        knowledge_retriever = None
+        if retrieval_service is not None:
+            knowledge_retriever = lambda question: retrieval_service.context(
+                question, deck=deck_name, fingerprint=fingerprint, card_db=local_db,
+            )
         knowledge = None
         if self.config.combo_knowledge.enabled:
             knowledge = load_knowledge(
                 Path(__file__).resolve().parent / "knowledge",
-                self._card_db,
+                local_db,
                 logger=self._logger,
                 max_recipes=self.config.combo_knowledge.max_recipes,
                 max_chars=self.config.combo_knowledge.max_context_chars,
@@ -3788,11 +3905,12 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         bridge = BrainBridge(
             prefix=prefix,
             generate=self._brain_generate,
-            card_db=self._card_db,
+            card_db=local_db,
             logger=self._logger,
             timeout=timeout,
             style=self.config.llm.decision_style,
             lesson_provider=lesson_provider,
+            knowledge_retriever=knowledge_retriever,
             replay_provider=self._replay_context_provider(stream_id),
             combo_knowledge=knowledge,
             deck_preview=preview,
@@ -3892,6 +4010,8 @@ class MaiPlayYgo(DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools,
         """停掉这一局的答复任务并收走问答文件（房间收摊时调用）。"""
 
         entry = self._brains.pop(stream_id, None)
+        self._brain_knowledge_services.pop(stream_id, None)
+        self._close_retired_knowledge()
         if entry is None:
             return
         bridge, task = entry

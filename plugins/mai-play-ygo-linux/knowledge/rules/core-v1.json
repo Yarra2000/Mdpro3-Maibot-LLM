@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "ruleset": "ocg",
+  "id": "ocg-core-v1",
+  "reviewed_on": "2026-10-24",
+  "description": "官方规则的简短中文转述；不是完整规则书、卡片裁定或策略答案。各条仅解释条件成立时的机制，不证明当前局面满足条件。当前引擎合法候选及房间实际规则优先。",
+  "documents": [
+    {
+      "id": "ocg-cost-vs-effect", "title": "代价与效果分开判断",
+      "text": "发动代价在发动时支付，不是效果处理。被代价丢弃不能视为被效果丢弃；仅要求送墓的诱发条件与要求被效果送墓的条件不同，需核对具体卡文。",
+      "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?cid=21576&ope=4&request_locale=ja",
+      "source_section": "ダークリボー：①的发动代价与②的效果送墓条件", "ruleset": "ocg", "revision": "official-db-reviewed-2026-10-24",
+      "kinds": ["select_card", "select_effectyn", "chain_action", "chain_choice", "idle_action"], "phases": [], "tags": ["代价", "效果", "丢弃", "送墓", "诱发"]
+    },
+    {
+      "id": "ocg-chain-resolution", "title": "连锁按相反顺序处理",
+      "text": "双方不再追加后，连锁从最后一环倒序处理。处理途中不能新发动效果插入；满足诱发条件的效果在整条连锁结束后再判断发动条件。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页58–61：连锁与处理顺序", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["sort_chain", "chain_action", "chain_choice", "select_effectyn", "select_card", "negate_gate"], "phases": [], "tags": ["连锁", "逆序", "处理", "诱发"]
+    },
+    {
+      "id": "ocg-chain-order", "title": "同时诱发与自排连锁",
+      "text": "同时满足条件时先排必发效果，再排公开区域的选发诱发等效果；同优先级先回合玩家，同一玩家可排自己的顺序。手牌等非公开区域的选发效果及即时效果随后依优先权处理，不能全部当作同一批自由排序。",
+      "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=24174&ope=5&request_locale=ja",
+      "source_section": "同一时点多个效果的优先级与组链顺序", "ruleset": "ocg", "revision": "official-db-reviewed-2026-10-24",
+      "kinds": ["sort_chain", "chain_action", "chain_choice", "select_effectyn"], "phases": [], "tags": ["自排连锁", "同时诱发", "强制", "选发", "优先权"]
+    },
+    {
+      "id": "ocg-chain-speed", "title": "连锁速度与响应",
+      "text": "通常魔法及起动效果一般不能连锁发动。速攻魔法、普通陷阱及怪兽快速效果通常为速度2；反击陷阱为速度3，只能以速度3响应。仍须满足卡片自身时点与限制。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页58–60：咒文速度", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["chain_action", "chain_choice", "negate_gate", "select_effectyn"], "phases": [], "tags": ["连锁", "咒文速度", "反击陷阱", "响应"]
+    },
+    {
+      "id": "ocg-activation-target", "title": "取对象在发动时确定",
+      "text": "取对象的效果在发动时选择对象；不取对象的选择应依卡文在处理时进行。对象之后是否仍符合处理条件需逐卡核对，不能把任何选卡都解释成发动时取对象。",
+      "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?cid=6512&ope=4&request_locale=ja",
+      "source_section": "暗黒界の雷：发动时选择对象及处理时的状态要求", "ruleset": "ocg", "revision": "official-db-reviewed-2026-10-24",
+      "kinds": ["select_card", "disable_target", "chain_action", "negate_gate"], "phases": [], "tags": ["取对象", "发动", "处理", "选择"]
+    },
+    {
+      "id": "ocg-destroy-vs-negate", "title": "离场不自动无效",
+      "text": "除去一张已发动的卡，并不自动无效该效果。通常魔法、通常陷阱离场后通常仍处理；需要留场适用的永续、装备、场地等效果另作判断。具体无效与处理范围以卡文为准。",
+      "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+      "source_section": "强制结束的代价使连锁中的魔法陷阱离场后的处理", "ruleset": "ocg", "revision": "official-db-reviewed-2026-10-24",
+      "kinds": ["chain_action", "chain_choice", "negate_gate", "select_card", "disable_target"], "phases": [], "tags": ["破坏", "无效", "离场", "永续", "处理"]
+    },
+    {
+      "id": "ocg-position-change", "title": "通常表示变更的时机",
+      "text": "通常表示变更在自己主要阶段进行，每只怪兽每回合最多一次；本回合召唤或特殊召唤、或已攻击的怪兽不能这样变更。效果造成的表示变更另按卡文处理。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页31：表示形式变更", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "select_position"], "phases": [4, 256], "tags": ["表示形式", "主要阶段", "守备", "转攻", "攻击"]
+    },
+    {
+      "id": "ocg-defense-no-attack", "title": "守备与攻击宣言",
+      "text": "普通攻击宣言由表侧攻击表示怪兽进行；守备表示通常不能攻击。卡片效果允许守备攻击等情况是例外，不能只根据攻击力数值假定该怪兽能攻击。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页31、54：表示形式与战斗步骤", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "select_position", "battle_action", "attack_target"], "phases": [4, 8, 16, 128, 256], "tags": ["守备", "攻击宣言", "表示形式", "攻击力"]
+    },
+    {
+      "id": "ocg-direct-attack", "title": "直接攻击及次数",
+      "text": "对方没有怪兽时通常可以直接攻击，通常造成该攻击怪兽攻击力数值的战斗伤害。每只怪兽通常每回合攻击一次；攻击禁止、次数、直接攻击和伤害修改等效果需另行计入。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页23、54、68：直接攻击、攻击次数与卡片效果例外", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "battle_action", "attack_target"], "phases": [4, 8, 16, 128], "tags": ["直接攻击", "空场", "战斗伤害", "攻击次数"]
+    },
+    {
+      "id": "ocg-battle-defense-damage", "title": "攻击守备怪兽的伤害",
+      "text": "攻击守备怪兽时比较攻击力与守备力。攻击力较高通常只破坏守备怪兽，不造成战斗伤害；较低则攻击方承受差额，攻击怪兽不因此破坏。贯通等效果另行适用。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页23：攻击守备表示怪兽", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["battle_action", "attack_target"], "phases": [8, 16, 32, 64, 128], "tags": ["守备", "战斗伤害", "贯通", "差额"]
+    },
+    {
+      "id": "ocg-first-turn-battle", "title": "首回合与战斗阶段",
+      "text": "标准OCG先攻玩家的第一回合不能进入战斗阶段，也不进行通常抽卡。后续回合可以选择进入战斗阶段；能否进入仍受房间规则及卡片效果限制。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页21、54：先攻首回合限制", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["select_turn_order", "idle_action"], "phases": [], "tags": ["先攻", "后攻", "首回合", "战斗阶段", "抽卡"]
+    },
+    {
+      "id": "ocg-main-phase-actions", "title": "阶段不能随意倒退",
+      "text": "通常召唤、通常表示变更等主要阶段动作不能在战斗阶段任意执行。主要阶段2位于战斗阶段之后，之后通常不能再回到战斗阶段；特殊阶段效果按卡文处理。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页20–21、31：阶段顺序及主要阶段动作", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "battle_action"], "phases": [4, 8, 16, 128, 256], "tags": ["主要阶段", "战斗阶段", "阶段转换", "表示变更"]
+    },
+    {
+      "id": "ocg-normal-summon-limit", "title": "通常召唤与盖放共享次数",
+      "text": "通常召唤和通常盖放一般合计每回合一次，主要阶段1与2共享该次数。反转召唤、特殊召唤并不占用这一次；额外通常召唤等效果按各自限制处理。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页11–12、21：通常召唤与阶段2的次数限制", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action"], "phases": [4, 256], "tags": ["通常召唤", "盖放", "次数", "主要阶段2"]
+    },
+    {
+      "id": "ocg-fusion-materials", "title": "融合素材与使用区域",
+      "text": "融合召唤需满足融合怪兽的素材要求及所用融合效果允许的区域、处理方式。通常的融合使用手牌或场上素材，其他融合效果可能不同；素材送墓不能一概当成发动代价。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页49–50：融合召唤的手顺", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["select_card", "select_sum"], "phases": [], "hints": [511], "tags": ["融合", "素材", "手牌", "场上", "送墓"]
+    },
+    {
+      "id": "ocg-summon-procedure", "title": "特殊召唤怪兽的苏生条件",
+      "text": "融合、同调、超量、连接、仪式等特殊召唤怪兽，通常须先按正规方法出场，才可从墓地特殊召唤。直接从额外卡组送墓不等于正规出场；另有召唤限制的卡还须满足其卡文。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页71：特殊召唤怪兽与墓地特殊召唤", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["select_card", "select_effectyn", "idle_action"], "phases": [], "tags": ["特殊召唤", "苏生", "正规召唤", "墓地", "额外卡组"]
+    },
+    {
+      "id": "ocg-continuous-effect", "title": "永续效果不另开连锁",
+      "text": "怪兽永续效果通常在该怪兽表侧存在时持续适用，不需要每次发动或另开连锁。起动、诱发、快速效果与永续效果的处理方式不同，应逐个效果区分。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页32–34：怪兽效果分类", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["select_effectyn", "chain_action", "chain_choice", "negate_gate", "idle_action"], "phases": [], "tags": ["永续效果", "发动", "连锁", "表侧"]
+    },
+    {
+      "id": "ocg-set-quickplay", "title": "速攻魔法盖放后的限制",
+      "text": "速攻魔法在自己回合可依时点从手牌发动；在对方回合通常须预先盖放。速攻魔法一旦盖放，该回合通常不能发动；明确允许的卡片效果除外。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页16：速攻魔法", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "chain_action", "chain_choice", "select_effectyn"], "phases": [], "tags": ["速攻魔法", "盖放", "手牌", "对方回合"]
+    },
+    {
+      "id": "ocg-set-trap", "title": "陷阱的盖放与发动",
+      "text": "陷阱通常先盖放，盖放当回合不能发动，之后双方回合可在符合条件时发动。允许手牌发动或盖放当回合发动的具体卡片效果是例外。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页17–18：陷阱卡的使用", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "chain_action", "chain_choice", "select_effectyn"], "phases": [], "tags": ["陷阱", "盖放", "发动", "回合"]
+    },
+    {
+      "id": "ocg-trigger-location", "title": "诱发前离开发动区域",
+      "text": "满足条件后、真正发动前，卡片若已离开该效果应发动的区域，通常不能再发动该效果，必发效果也一样。不要把已发动后离场与发动前离场混为一谈。",
+      "source_url": "https://www.yugioh-card.com/japan/revision/",
+      "source_section": "2020.04.01：効果の発動前に、発動する場所に存在しなくなったカード", "ruleset": "ocg", "revision": "2020-04-01-trigger-location",
+      "kinds": ["select_effectyn", "chain_action", "chain_choice", "sort_chain", "negate_gate"], "phases": [], "tags": ["诱发", "发动区域", "墓地", "除外", "离场"]
+    },
+    {
+      "id": "ocg-link-no-defense", "title": "连接怪兽没有守备表示",
+      "text": "连接怪兽没有守备表示，不能变成守备表示，也不能作为仅改变表示形式的效果的合法对象。不能把没有守备力当成守备力为零。",
+      "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=20753&ope=5&request_locale=ja",
+      "source_section": "连接怪兽能否成为敌人操纵器变更表示效果的对象", "ruleset": "ocg", "revision": "official-db-reviewed-2026-10-24",
+      "kinds": ["select_position", "select_card", "disable_target", "idle_action", "battle_action", "attack_target"], "phases": [], "tags": ["连接怪兽", "守备", "表示形式", "取对象"]
+    },
+    {
+      "id": "ocg-damage-step-limit", "title": "伤害步骤不能套用普通响应时点",
+      "text": "伤害步骤的发动范围比普通战斗步骤窄，并细分伤害计算前后。不能因某效果是快速效果就认定全程可发动；反击陷阱、攻守改变、特定诱发或无效等也须核对具体时点与裁定。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页56、77–78：伤害步骤的发动限制", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["chain_action", "chain_choice", "select_effectyn", "negate_gate"], "phases": [32, 64], "tags": ["伤害步骤", "伤害计算", "快速效果", "发动时点"]
+    },
+    {
+      "id": "ocg-hidden-information", "title": "数量不代表隐藏卡身份",
+      "text": "手牌数量、墓地卡片及生命值属于公开信息；对手手牌身份、牌组顺序和未公开盖卡通常不是公开信息。某张卡可能存在，不等于已经确认存在，效果公开的信息另计。",
+      "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+      "source_section": "册页66、70：公开信息与里侧卡片", "ruleset": "ocg", "revision": "master-rule-2020-04-01",
+      "kinds": ["idle_action", "select_card", "battle_action", "attack_target", "chain_action", "chain_choice", "negate_gate"], "phases": [], "tags": ["隐藏信息", "手牌", "盖卡", "数量", "未知"]
+    }
+  ]
+}

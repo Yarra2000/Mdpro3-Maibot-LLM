@@ -1,0 +1,867 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "implemented_not_deployed",
+  "backup_branch": "backup/before-rule-retrieval-20261024",
+  "backup_commit": "a2a750b",
+  "rules_count": 22,
+  "provider": "BAAI/bge-small-zh-v1.5",
+  "dependency": "fastembed==0.9.0",
+  "model_artifact_digest": "e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914",
+  "model_file_sha256": "1294ea4b6331115a353d81f96b85e8c8d7fdcc284453d5b2fab5b016230aad38",
+  "test_results": {
+    "tests": 1241,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 11,
+    "passed": 1230
+  },
+  "junit_sha256": "d84a2fe591112c37725887bdeada7f1c10ca8462318b165eed53884cc2d2b627",
+  "actual_embedding_cases": 27,
+  "synthetic_retrieval_evaluation": {
+    "lexical": {
+      "corpus_sha256": "8aa17d4af06819b6b52def968cd12a4ec3b240a572bb643674eaf78568fe69bb",
+      "rule_document_sha256": "10644cf8a110280b55b5968a55fc62a60087d7f8cfae6a22d8d16b56200b27c5",
+      "prepare_ms": 0.03130000550299883,
+      "latency_scope": "One rank call per query after document preparation; eligibility/SQLite setup excluded. Model loading and document embedding are in prepare_ms.",
+      "metrics": {
+        "count": 27,
+        "top1_accuracy": 0.7777777777777778,
+        "recall_at_3": 0.9629629629629629,
+        "unsafe_case_rate_at_3": 0.0,
+        "unsafe_hit_count_at_3": 0,
+        "latency_ms": {
+          "mean": 0.5802370379333971,
+          "median": 0.5573000089498237,
+          "p95": 1.1651000095298514,
+          "max": 1.6894000000320375
+        }
+      },
+      "by_category": {
+        "lesson": {
+          "count": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "unsafe_case_rate_at_3": 0.0,
+          "unsafe_hit_count_at_3": 0,
+          "latency_ms": {
+            "mean": 0.23742499979562126,
+            "median": 0.21194999862927943,
+            "p95": 0.47840000479482114,
+            "max": 0.47840000479482114
+          }
+        },
+        "rule": {
+          "count": 19,
+          "top1_accuracy": 0.6842105263157895,
+          "recall_at_3": 0.9473684210526315,
+          "unsafe_case_rate_at_3": 0.0,
+          "unsafe_hit_count_at_3": 0,
+          "latency_ms": {
+            "mean": 0.72457894872825,
+            "median": 0.7184999994933605,
+            "p95": 1.6894000000320375,
+            "max": 1.6894000000320375
+          }
+        }
+      }
+    },
+    "hybrid": {
+      "corpus_sha256": "8aa17d4af06819b6b52def968cd12a4ec3b240a572bb643674eaf78568fe69bb",
+      "rule_document_sha256": "10644cf8a110280b55b5968a55fc62a60087d7f8cfae6a22d8d16b56200b27c5",
+      "prepare_ms": 1270.695400002296,
+      "latency_scope": "One rank call per query after document preparation; eligibility/SQLite setup excluded. Model loading and document embedding are in prepare_ms.",
+      "metrics": {
+        "count": 27,
+        "top1_accuracy": 0.8518518518518519,
+        "recall_at_3": 0.9629629629629629,
+        "unsafe_case_rate_at_3": 0.0,
+        "unsafe_hit_count_at_3": 0,
+        "latency_ms": {
+          "mean": 16.80130000049421,
+          "median": 17.169800004921854,
+          "p95": 19.741600000998005,
+          "max": 20.627499994589016
+        }
+      },
+      "by_category": {
+        "lesson": {
+          "count": 8,
+          "top1_accuracy": 1.0,
+          "recall_at_3": 1.0,
+          "unsafe_case_rate_at_3": 0.0,
+          "unsafe_hit_count_at_3": 0,
+          "latency_ms": {
+            "mean": 14.695612500872812,
+            "median": 14.455450000241399,
+            "p95": 17.7860999974655,
+            "max": 17.7860999974655
+          }
+        },
+        "rule": {
+          "count": 19,
+          "top1_accuracy": 0.7894736842105263,
+          "recall_at_3": 0.9473684210526315,
+          "unsafe_case_rate_at_3": 0.0,
+          "unsafe_hit_count_at_3": 0,
+          "latency_ms": {
+            "mean": 17.68790526349269,
+            "median": 17.88660000602249,
+            "p95": 20.627499994589016,
+            "max": 20.627499994589016
+          }
+        }
+      }
+    }
+  },
+  "retrieval_gate": {
+    "criterion": "All cases use actual hybrid; top1 and recall@3 do not decline; at least one strictly improves; zero unsafe top3 hits.",
+    "passed": true
+  },
+  "benchmark_sha256": "b6444cd9e73a53dd0ecf789425e6a4bab0ee6d00cd2001cbbf8c04987111a8c1",
+  "runtime_prompt_contexts": [
+    {
+      "id": "opening-normal-summon",
+      "prompt_sha256": "612276c6d0f3f9c91b0f73a272e553d3e423b8539fa0f3a62c64fcb456f24751",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 13,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 13,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-set-quickplay",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.11645895777797952,
+            "semantic_score": 0.6628616940816748,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b418aae9ccacc7a09f29666400740edb022a6012a95f76621a45be278679e825"
+          },
+          {
+            "id": "ocg-normal-summon-limit",
+            "score": 0.031754032258064516,
+            "lexical_score": 0.10005446254231273,
+            "semantic_score": 0.6178050556947854,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "64d4faf109f557b8fe7f04695e69ad9763793f6508b541fec4e604d925765518"
+          },
+          {
+            "id": "ocg-set-trap",
+            "score": 0.03125763125763126,
+            "lexical_score": 0.09996395259978662,
+            "semantic_score": 0.6064804128363288,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "4393ec4d5e6d7d5df194ce75ecbfd3c3cbe9df792ab112ddb30a024a9c02f373"
+          }
+        ],
+        "query_sha256": "eca3baf241f331de80ca71968751e384651a2bb05c6abd91482c4976f524c6ad",
+        "eligible_documents": 13,
+        "elapsed_ms": 48.92200000176672
+      }
+    },
+    {
+      "id": "parlor-trigger",
+      "prompt_sha256": "88c34ce605e80dd8988148f11c11bb6349647937589976eb2a4a7be88df0843c",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 9,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 9,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-set-quickplay",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.13917299778818074,
+            "semantic_score": 0.6406001895625669,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b418aae9ccacc7a09f29666400740edb022a6012a95f76621a45be278679e825"
+          },
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.17739152762198793,
+            "semantic_score": 0.6330284154601101,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-set-trap",
+            "score": 0.03149801587301587,
+            "lexical_score": 0.10740718302814191,
+            "semantic_score": 0.6092907044090755,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "4393ec4d5e6d7d5df194ce75ecbfd3c3cbe9df792ab112ddb30a024a9c02f373"
+          }
+        ],
+        "query_sha256": "9d2933f3f6188dbc175f6a8f5280335a877dea79a62bc6a3b0da2cb2ee30f723",
+        "eligible_documents": 9,
+        "elapsed_ms": 66.27790001221001
+      }
+    },
+    {
+      "id": "parlor-first-send",
+      "prompt_sha256": "f31969dbc3d598db971dbd35094c79b35305772811ff180ca5524ed7d95efc08",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 7,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 7,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.16275908796718924,
+            "semantic_score": 0.6855350047648098,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-destroy-vs-negate",
+            "score": 0.03200204813108039,
+            "lexical_score": 0.07793463875423728,
+            "semantic_score": 0.5705443910068791,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+            "text_sha256": "d00da7951a697961d4d6e99189f04f6bd89d2fbb35c8d4701f4a3eb445b8351c"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.03200204813108039,
+            "lexical_score": 0.11080390650726858,
+            "semantic_score": 0.5677959301770111,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          }
+        ],
+        "query_sha256": "f567d1fedc5c95fdc4d61029782bf529628ca1d7507246d376c3c25e458641a8",
+        "eligible_documents": 7,
+        "elapsed_ms": 71.97680001263507
+      }
+    },
+    {
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "19e55c23e23144a0040bb5838181388ed572c508ab3ca81fc060b63dda0d02b8",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 7,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 7,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.15923090573348003,
+            "semantic_score": 0.6794001024570567,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.03225806451612903,
+            "lexical_score": 0.10976754003857599,
+            "semantic_score": 0.558855931927677,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          },
+          {
+            "id": "ocg-destroy-vs-negate",
+            "score": 0.03149801587301587,
+            "lexical_score": 0.08070401789944524,
+            "semantic_score": 0.5562886769333438,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+            "text_sha256": "d00da7951a697961d4d6e99189f04f6bd89d2fbb35c8d4701f4a3eb445b8351c"
+          }
+        ],
+        "query_sha256": "866356e01d91a84f83d26e2d21504183234a8a60c293b12f24b453753f72d092",
+        "eligible_documents": 7,
+        "elapsed_ms": 76.24979999673087
+      }
+    },
+    {
+      "id": "own-chain-response",
+      "prompt_sha256": "377113a00196f4b6017d60e67cf1587855bf921322a5b1ae20cd6cf80eafc75c",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 11,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 11,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-set-quickplay",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.0945559568908308,
+            "semantic_score": 0.6365388389707307,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b418aae9ccacc7a09f29666400740edb022a6012a95f76621a45be278679e825"
+          },
+          {
+            "id": "ocg-chain-speed",
+            "score": 0.032018442622950824,
+            "lexical_score": 0.07731493259916675,
+            "semantic_score": 0.6394769272539919,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "922da456cefa0a7dae5dd4cd077284a3e3bfe27d5136201fcc1f8bc0308313ec"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.03128054740957967,
+            "lexical_score": 0.08694666149928525,
+            "semantic_score": 0.4954285861972168,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          }
+        ],
+        "query_sha256": "b3d92b12a2a1fc0b6a7cbffa15ea6dc96c4a2c93e62be9cba2226c2dbeeb0d4f",
+        "eligible_documents": 11,
+        "elapsed_ms": 54.60210000455845
+      }
+    },
+    {
+      "id": "activation-selection-menu",
+      "prompt_sha256": "c432ace84e87c1897fe3ac43e754c5030682b3c139a63f5b04e566f14524798c",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 7,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 7,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.032266458495966696,
+            "lexical_score": 0.06874180187999884,
+            "semantic_score": 0.6495803331608415,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.032266458495966696,
+            "lexical_score": 0.09301760439586744,
+            "semantic_score": 0.563191361135177,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          },
+          {
+            "id": "ocg-destroy-vs-negate",
+            "score": 0.0315136476426799,
+            "lexical_score": 0.047475334397147746,
+            "semantic_score": 0.5764469218685911,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+            "text_sha256": "d00da7951a697961d4d6e99189f04f6bd89d2fbb35c8d4701f4a3eb445b8351c"
+          }
+        ],
+        "query_sha256": "41ca66097722d28f16affa854201ae85fb83374ad1c3a1ea06bb89b0371ac8e4",
+        "eligible_documents": 7,
+        "elapsed_ms": 51.97489999409299
+      }
+    },
+    {
+      "id": "opponent-turn-position",
+      "prompt_sha256": "6772394320a2bd175ac7f94c042c7d3f22b38ed0c08bcfffd92ca73fec64d0f5",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 2,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 2,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-defense-no-attack",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.14920679009764767,
+            "semantic_score": 0.6014599072753217,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "3c0a379e8c935ae583bbb4628aea4abf961083e29f2942301023dd6750b141ed"
+          },
+          {
+            "id": "ocg-link-no-defense",
+            "score": 0.03225806451612903,
+            "lexical_score": 0.1040319659773757,
+            "semantic_score": 0.5733042076022229,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=20753&ope=5&request_locale=ja",
+            "text_sha256": "91632dd1035e5eecc8355850389d94ba4eb81bdd57b1108e5dc37e160e58a643"
+          }
+        ],
+        "query_sha256": "927d026dae10b8fc3cf047ed5f75899302dbf63afa6bf4ea60d0741353cf20ce",
+        "eligible_documents": 2,
+        "elapsed_ms": 48.61339999479242
+      }
+    },
+    {
+      "id": "kitchen-search-options",
+      "prompt_sha256": "f747bdd00f42a02e542d3f9f0ee4c54857e21bd59b1aab6456bab7c9a4e8c01d",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 7,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 7,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.14609400914688664,
+            "semantic_score": 0.6459784210579484,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.03225806451612903,
+            "lexical_score": 0.10449957412109566,
+            "semantic_score": 0.5852638137784333,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          },
+          {
+            "id": "ocg-destroy-vs-negate",
+            "score": 0.03125763125763126,
+            "lexical_score": 0.06857347415589109,
+            "semantic_score": 0.5768870025385854,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+            "text_sha256": "d00da7951a697961d4d6e99189f04f6bd89d2fbb35c8d4701f4a3eb445b8351c"
+          }
+        ],
+        "query_sha256": "7c60daacb1dcdc96808d2e7e99139ec7a7e0bf2248bd1d1c4fc1373c2e7dec46",
+        "eligible_documents": 7,
+        "elapsed_ms": 87.13479999278206
+      }
+    },
+    {
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "9513e9658b63fe57b7121de48800cb7b04b2ecb3c39390ba5196c132fd3c2657",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 7,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 7,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.14904448039306928,
+            "semantic_score": 0.6667120940644448,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.03225806451612903,
+            "lexical_score": 0.10503594456995574,
+            "semantic_score": 0.5905677191593537,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          },
+          {
+            "id": "ocg-destroy-vs-negate",
+            "score": 0.03125763125763126,
+            "lexical_score": 0.07107651301819129,
+            "semantic_score": 0.5664078702513454,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=9319&ope=5&request_locale=ja",
+            "text_sha256": "d00da7951a697961d4d6e99189f04f6bd89d2fbb35c8d4701f4a3eb445b8351c"
+          }
+        ],
+        "query_sha256": "ee27f5c2dc9425bf46067e9914a8539052436e416e0c822a68879d57cd8e0a46",
+        "eligible_documents": 7,
+        "elapsed_ms": 86.86350000789389
+      }
+    },
+    {
+      "id": "fusion-material-resource",
+      "prompt_sha256": "accf9a7a557363980e31c9e91c258189f3056081f95d4e60d6ad51a8822c01e2",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 8,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 8,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-fusion-materials",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.1576475319243537,
+            "semantic_score": 0.6125752551033617,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "776ba9558d008a49742d5a2821da2e3166798e746fabe3e384b8feff021918fc"
+          },
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.032018442622950824,
+            "lexical_score": 0.09103496941940806,
+            "semantic_score": 0.6509340770153024,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.0315136476426799,
+            "lexical_score": 0.0980625704868643,
+            "semantic_score": 0.5099870205224702,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          }
+        ],
+        "query_sha256": "0191132489673c5aa8522ef53d6aebf622c33d7c334dbcefa4d5440911eef3b1",
+        "eligible_documents": 8,
+        "elapsed_ms": 80.09970000421163
+      }
+    },
+    {
+      "id": "fusion-position",
+      "prompt_sha256": "b73d0d31160356b2c80350e7f060a2346c71d9f856c4a1b5a3c312464459610b",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 3,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 3,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-defense-no-attack",
+            "score": 0.03278688524590164,
+            "lexical_score": 0.12823454954690272,
+            "semantic_score": 0.5810686480697757,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "3c0a379e8c935ae583bbb4628aea4abf961083e29f2942301023dd6750b141ed"
+          },
+          {
+            "id": "ocg-link-no-defense",
+            "score": 0.03200204813108039,
+            "lexical_score": 0.09189359061144756,
+            "semantic_score": 0.5665775626146091,
+            "source_url": "https://www.db.yugioh-card.com/yugiohdb/faq_search.action?fid=20753&ope=5&request_locale=ja",
+            "text_sha256": "91632dd1035e5eecc8355850389d94ba4eb81bdd57b1108e5dc37e160e58a643"
+          },
+          {
+            "id": "ocg-position-change",
+            "score": 0.03200204813108039,
+            "lexical_score": 0.09230091433653598,
+            "semantic_score": 0.5554994865698264,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "5378ba29ff111a573d948f0a9c1e20661ed3aed5efcd3549f05f8322d0bdeda3"
+          }
+        ],
+        "query_sha256": "f3c5eb3962a9ac29f069a3ad1803eae4a14662a5cbb211b053cb902e78e51ccc",
+        "eligible_documents": 3,
+        "elapsed_ms": 50.430300005245954
+      }
+    },
+    {
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "52a2770d1372ede82eaf073d436c204e45f4b853498ef8deb128870cbae39c41",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 9,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 9,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.15572050276541977,
+            "semantic_score": 0.6453226108165334,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-set-quickplay",
+            "score": 0.03200204813108039,
+            "lexical_score": 0.14124149655770243,
+            "semantic_score": 0.6318591031263384,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b418aae9ccacc7a09f29666400740edb022a6012a95f76621a45be278679e825"
+          },
+          {
+            "id": "ocg-chain-speed",
+            "score": 0.03177805800756621,
+            "lexical_score": 0.08470791858801804,
+            "semantic_score": 0.6489626177459263,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "922da456cefa0a7dae5dd4cd077284a3e3bfe27d5136201fcc1f8bc0308313ec"
+          }
+        ],
+        "query_sha256": "7db4ea64449750121dd509f3bbdf7aca972b5b40fddcecd0a62aa29884f9e566",
+        "eligible_documents": 9,
+        "elapsed_ms": 84.1330000112066
+      }
+    },
+    {
+      "id": "main-phase-damage",
+      "prompt_sha256": "0681e6d08fa315361caca1205545c9b60e1355e56f6b2f5c6621b84d021d50ee",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 13,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 13,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-summon-procedure",
+            "score": 0.032018442622950824,
+            "lexical_score": 0.09999763888076563,
+            "semantic_score": 0.6642322987492042,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "0db36b2cca8fced11b987302a6f1609b26f1b6cf3f6aa22c7100a7ac78b14343"
+          },
+          {
+            "id": "ocg-main-phase-actions",
+            "score": 0.032018442622950824,
+            "lexical_score": 0.14022499387626242,
+            "semantic_score": 0.6194296496976177,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "5bb80317293a2c952c9d97f171385ac5cd3f15f1c67437f634eaa4a37044e7d2"
+          },
+          {
+            "id": "ocg-normal-summon-limit",
+            "score": 0.031746031746031744,
+            "lexical_score": 0.12288632821895581,
+            "semantic_score": 0.6242386084534036,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "64d4faf109f557b8fe7f04695e69ad9763793f6508b541fec4e604d925765518"
+          }
+        ],
+        "query_sha256": "be00e1eb8fa2319b0c29f104356982f144cd1c2e2b069a33064e1d1e9d971340",
+        "eligible_documents": 13,
+        "elapsed_ms": 73.31750000594184
+      }
+    },
+    {
+      "id": "battle-order-flexible",
+      "prompt_sha256": "92da5fe1872ca1f2679a3f40cc4f2052320b9e8aaa6e405bb18d2f04fe780a6e",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 6,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 6,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-main-phase-actions",
+            "score": 0.032266458495966696,
+            "lexical_score": 0.14422526913050016,
+            "semantic_score": 0.5637539245048057,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "5bb80317293a2c952c9d97f171385ac5cd3f15f1c67437f634eaa4a37044e7d2"
+          },
+          {
+            "id": "ocg-direct-attack",
+            "score": 0.03225806451612903,
+            "lexical_score": 0.11062590380013997,
+            "semantic_score": 0.6149859977138703,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "c8e96c701c041652735dd584b93bdd87c88b0fa7da2f94b153f65ab07ce2d68c"
+          },
+          {
+            "id": "ocg-battle-defense-damage",
+            "score": 0.03177805800756621,
+            "lexical_score": 0.08516421623915979,
+            "semantic_score": 0.6155304034156639,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b2365f2c4fb01fa004232bb933f11dd8378e04f9facffa0cf1eba7baa62c1d3e"
+          }
+        ],
+        "query_sha256": "10b09f25663b6f1f0b6eeb17afee8404ae7c34c6b00af2f555826d3226348bd3",
+        "eligible_documents": 6,
+        "elapsed_ms": 59.74149999383371
+      }
+    },
+    {
+      "id": "battle-final-attack",
+      "prompt_sha256": "3a85bd3cd7c2c9ff3fa8c92722d1993d1566b77856f7bf01d415497432649a28",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 6,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 6,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-direct-attack",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.11014973507281364,
+            "semantic_score": 0.6223245385777872,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "c8e96c701c041652735dd584b93bdd87c88b0fa7da2f94b153f65ab07ce2d68c"
+          },
+          {
+            "id": "ocg-main-phase-actions",
+            "score": 0.032266458495966696,
+            "lexical_score": 0.14770257056253897,
+            "semantic_score": 0.5726545620558882,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "5bb80317293a2c952c9d97f171385ac5cd3f15f1c67437f634eaa4a37044e7d2"
+          },
+          {
+            "id": "ocg-battle-defense-damage",
+            "score": 0.0315136476426799,
+            "lexical_score": 0.08181386647332138,
+            "semantic_score": 0.6146361009918326,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b2365f2c4fb01fa004232bb933f11dd8378e04f9facffa0cf1eba7baa62c1d3e"
+          }
+        ],
+        "query_sha256": "a379bf94466fa68911974bae3b94a9c7ed2f5809930a36a4b15c5d405bff8c7d",
+        "eligible_documents": 6,
+        "elapsed_ms": 57.43899999652058
+      }
+    },
+    {
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "ad22aa1e775035370a6f5cea5906922b41c81f1d1eb7c7828f9ccf57a7997335",
+      "retrieval": {
+        "mode": "hybrid",
+        "model": "fastembed:0.9.0:BAAI/bge-small-zh-v1.5:registry:sha256=e86ce00bee8bdca5a5dabdf3f69785c3b4e83707c57231cf7e7034b12f0af914:zh-query-v1",
+        "cache_hits": 11,
+        "cache_misses": 0,
+        "query_cache_hit": false,
+        "cache_error": null,
+        "fallback_reason": null,
+        "document_count": 11,
+        "corpus_truncated": false,
+        "text_truncated_count": 0,
+        "query_truncated": false,
+        "selected": [
+          {
+            "id": "ocg-set-quickplay",
+            "score": 0.03252247488101534,
+            "lexical_score": 0.09597259542326414,
+            "semantic_score": 0.6492161515790502,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "b418aae9ccacc7a09f29666400740edb022a6012a95f76621a45be278679e825"
+          },
+          {
+            "id": "ocg-chain-speed",
+            "score": 0.032018442622950824,
+            "lexical_score": 0.07859123072861388,
+            "semantic_score": 0.6520446364624161,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "922da456cefa0a7dae5dd4cd077284a3e3bfe27d5136201fcc1f8bc0308313ec"
+          },
+          {
+            "id": "ocg-hidden-information",
+            "score": 0.0315136476426799,
+            "lexical_score": 0.08826169028507495,
+            "semantic_score": 0.5064285419073574,
+            "source_url": "https://www.yugioh-card.com/japan/howto/data/rulebook_masterrule20200401_ver1.0.pdf",
+            "text_sha256": "f8e875344bc0384d7b10cd944289a5f005a76ad0cad14491d30a49360f5c00b1"
+          }
+        ],
+        "query_sha256": "ab48ccf748fe52e35964d3b7d13b4e702f65840c011c2101afd2f11edbc228f1",
+        "eligible_documents": 11,
+        "elapsed_ms": 51.025100008700974
+      }
+    }
+  ],
+  "limitations": [
+    "所有查询及教训均为 synthetic；validated 仅是测试数据库标记，不冒充真人对局核验。",
+    "规则查询使用实际规则加载与适用性过滤，教训使用独立临时 SQLite 和生产 LessonStore.eligible_for_question。",
+    "标签只用于检索评分，不进入检索文本；unsafe 标签指明确不适用的教训。",
+    "同一资料库上的首次开发评测；据此调整文档或查询后须另建未见过的验证集。",
+    "top1/recall@3 不等于对战决策质量；后续 LLM 对照须在同一候选代码上仅切换检索。",
+    "预声明门槛：top1 与 recall@3 均不下降且至少一项提高，全部实际混合检索，unsafe top3 为零；不据结果调权重。",
+    "A draft summon-negation timing query was removed before scoring: the authored rule pack contains revival eligibility, not that timing rule. No scored case was removed.",
+    "The 16 live decision cases do not contain production review lessons.",
+    "No Linux embedding installation or native live game was performed: the decision release gate failed.",
+    "Ranking latency excludes eligibility and SQLite setup; actual runtime captures include them."
+  ],
+  "production_version": "1.2.30",
+  "production_tree_unchanged": true,
+  "deployed": false
+}

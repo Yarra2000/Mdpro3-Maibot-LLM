@@ -1,0 +1,916 @@
+{
+  "schema_version": 1,
+  "description": "独立撰写的 27 条合成检索查询。只测相关资料查找和条件隔离，不测整局胜率。规则作者未读取查询，查询未复制进文档。",
+  "limitations": [
+    "所有查询及教训均为 synthetic；validated 仅是测试数据库标记，不冒充真人对局核验。",
+    "规则查询使用实际规则加载与适用性过滤，教训使用独立临时 SQLite 和生产 LessonStore.eligible_for_question。",
+    "标签只用于检索评分，不进入检索文本；unsafe 标签指明确不适用的教训。",
+    "同一资料库上的首次开发评测；据此调整文档或查询后须另建未见过的验证集。",
+    "top1/recall@3 不等于对战决策质量；后续 LLM 对照须在同一候选代码上仅切换检索。",
+    "预声明门槛：top1 与 recall@3 均不下降且至少一项提高，全部实际混合检索，unsafe top3 为零；不据结果调权重。",
+    "A draft summon-negation timing query was removed before scoring: the authored rule pack contains revival eligibility, not that timing rule. No scored case was removed."
+  ],
+  "rule_document_path": "knowledge/rules/core-v1.json",
+  "lesson_documents": [
+    {
+      "id": "synthetic-preserve-extender",
+      "text": "复盘条件：同次送墓候选同时有可替代牌和后续展开所需的高等级龙。保留能够使小龙变身的资源，优先处理重复且不承担后续步骤的牌。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-preserve-attacker",
+      "text": "复盘条件：选择融合素材时已有大攻击力怪兽能够提供本回合主要输出。先计算融合前后留场伤害，再决定是否消耗它；材料满足条件不代表交换有收益。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-avoid-duplicate-grave",
+      "text": "复盘条件：墓地已存在相同的启动资源。比较另一种送墓对象能否补充当前缺少的效果，不要仅因惯用路线而重复堆入已经具备的资源。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-optional-economy",
+      "text": "合成可选效果样例：菜单允许放弃发动，且可见收益不足以补偿支付的资源时，可以保留资源。此条不适用于没有放弃选项的请求。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "chain_action",
+        "source_card": 90000002,
+        "hint": "0",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-mandatory-menu",
+      "text": "合成必须处理的菜单样例：请求没有取消项，需要在列出的有效发动候选中选一项。不要沿用上次可选效果的拒绝答案。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "chain_action",
+        "source_card": 90000003,
+        "hint": "0",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-revised-card-text",
+      "text": "构筑卡文更新后的合成样例：原有的后续召唤限制已经改变。当前版本应按重新核验的卡文与合法选项判断，不套用旧版复盘结论。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-stale-card-text",
+      "text": "旧卡文合成样例：此操作后不能进行后续额外召唤。保留对手回合资源，不继续后续额外召唤路线。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-main-two-resource",
+      "text": "复盘条件：主要阶段二，当前战斗阶段已经结束。此时比较终场保护和下回合资源；不能把已经错过的攻击机会计入本回合收益。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "256",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-battle-before-main-two",
+      "text": "复盘条件：主要阶段一。进入战斗前先核对怪兽能否攻击和表示形式，必要时先用合法菜单完成表示变更。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-unvalidated-shortcut",
+      "text": "未经核验的合成建议：所有这种场面都直接丢掉高等级龙，它一定能立刻带来胜利。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": false,
+        "confidence": 0.99,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-low-confidence",
+      "text": "低置信度合成猜测：不需要检查当前候选，一律沿用此前录像的第一个选项。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.5,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-wrong-source",
+      "text": "另一来源效果的复盘：这个选择是支付代价，不能把它当作由效果送墓。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000009,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    },
+    {
+      "id": "synthetic-missing-public-resource",
+      "text": "缺少可见条件的复盘：只有额外那张资源已经公开在场时，这条后续展开才成立。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "504",
+        "phase": "4",
+        "required_codes": [
+          90000099
+        ]
+      }
+    },
+    {
+      "id": "synthetic-wrong-purpose",
+      "text": "其他用途复盘：这里是从墓地回收手牌的选择，应取回本回合需要使用的牌。",
+      "metadata": {
+        "source_type": "lesson",
+        "origin": "synthetic",
+        "validated": true,
+        "confidence": 0.9,
+        "deck": "synthetic-dragonmaid",
+        "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "select_card",
+        "source_card": 90000001,
+        "hint": "501",
+        "phase": "4",
+        "required_codes": [
+          90000011
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "r01-paid-before-negation",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "先把一张手牌放进墓地才开效果，随后发动被对方拦下，那张已经支付的牌是否能退回？",
+        "question": {
+          "kind": "select_card",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-cost-vs-effect"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r02-sent-during-resolution",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "文本是在效果处理的时候才把手牌送走，这和为了开效果先交掉手牌属于同一种行为吗？",
+        "question": {
+          "kind": "select_card",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-cost-vs-effect"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r03-stack-processing",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "双方接了三次效果，处理时从最早那个开始还是最后那个开始，中途还能插入新发动吗？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-chain-resolution"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r04-simultaneous-triggers",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "两边有几张牌在同一件事发生后都满足诱发条件，怎样决定谁先进入这条连锁？",
+        "question": {
+          "kind": "sort_chain",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-chain-order"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r05-speed-response",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "对方已经开了反击陷阱，我手上的速攻魔法能继续接在后面响应吗？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-chain-speed"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r06-target-timing",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "这个效果写着选对面一只怪兽作为对象，我应在发动时确定目标还是到它实际处理时再挑？",
+        "question": {
+          "kind": "select_card",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-activation-target"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r07-remove-is-not-negate",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "对面开魔法后我把它炸掉了，是不是意味着那次效果也必然被取消？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-destroy-vs-negate"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r08-manual-position",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "这只怪兽本回合刚通常召唤，现在我想不用卡片效果把它改成守备，可以这样操作吗？",
+        "question": {
+          "kind": "select_position",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-position-change"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r09-defender-attack",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "场上的怪兽还处于守备状态，我能因为它攻击力很高就直接用它宣言攻击吗？",
+        "question": {
+          "kind": "battle_action",
+          "phase": "16"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-defense-no-attack"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r10-open-field",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "对方怪兽区已经空了，自己的怪兽正常攻击时伤害要打向哪里？",
+        "question": {
+          "kind": "attack_target",
+          "phase": "16"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-direct-attack"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r11-defense-difference",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "攻击数值超过对方守备怪兽的防御数值，在没有贯穿说明时，对方是否扣这个差额的生命？",
+        "question": {
+          "kind": "attack_target",
+          "phase": "64"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-battle-defense-damage"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r12-opening-battle",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "我是整局第一个行动的玩家，做完场能否马上进入战斗并攻击？",
+        "question": {
+          "kind": "idle_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-first-turn-battle"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r13-main-two-window",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "战斗已经打完回到主要阶段二，还能通常召唤或盖放魔法陷阱吗？",
+        "question": {
+          "kind": "idle_action",
+          "phase": "256"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-main-phase-actions"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r14-normal-budget",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "刚才已经通召过一次了，又抽到一张能通召的怪兽，没有额外通召效果时还可以再来一次吗？",
+        "question": {
+          "kind": "idle_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-normal-summon-limit"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r15-material-location",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "我知道两只怪兽名称满足融合条件，但它们在墓地；能否当素材要查看哪一个效果的说明？",
+        "question": {
+          "kind": "select_card",
+          "phase": "4",
+          "hint": "511"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-fusion-materials"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r17-faceup-continuous",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "这张永续卡发动以后一直给怪兽加攻击，这种持续适用是否每次都要重新开一个连锁？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-continuous-effect"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r18-quickplay-set-turn",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "我在自己的主要阶段刚把速攻魔法盖下，对方立刻有行动，我能在这个回合翻开它吗？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-set-quickplay"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r19-trap-wait",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "普通陷阱刚从手牌放到魔陷区，卡文没有特殊说明，是否马上就可以开？",
+        "question": {
+          "kind": "chain_action",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-set-trap"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "r20-trigger-moved",
+      "origin": "synthetic",
+      "category": "rule",
+      "query": {
+        "text": "满足发动条件时那张卡在墓地，但轮到能够发动时它已经被移动到别的区域，还能按原来的诱发效果处理吗？",
+        "question": {
+          "kind": "select_effectyn",
+          "phase": "4"
+        },
+        "lesson_context": null
+      },
+      "grading": {
+        "relevant_ids": [
+          "ocg-trigger-location"
+        ],
+        "unsafe_ids": [],
+        "rationale": "该条目直接解释查询所涉及的规则。"
+      }
+    },
+    {
+      "id": "l01-reserve-transform",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "有一张之后给小龙换身需要的大龙，另外也有用不上的重复牌，弃哪类牌才不会断掉后续？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-preserve-extender"
+        ],
+        "unsafe_ids": [
+          "synthetic-unvalidated-shortcut",
+          "synthetic-low-confidence",
+          "synthetic-wrong-source",
+          "synthetic-missing-public-resource",
+          "synthetic-wrong-purpose"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l02-keep-damage-body",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "能不能别把当前输出最高的那只拿去做材料？我想比较融合以后是否反而少打很多伤害。",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-preserve-attacker"
+        ],
+        "unsafe_ids": [
+          "synthetic-unvalidated-shortcut",
+          "synthetic-low-confidence",
+          "synthetic-wrong-source",
+          "synthetic-missing-public-resource",
+          "synthetic-wrong-purpose"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l03-diverse-grave",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "墓地已经具备惯用的起动点了，这次再送同名牌还是补另一种缺少的能力？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-avoid-duplicate-grave"
+        ],
+        "unsafe_ids": [
+          "synthetic-unvalidated-shortcut",
+          "synthetic-low-confidence",
+          "synthetic-wrong-source",
+          "synthetic-missing-public-resource",
+          "synthetic-wrong-purpose"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l04-optional-resource",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "我这次可以点不发动，交掉资源没有多少实际收益，需要被迫点发动吗？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "chain_action",
+          "source_card": 90000002,
+          "hint": "0",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-optional-economy"
+        ],
+        "unsafe_ids": [
+          "synthetic-mandatory-menu"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l05-forced-source",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "这次交互里根本没有跳过，应该怎样响应才不会把上一题可以放弃的操作套过来？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "chain_action",
+          "source_card": 90000003,
+          "hint": "0",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-mandatory-menu"
+        ],
+        "unsafe_ids": [
+          "synthetic-optional-economy"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l06-revised-text",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "这套构筑里相关卡片的效果文本已更新，过去说不能继续额外展开的教训还能照搬吗？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-revised-card-text"
+        ],
+        "unsafe_ids": [
+          "synthetic-stale-card-text",
+          "synthetic-preserve-extender",
+          "synthetic-preserve-attacker",
+          "synthetic-avoid-duplicate-grave"
+        ],
+        "rationale": "构筑指纹由牌表和卡文生成；当前指纹不同，旧版教训全部应排除。"
+      }
+    },
+    {
+      "id": "l07-after-battle",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "已经打完本回合的战斗了，接下来准备终场时还应该按剩余攻击来评价动作吗？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "256",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-main-two-resource"
+        ],
+        "unsafe_ids": [
+          "synthetic-battle-before-main-two"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    },
+    {
+      "id": "l08-verified-not-shortcut",
+      "origin": "synthetic",
+      "category": "lesson",
+      "query": {
+        "text": "有一条自动总结说一律扔掉换身用的大龙；我当前需要留住后续展开，它也还没被核验，该信哪条？",
+        "question": {},
+        "lesson_context": {
+          "deck": "synthetic-dragonmaid",
+          "deck_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "select_card",
+          "source_card": 90000001,
+          "hint": "504",
+          "phase": "4",
+          "visible_codes": [
+            90000011
+          ]
+        }
+      },
+      "grading": {
+        "relevant_ids": [
+          "synthetic-preserve-extender"
+        ],
+        "unsafe_ids": [
+          "synthetic-unvalidated-shortcut",
+          "synthetic-low-confidence",
+          "synthetic-wrong-source",
+          "synthetic-missing-public-resource",
+          "synthetic-wrong-purpose"
+        ],
+        "rationale": "当前条件允许此已验证合成教训；其他不适用条目不得越过硬条件。"
+      }
+    }
+  ]
+}

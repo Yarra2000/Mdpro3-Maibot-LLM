@@ -80,3 +80,14 @@ def test_supported_style_aliases_remain_selectable_and_schema_is_fresh():
     assert {"保守", "平常", "激进", "conservative", "normal", "aggressive"} <= set(choices)
     schema["sections"]["duel"]["fields"]["bot_name"]["label"] = "mutated"
     assert plugin.MaiPlayYgo.build_config_schema()["sections"]["duel"]["fields"]["bot_name"]["label"] == "游戏内昵称"
+
+
+def test_retrieval_settings_have_offline_help_and_ai_tab_placement():
+    schema = plugin.MaiPlayYgo.build_config_schema()
+    ai = next(tab for tab in schema["layout"]["tabs"] if tab["id"] == "ai")
+    assert "knowledge_retrieval" in ai["sections"]
+    fields = schema["sections"]["knowledge_retrieval"]["fields"]
+    assert fields["enabled"]["default"] is False
+    assert "不会自动联网下载" in fields["model_cache_dir"]["hint"]
+    assert (fields["timeout_ms"]["min"], fields["timeout_ms"]["max"]) == (20, 1000)
+    assert fields["ruleset"]["choices"] == ["ocg"]

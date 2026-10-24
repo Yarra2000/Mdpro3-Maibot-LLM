@@ -6,7 +6,7 @@
 设计口径：
 * **一条教训 = 一个具体局面 + 一个可执行的改法**，不是“这局输了”这种结论；
 * 旧条目保留检索；只有逐步证据和候选核验通过的新教训用于自动场景检索；
-* 只按卡组/关键词做轻量检索，不引入向量库——量很小，多一次网络调用不划算。
+* 自动检索先检查场景硬条件；可选本地嵌入仅对符合条件的教训排序。
 """
 
 from __future__ import annotations
@@ -206,15 +206,15 @@ class LessonStore:
             if item.lesson.strip()
         ]
 
-    def context_for_question(self, deck: str, question: dict, fingerprint: str = "") -> tuple:
-        """Local scene matching. Never reuse a previous question's option indices."""
+    def eligible_for_question(self, deck: str, question: dict, fingerprint: str = "") -> tuple:
+        """Hard eligibility shared by legacy and semantic retrieval. No fuzzy bypass."""
         from .decision_review import scene
         from .selection_context import source
         try:
             state, visible = scene(question)
             question = state.question(question)
         except (ValueError, TypeError, KeyError, UnicodeError):
-            return (), ()
+            return ()
         conn = self._connect()
         try:
             rows = conn.execute(
@@ -223,7 +223,7 @@ class LessonStore:
             ).fetchall()
         finally:
             conn.close()
-        lines, ids = [], []
+        eligible = []
         for row in rows:
             if row["deck_fingerprint"] and row["deck_fingerprint"] != fingerprint:
                 continue
@@ -231,14 +231,31 @@ class LessonStore:
                 continue
             if row["hint"] != str(question.get("hint", "")) or row["phase"] != str(question.get("phase", question.get("my_phase", ""))):
                 continue
-            required = set(json.loads(row["required_codes"]))
+            try:
+                required = set(json.loads(row["required_codes"]))
+            except (TypeError, ValueError):
+                continue
             if not required or not required <= visible:
                 continue
-            line = f"- 教训#{row['id']}：{row['lesson']}"
+            eligible.append(Lesson(
+                lesson=row['lesson'], lesson_id=row['id'], deck=row['deck'],
+                opponent=row['opponent'], tags=row['tags'], evidence=row['evidence'],
+                confidence=row['confidence'], created_at=row['created_at'],
+                validated=bool(row['validated']), kind=row['kind'], source_card=row['source_card'],
+                hint=row['hint'], phase=row['phase'], required_codes=tuple(required),
+                deck_fingerprint=row['deck_fingerprint'],
+            ))
+        return tuple(eligible)
+
+    def context_for_question(self, deck: str, question: dict, fingerprint: str = "") -> tuple:
+        """Local scene matching. Never reuse a previous question's option indices."""
+        lines, ids = [], []
+        for item in self.eligible_for_question(deck, question, fingerprint):
+            line = f"- 教训#{item.lesson_id}：{item.lesson}"
             if sum(map(len, lines)) + len(line) > 1800:
                 break
             lines.append(line)
-            ids.append(row["id"])
+            ids.append(item.lesson_id)
             if len(lines) == 3:
                 break
         return tuple(lines), tuple(ids)

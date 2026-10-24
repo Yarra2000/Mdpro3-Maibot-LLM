@@ -104,6 +104,18 @@ enabled = false
 max_recipes = 2
 max_context_chars = 1800
 
+[knowledge_retrieval]
+# 规则与已核验复盘教训：关键词 + 本地嵌入检索；先做隔离评测再启用。
+# 需预先安装可选依赖及嵌入模型；插件运行时不会自动下载模型。
+# 后台预热不阻塞开房。热更新从下一局生效，当前局保留已有配置。
+enabled = false
+model_cache_dir = ""       # 留空：插件数据目录/embedding-models；Docker 填容器可见路径
+model_revision = "registry"  # 替换本地模型后更改版本标识，使旧向量失效
+ruleset = "ocg"           # 当前仅支持标准 OCG，不能套用 TCG/Rush/自定义规则
+top_k = 3                 # 规则和教训合计最多 1～4 条
+max_context_chars = 1200   # 完整参考条目总预算，200～2000 字符
+timeout_ms = 400           # 20～1000 毫秒，占用总决策等待时间；超时使用原有教训检索
+
 [wiki]
 # 百科检索：查卡 / 发卡图
 endpoint = "https://ygocdb.com/api/v0/"  # 查卡接口地址（ygocdb 兼容；换自建/镜像时改这里，末尾带斜杠）

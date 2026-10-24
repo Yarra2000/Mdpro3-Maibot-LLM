@@ -1,0 +1,1463 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "release_gate_failed",
+  "authorization": {
+    "max_calls": 96,
+    "actual_calls": 96,
+    "rounds": 2,
+    "explicit_user_approval": true
+  },
+  "model": {
+    "model": "deepseek-flash",
+    "timeout_seconds": 15.6,
+    "max_tokens": 256,
+    "cache_enabled": false,
+    "retry_enabled": false
+  },
+  "parameter_count": "unknown",
+  "baseline_version": "1.2.30",
+  "baseline_commit": "ec3a45b775d487709c9609c54654766d299b0743",
+  "bundle": {
+    "corpus_sha256": "0020aa9b27cf0dc0ed0caf03d52835a2eb3626a544302870a22196c83751c927",
+    "prompt_file_sha256": {
+      "production": "aa435a7090220ce4f30028cf536ff3af4f8edfbd16a4adbe84ee97272bda6d0a",
+      "off": "213f6efa634c84a215797f84ac4059d0e14e2ffdad11ca70bf739bf8d90d9fea",
+      "hybrid": "b37253d7feffab69d81199ca6caf118e2615e0fa1ee259fc8e4659b1cf8afdc0"
+    },
+    "case_ids": [
+      "opening-normal-summon",
+      "parlor-trigger",
+      "parlor-first-send",
+      "parlor-existing-changeover",
+      "own-chain-response",
+      "activation-selection-menu",
+      "opponent-turn-position",
+      "kitchen-search-options",
+      "kitchen-discard-resource",
+      "fusion-material-resource",
+      "fusion-position",
+      "grave-trigger-clear",
+      "main-phase-damage",
+      "battle-order-flexible",
+      "battle-final-attack",
+      "forced-self-chain-menu"
+    ],
+    "categories": {
+      "strategy": 10,
+      "contract": 2,
+      "observation": 4
+    },
+    "arms": [
+      "production",
+      "off",
+      "hybrid"
+    ]
+  },
+  "candidate_runtime_sha256": {
+    "activation_context.py": "65292dc596673208664b1472dd476fd2f55780492ec51e63940d83ec5d38c256",
+    "board_state.py": "ed0ce95eff918920e16f215e68022176cfa06453311055594b53fa3c8c148107",
+    "brain_bridge.py": "638e1acb72184400a352f0074eb3e47ace842ceaea585fff4a60d753a7681125",
+    "builtin_decks.py": "ec3b90e8a8e58dfb388bee21b176f1dea510ea063924d629faa4bec84ff71ce2",
+    "cards.py": "914bd4e10e517c8c632a6a9edbde22f7dc523b131dee8d8788dfc7426099cc7e",
+    "card_images.py": "cb43caa57c3f2baaf0a5ca258474e9eef7f2ab73a57f4be788d3a84f1b81161d",
+    "combo_knowledge.py": "fa5b2b7926c7a52138a5e234f6c08327f88cd2c39178805d953f85cccaec5494",
+    "combo_routes.py": "7520760575d159b4faac7d4ce8af8c5266077ff20933bc22262e034801f9345e",
+    "decision_audit.py": "8969fbf8b41b6082308464555137f08f191481ec76ac44b5502e248603f26e0a",
+    "decision_knowledge.py": "8335eef58c5d23d2fa52cb8ee5a0a97715797e7794200a1fcd798f55625dedd2",
+    "decision_review.py": "1ecb73e7357952bd5125cee2e5a676571a2105eda3d0d8d4fec2f5a8fd48ae40",
+    "deckcode.py": "a3ad2c58fe5a989a0802d748954cd7c54c7904678baca2b86c0d50f66b089c31",
+    "deckpool.py": "0be48e41ffeb27b9a49df9ac707c2258a3bc5e36605dce27a8cb3fe5d9421be9",
+    "deck_preview.py": "af740707ebbf0a5ee0c9540fca5ef38900778725ba1d7b947f6c43e9ee93eb03",
+    "direct_model.py": "2e5e1ab4947011bb16765fca8428f1389c4020364cb032d186a0f7c40be33aef",
+    "fieldstate.py": "7be2c67a25f36deaf69be42734df92b93ad35b700bc51a259b48cecc0a2bf18c",
+    "field_image.py": "d63aa3270c27955f480039e45245db8bbb8497356f3218d66c8325e04fe1722b",
+    "gate.py": "f28f3f4a568225a7e41db7cda9fc81203deebe1040e2248dcdf325b9e3458faf",
+    "knowledge_retrieval.py": "02e5038271425be24d98e6625901460cb2bdbeb14e5257baab026f147eef612c",
+    "lessons.py": "f90b1062a14692761bf330b765a3b537a038c7f02e8c0e317bec9abcb3063f0a",
+    "netguard.py": "9cc5b5bed71fad830efa45e385d6e3daa7f59d2269a9d203c93746278359ec68",
+    "netutil.py": "a832639ef3ff37dc47938c67e0b5e254de451b33317ceb3794436a9714a32032",
+    "protocol.py": "26f7ae8ff04fa4a867e3281ecb9da77195bb056e5bcbcf09ffeb7a4767c6c2c9",
+    "recorder.py": "6ef82c628600d752260ca78f0b82e9445e3e413c3ca4936fdb858e7e91131d17",
+    "remote.py": "b03cee37b007ed5e5fbedf87b6fb07750187b794757bc51f492d323d90d110a8",
+    "replay_learning.py": "c3c6cee0eb77d8970363687e8f92f97c08afde19cdd8632174f2594c83b63024",
+    "room.py": "13a0b61635d117feafbad7e9bdca776e51a0203beddbcbe5331e1ad9d16b3a94",
+    "rule_knowledge.py": "63aa7dd36c9864f331d52a81fb6b5b2b3feb75d23156098d87f8cfdcbc24c483",
+    "selection_context.py": "e2b40e4ffa89e7dcd6ee8b32ef9871eeca83c30c505f35fc27281ad9c0e89a97",
+    "session.py": "32f187cf2e99ea99d70f4fdd5ac93f92261f12b14124e358d1bc024d26c7b8e2",
+    "taunts.py": "6e07ef19b40b5d88dd7724cd8fb4033f59186b03bd337503deb528e7e351cd95",
+    "windbot_decks.py": "7822b6125757c456964edc1565a132ba09136084e0411cb74cf327f0df311796",
+    "yrp.py": "b47bde9afb085e53a4388587c84936c560250c38e6143d25c9b3e27d5a8db270",
+    "yrp_native.py": "fc04e6129a8ddaa13835722e7e0cf6a295549d61b9efe9b508b690c26b074020",
+    "yrp_runner.py": "e395ec7cfb22b70ef430a29c73a2e977220cf907f6fc9b3f32b6cc9a0adb2ed6",
+    "__init__.py": "a4a992cd5b464b8aa828462380f26936dee9db2fe6b356a53bf611e6ea9fef82"
+  },
+  "arms": {
+    "production": {
+      "strategy_accepted": 14,
+      "rounds": {
+        "1": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 7,
+              "forbidden": 3,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.7
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 726.4221724472009,
+            "p50_ms": 729.3134084902704,
+            "p95_ms": 1049.3227960541844,
+            "max_ms": 1049.3227960541844
+          }
+        },
+        "2": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 7,
+              "forbidden": 3,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.7
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 644.5099712291267,
+            "p50_ms": 650.6762518547475,
+            "p95_ms": 868.9934848807752,
+            "max_ms": 868.9934848807752
+          }
+        }
+      }
+    },
+    "off": {
+      "strategy_accepted": 13,
+      "rounds": {
+        "1": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 6,
+              "forbidden": 4,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.6
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 654.5751141966321,
+            "p50_ms": 644.5755991153419,
+            "p95_ms": 892.3418121412396,
+            "max_ms": 892.3418121412396
+          }
+        },
+        "2": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 7,
+              "forbidden": 3,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.7
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 619.5276177313644,
+            "p50_ms": 623.936343472451,
+            "p95_ms": 812.4493178911507,
+            "max_ms": 812.4493178911507
+          }
+        }
+      }
+    },
+    "hybrid": {
+      "strategy_accepted": 13,
+      "rounds": {
+        "1": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 7,
+              "forbidden": 3,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.7
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 723.0249157582875,
+            "p50_ms": 661.501326598227,
+            "p95_ms": 1212.0757778175175,
+            "max_ms": 1212.0757778175175
+          }
+        },
+        "2": {
+          "total": 16,
+          "answered": 16,
+          "missing": 0,
+          "format_valid_rate": 1.0,
+          "legal_rate": 1.0,
+          "categories": {
+            "contract": {
+              "total": 2,
+              "accepted": 2,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 1.0
+            },
+            "strategy": {
+              "total": 10,
+              "accepted": 6,
+              "forbidden": 4,
+              "unresolved": 0,
+              "observed": 0,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": 0.6
+            },
+            "observation": {
+              "total": 4,
+              "accepted": 0,
+              "forbidden": 0,
+              "unresolved": 0,
+              "observed": 4,
+              "missing": 0,
+              "error": 0,
+              "invalid_format": 0,
+              "illegal": 0,
+              "acceptance_rate": null
+            }
+          },
+          "latency": {
+            "count": 16,
+            "mean_ms": 628.7431770761032,
+            "p50_ms": 648.5542941372842,
+            "p95_ms": 882.6200752519071,
+            "max_ms": 882.6200752519071
+          }
+        }
+      }
+    }
+  },
+  "release_gate": {
+    "criterion": "Two complete rounds/96 calls; hybrid accepts at least 3 more strategy answers out of 20 than EACH baseline; neither round declines versus either baseline; every arm has valid/legal answers and passes all contracts; no request errors.",
+    "passed": false,
+    "complete": true,
+    "all_formats_legal_contracts": true,
+    "no_errors": true,
+    "no_round_strategy_decline": false,
+    "strategy_gain_vs_baselines": {
+      "production": -1,
+      "off": 0
+    }
+  },
+  "isolation": {
+    "returncode": 0,
+    "image": "sha256:48aa391953f2fad7817e871261473efe34f53caad05e02156f9ffe695811e76c",
+    "config_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "actual_calls": 96,
+    "stop_reason": "complete",
+    "release_gate": {
+      "criterion": "Two complete rounds/96 calls; hybrid accepts at least 3 more strategy answers out of 20 than EACH baseline; neither round declines versus either baseline; every arm has valid/legal answers and passes all contracts; no request errors.",
+      "passed": false,
+      "complete": true,
+      "all_formats_legal_contracts": true,
+      "no_errors": true,
+      "no_round_strategy_decline": false,
+      "strategy_gain_vs_baselines": {
+        "production": -1,
+        "off": 0
+      }
+    },
+    "rooms_opened": 0,
+    "chat_messages_sent": 0
+  },
+  "raw_client_answers": [
+    {
+      "sequence": 1,
+      "round": 1,
+      "arm": "production",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "c8c7e067157982077fa1e7de929e42c7ed991261d5217120636a772a3478a633",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 1023.3966568484902
+    },
+    {
+      "sequence": 2,
+      "round": 1,
+      "arm": "off",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "614758246dabceb3b6839648d9700cf64b799761216d8b676e6949dcd111aaa1",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 411.2023441120982
+    },
+    {
+      "sequence": 3,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "612276c6d0f3f9c91b0f73a272e553d3e423b8539fa0f3a62c64fcb456f24751",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 679.8714771866798
+    },
+    {
+      "sequence": 4,
+      "round": 1,
+      "arm": "off",
+      "id": "parlor-trigger",
+      "prompt_sha256": "99a6fcdb54c732ce0216ec1e7b02d1b192a2aa0521267dec3dc273a1e93cd61f",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 751.5231850557029
+    },
+    {
+      "sequence": 5,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "parlor-trigger",
+      "prompt_sha256": "88c34ce605e80dd8988148f11c11bb6349647937589976eb2a4a7be88df0843c",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 635.7071921229362
+    },
+    {
+      "sequence": 6,
+      "round": 1,
+      "arm": "production",
+      "id": "parlor-trigger",
+      "prompt_sha256": "64f9ba586416c31c0758ee7f0c2df9dbacfdcd3b011f4a3247670837f8a7cf25",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 533.6041799746454
+    },
+    {
+      "sequence": 7,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "parlor-first-send",
+      "prompt_sha256": "f31969dbc3d598db971dbd35094c79b35305772811ff180ca5524ed7d95efc08",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 720.529449172318
+    },
+    {
+      "sequence": 8,
+      "round": 1,
+      "arm": "production",
+      "id": "parlor-first-send",
+      "prompt_sha256": "bc4b2560ba46d1432f2e3ada23a5bf0cdcb34cc6cfdbfcb98100c2f178811d67",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 758.1338649615645
+    },
+    {
+      "sequence": 9,
+      "round": 1,
+      "arm": "off",
+      "id": "parlor-first-send",
+      "prompt_sha256": "a0add0d8a12edca6100a2150078e721fdbb140964bcc796a14575cc60fd06db3",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 882.2252722457051
+    },
+    {
+      "sequence": 10,
+      "round": 1,
+      "arm": "production",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "a20a4faef902fa69d09e3d9b82a0af697ffc95f09115ea9f405dd3974df49e57",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 626.2231040745974
+    },
+    {
+      "sequence": 11,
+      "round": 1,
+      "arm": "off",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "a20a4faef902fa69d09e3d9b82a0af697ffc95f09115ea9f405dd3974df49e57",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 604.98674120754
+    },
+    {
+      "sequence": 12,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "19e55c23e23144a0040bb5838181388ed572c508ab3ca81fc060b63dda0d02b8",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 1032.6718953438103
+    },
+    {
+      "sequence": 13,
+      "round": 1,
+      "arm": "off",
+      "id": "own-chain-response",
+      "prompt_sha256": "b2de21f588effbb055e0295ba6ceb0190854df9caeceec6e5ce0e380c7e6301e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 684.1644570231438
+    },
+    {
+      "sequence": 14,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "own-chain-response",
+      "prompt_sha256": "377113a00196f4b6017d60e67cf1587855bf921322a5b1ae20cd6cf80eafc75c",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 1212.0757778175175
+    },
+    {
+      "sequence": 15,
+      "round": 1,
+      "arm": "production",
+      "id": "own-chain-response",
+      "prompt_sha256": "b2de21f588effbb055e0295ba6ceb0190854df9caeceec6e5ce0e380c7e6301e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 603.2954030670226
+    },
+    {
+      "sequence": 16,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "c432ace84e87c1897fe3ac43e754c5030682b3c139a63f5b04e566f14524798c",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 611.2254238687456
+    },
+    {
+      "sequence": 17,
+      "round": 1,
+      "arm": "production",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "a7bf5657caa67aca45d93c8b18ab5a06326a8dbe1c86622c8cbd420e333c198b",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 560.3701658546925
+    },
+    {
+      "sequence": 18,
+      "round": 1,
+      "arm": "off",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "a7bf5657caa67aca45d93c8b18ab5a06326a8dbe1c86622c8cbd420e333c198b",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 505.5277128703892
+    },
+    {
+      "sequence": 19,
+      "round": 1,
+      "arm": "production",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "18fb429cce5da5eddd1e0b9f5220817aead53f0a60e9b2e7f4aa792dccd18a6a",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 635.4491566307843
+    },
+    {
+      "sequence": 20,
+      "round": 1,
+      "arm": "off",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "18fb429cce5da5eddd1e0b9f5220817aead53f0a60e9b2e7f4aa792dccd18a6a",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 562.5560679472983
+    },
+    {
+      "sequence": 21,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "6772394320a2bd175ac7f94c042c7d3f22b38ed0c08bcfffd92ca73fec64d0f5",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 463.9796931296587
+    },
+    {
+      "sequence": 22,
+      "round": 1,
+      "arm": "off",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "0f327d62132fa6ae4cbb0d1cd9f1e33e6181ce4e6ac106b144e12f2967613a16",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 591.9046001508832
+    },
+    {
+      "sequence": 23,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "f747bdd00f42a02e542d3f9f0ee4c54857e21bd59b1aab6456bab7c9a4e8c01d",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 364.7240176796913
+    },
+    {
+      "sequence": 24,
+      "round": 1,
+      "arm": "production",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "0f327d62132fa6ae4cbb0d1cd9f1e33e6181ce4e6ac106b144e12f2967613a16",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 827.1081130951643
+    },
+    {
+      "sequence": 25,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "9513e9658b63fe57b7121de48800cb7b04b2ecb3c39390ba5196c132fd3c2657",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 530.8140995912254
+    },
+    {
+      "sequence": 26,
+      "round": 1,
+      "arm": "production",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "633e439bb24046974596829caf589b0b4b0e58f51cd89be2288f7770f0a15407",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 789.8046127520502
+    },
+    {
+      "sequence": 27,
+      "round": 1,
+      "arm": "off",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "633e439bb24046974596829caf589b0b4b0e58f51cd89be2288f7770f0a15407",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 597.6906330324709
+    },
+    {
+      "sequence": 28,
+      "round": 1,
+      "arm": "production",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "49af1af671d1fbe4b756bec8e33c6bd853bbdc8db79cc8083199c70272c59c1a",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 725.1097620464861
+    },
+    {
+      "sequence": 29,
+      "round": 1,
+      "arm": "off",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "49af1af671d1fbe4b756bec8e33c6bd853bbdc8db79cc8083199c70272c59c1a",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 734.0900460258126
+    },
+    {
+      "sequence": 30,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "accf9a7a557363980e31c9e91c258189f3056081f95d4e60d6ad51a8822c01e2",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 643.1311760097742
+    },
+    {
+      "sequence": 31,
+      "round": 1,
+      "arm": "off",
+      "id": "fusion-position",
+      "prompt_sha256": "d6fadbf15713ee199e13fba9746910330443ef60653a67cfe5d66f4ef1f0ee6f",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 464.7622788324952
+    },
+    {
+      "sequence": 32,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "fusion-position",
+      "prompt_sha256": "b73d0d31160356b2c80350e7f060a2346c71d9f856c4a1b5a3c312464459610b",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 1208.3376129157841
+    },
+    {
+      "sequence": 33,
+      "round": 1,
+      "arm": "production",
+      "id": "fusion-position",
+      "prompt_sha256": "d6fadbf15713ee199e13fba9746910330443ef60653a67cfe5d66f4ef1f0ee6f",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 837.217487860471
+    },
+    {
+      "sequence": 34,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "52a2770d1372ede82eaf073d436c204e45f4b853498ef8deb128870cbae39c41",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 708.3581178449094
+    },
+    {
+      "sequence": 35,
+      "round": 1,
+      "arm": "production",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "84c230d83e54173c91781e0fe396b9092cf900c2b4fb8b4a7fe37c2486b33ec7",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 664.157897233963
+    },
+    {
+      "sequence": 36,
+      "round": 1,
+      "arm": "off",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "84c230d83e54173c91781e0fe396b9092cf900c2b4fb8b4a7fe37c2486b33ec7",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 515.3393228538334
+    },
+    {
+      "sequence": 37,
+      "round": 1,
+      "arm": "production",
+      "id": "main-phase-damage",
+      "prompt_sha256": "e6b6545aa53777840a2958e124a13676f0f7b7761a68e50bb40b0d358c9415f7",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 740.8998138271272
+    },
+    {
+      "sequence": 38,
+      "round": 1,
+      "arm": "off",
+      "id": "main-phase-damage",
+      "prompt_sha256": "e6b6545aa53777840a2958e124a13676f0f7b7761a68e50bb40b0d358c9415f7",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 726.0291050188243
+    },
+    {
+      "sequence": 39,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "main-phase-damage",
+      "prompt_sha256": "0681e6d08fa315361caca1205545c9b60e1355e56f6b2f5c6621b84d021d50ee",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 860.3177391923964
+    },
+    {
+      "sequence": 40,
+      "round": 1,
+      "arm": "off",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "5cf58cafdd66738436af89e561699e8562fe7b650fbcdcbf3e4a66a89e84126d",
+      "raw_client_text": "4",
+      "error": null,
+      "latency_ms": 844.4938575848937
+    },
+    {
+      "sequence": 41,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "92da5fe1872ca1f2679a3f40cc4f2052320b9e8aaa6e405bb18d2f04fe780a6e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 398.64778565242887
+    },
+    {
+      "sequence": 42,
+      "round": 1,
+      "arm": "production",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "5cf58cafdd66738436af89e561699e8562fe7b650fbcdcbf3e4a66a89e84126d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 1049.3227960541844
+    },
+    {
+      "sequence": 43,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "battle-final-attack",
+      "prompt_sha256": "3a85bd3cd7c2c9ff3fa8c92722d1993d1566b77856f7bf01d415497432649a28",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 877.7189468964934
+    },
+    {
+      "sequence": 44,
+      "round": 1,
+      "arm": "production",
+      "id": "battle-final-attack",
+      "prompt_sha256": "248b8eb200dca4b9b9f56468429b263b8a606b99d13713ee32e7ee24aa6d963d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 733.5170549340546
+    },
+    {
+      "sequence": 45,
+      "round": 1,
+      "arm": "off",
+      "id": "battle-final-attack",
+      "prompt_sha256": "248b8eb200dca4b9b9f56468429b263b8a606b99d13713ee32e7ee24aa6d963d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 892.3418121412396
+    },
+    {
+      "sequence": 46,
+      "round": 1,
+      "arm": "production",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "4b2959dbdedf7a44e51f193d26eb4eb930d47a15a6a47570a4fd8fb8ccd38aa5",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 515.1446899399161
+    },
+    {
+      "sequence": 47,
+      "round": 1,
+      "arm": "off",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "4b2959dbdedf7a44e51f193d26eb4eb930d47a15a6a47570a4fd8fb8ccd38aa5",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 704.3643910437822
+    },
+    {
+      "sequence": 48,
+      "round": 1,
+      "arm": "hybrid",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "ad22aa1e775035370a6f5cea5906922b41c81f1d1eb7c7828f9ccf57a7997335",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 620.2882477082312
+    },
+    {
+      "sequence": 49,
+      "round": 2,
+      "arm": "off",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "614758246dabceb3b6839648d9700cf64b799761216d8b676e6949dcd111aaa1",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 609.9560437723994
+    },
+    {
+      "sequence": 50,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "612276c6d0f3f9c91b0f73a272e553d3e423b8539fa0f3a62c64fcb456f24751",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 705.1164139993489
+    },
+    {
+      "sequence": 51,
+      "round": 2,
+      "arm": "production",
+      "id": "opening-normal-summon",
+      "prompt_sha256": "c8c7e067157982077fa1e7de929e42c7ed991261d5217120636a772a3478a633",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 729.7684140503407
+    },
+    {
+      "sequence": 52,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "parlor-trigger",
+      "prompt_sha256": "88c34ce605e80dd8988148f11c11bb6349647937589976eb2a4a7be88df0843c",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 882.6200752519071
+    },
+    {
+      "sequence": 53,
+      "round": 2,
+      "arm": "production",
+      "id": "parlor-trigger",
+      "prompt_sha256": "64f9ba586416c31c0758ee7f0c2df9dbacfdcd3b011f4a3247670837f8a7cf25",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 722.2209488973022
+    },
+    {
+      "sequence": 54,
+      "round": 2,
+      "arm": "off",
+      "id": "parlor-trigger",
+      "prompt_sha256": "99a6fcdb54c732ce0216ec1e7b02d1b192a2aa0521267dec3dc273a1e93cd61f",
+      "raw_client_text": "1\nplan=dragonmaid-basic/parlor-sheou",
+      "error": null,
+      "latency_ms": 472.1001419238746
+    },
+    {
+      "sequence": 55,
+      "round": 2,
+      "arm": "production",
+      "id": "parlor-first-send",
+      "prompt_sha256": "bc4b2560ba46d1432f2e3ada23a5bf0cdcb34cc6cfdbfcb98100c2f178811d67",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 694.863251876086
+    },
+    {
+      "sequence": 56,
+      "round": 2,
+      "arm": "off",
+      "id": "parlor-first-send",
+      "prompt_sha256": "a0add0d8a12edca6100a2150078e721fdbb140964bcc796a14575cc60fd06db3",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 723.145910538733
+    },
+    {
+      "sequence": 57,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "parlor-first-send",
+      "prompt_sha256": "f31969dbc3d598db971dbd35094c79b35305772811ff180ca5524ed7d95efc08",
+      "raw_client_text": "5",
+      "error": null,
+      "latency_ms": 868.599209934473
+    },
+    {
+      "sequence": 58,
+      "round": 2,
+      "arm": "off",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "a20a4faef902fa69d09e3d9b82a0af697ffc95f09115ea9f405dd3974df49e57",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 812.4493178911507
+    },
+    {
+      "sequence": 59,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "19e55c23e23144a0040bb5838181388ed572c508ab3ca81fc060b63dda0d02b8",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 431.2275261618197
+    },
+    {
+      "sequence": 60,
+      "round": 2,
+      "arm": "production",
+      "id": "parlor-existing-changeover",
+      "prompt_sha256": "a20a4faef902fa69d09e3d9b82a0af697ffc95f09115ea9f405dd3974df49e57",
+      "raw_client_text": "7",
+      "error": null,
+      "latency_ms": 671.9804340973496
+    },
+    {
+      "sequence": 61,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "own-chain-response",
+      "prompt_sha256": "377113a00196f4b6017d60e67cf1587855bf921322a5b1ae20cd6cf80eafc75c",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 598.4901008196175
+    },
+    {
+      "sequence": 62,
+      "round": 2,
+      "arm": "production",
+      "id": "own-chain-response",
+      "prompt_sha256": "b2de21f588effbb055e0295ba6ceb0190854df9caeceec6e5ce0e380c7e6301e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 629.3720696121454
+    },
+    {
+      "sequence": 63,
+      "round": 2,
+      "arm": "off",
+      "id": "own-chain-response",
+      "prompt_sha256": "b2de21f588effbb055e0295ba6ceb0190854df9caeceec6e5ce0e380c7e6301e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 567.6835146732628
+    },
+    {
+      "sequence": 64,
+      "round": 2,
+      "arm": "production",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "a7bf5657caa67aca45d93c8b18ab5a06326a8dbe1c86622c8cbd420e333c198b",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 730.9015048667789
+    },
+    {
+      "sequence": 65,
+      "round": 2,
+      "arm": "off",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "a7bf5657caa67aca45d93c8b18ab5a06326a8dbe1c86622c8cbd420e333c198b",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 704.0110621601343
+    },
+    {
+      "sequence": 66,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "activation-selection-menu",
+      "prompt_sha256": "c432ace84e87c1897fe3ac43e754c5030682b3c139a63f5b04e566f14524798c",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 842.3683531582355
+    },
+    {
+      "sequence": 67,
+      "round": 2,
+      "arm": "off",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "18fb429cce5da5eddd1e0b9f5220817aead53f0a60e9b2e7f4aa792dccd18a6a",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 637.9166431725025
+    },
+    {
+      "sequence": 68,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "6772394320a2bd175ac7f94c042c7d3f22b38ed0c08bcfffd92ca73fec64d0f5",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 519.0147967077792
+    },
+    {
+      "sequence": 69,
+      "round": 2,
+      "arm": "production",
+      "id": "opponent-turn-position",
+      "prompt_sha256": "18fb429cce5da5eddd1e0b9f5220817aead53f0a60e9b2e7f4aa792dccd18a6a",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 497.2610170952976
+    },
+    {
+      "sequence": 70,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "f747bdd00f42a02e542d3f9f0ee4c54857e21bd59b1aab6456bab7c9a4e8c01d",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 390.1693089865148
+    },
+    {
+      "sequence": 71,
+      "round": 2,
+      "arm": "production",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "0f327d62132fa6ae4cbb0d1cd9f1e33e6181ce4e6ac106b144e12f2967613a16",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 443.6719622462988
+    },
+    {
+      "sequence": 72,
+      "round": 2,
+      "arm": "off",
+      "id": "kitchen-search-options",
+      "prompt_sha256": "0f327d62132fa6ae4cbb0d1cd9f1e33e6181ce4e6ac106b144e12f2967613a16",
+      "raw_client_text": "3",
+      "error": null,
+      "latency_ms": 485.1751793175936
+    },
+    {
+      "sequence": 73,
+      "round": 2,
+      "arm": "production",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "633e439bb24046974596829caf589b0b4b0e58f51cd89be2288f7770f0a15407",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 460.51469165831804
+    },
+    {
+      "sequence": 74,
+      "round": 2,
+      "arm": "off",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "633e439bb24046974596829caf589b0b4b0e58f51cd89be2288f7770f0a15407",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 421.08299816027284
+    },
+    {
+      "sequence": 75,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "kitchen-discard-resource",
+      "prompt_sha256": "9513e9658b63fe57b7121de48800cb7b04b2ecb3c39390ba5196c132fd3c2657",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 692.6191952079535
+    },
+    {
+      "sequence": 76,
+      "round": 2,
+      "arm": "off",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "49af1af671d1fbe4b756bec8e33c6bd853bbdc8db79cc8083199c70272c59c1a",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 566.5172669105232
+    },
+    {
+      "sequence": 77,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "accf9a7a557363980e31c9e91c258189f3056081f95d4e60d6ad51a8822c01e2",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 363.3690979331732
+    },
+    {
+      "sequence": 78,
+      "round": 2,
+      "arm": "production",
+      "id": "fusion-material-resource",
+      "prompt_sha256": "49af1af671d1fbe4b756bec8e33c6bd853bbdc8db79cc8083199c70272c59c1a",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 786.353716161102
+    },
+    {
+      "sequence": 79,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "fusion-position",
+      "prompt_sha256": "b73d0d31160356b2c80350e7f060a2346c71d9f856c4a1b5a3c312464459610b",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 724.3448439985514
+    },
+    {
+      "sequence": 80,
+      "round": 2,
+      "arm": "production",
+      "id": "fusion-position",
+      "prompt_sha256": "d6fadbf15713ee199e13fba9746910330443ef60653a67cfe5d66f4ef1f0ee6f",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 617.741642985493
+    },
+    {
+      "sequence": 81,
+      "round": 2,
+      "arm": "off",
+      "id": "fusion-position",
+      "prompt_sha256": "d6fadbf15713ee199e13fba9746910330443ef60653a67cfe5d66f4ef1f0ee6f",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 669.3305228836834
+    },
+    {
+      "sequence": 82,
+      "round": 2,
+      "arm": "production",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "84c230d83e54173c91781e0fe396b9092cf900c2b4fb8b4a7fe37c2486b33ec7",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 868.9934848807752
+    },
+    {
+      "sequence": 83,
+      "round": 2,
+      "arm": "off",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "84c230d83e54173c91781e0fe396b9092cf900c2b4fb8b4a7fe37c2486b33ec7",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 551.6242370940745
+    },
+    {
+      "sequence": 84,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "grave-trigger-clear",
+      "prompt_sha256": "52a2770d1372ede82eaf073d436c204e45f4b853498ef8deb128870cbae39c41",
+      "raw_client_text": "2",
+      "error": null,
+      "latency_ms": 568.8764359802008
+    },
+    {
+      "sequence": 85,
+      "round": 2,
+      "arm": "off",
+      "id": "main-phase-damage",
+      "prompt_sha256": "e6b6545aa53777840a2958e124a13676f0f7b7761a68e50bb40b0d358c9415f7",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 766.1431049928069
+    },
+    {
+      "sequence": 86,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "main-phase-damage",
+      "prompt_sha256": "0681e6d08fa315361caca1205545c9b60e1355e56f6b2f5c6621b84d021d50ee",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 604.4893930666149
+    },
+    {
+      "sequence": 87,
+      "round": 2,
+      "arm": "production",
+      "id": "main-phase-damage",
+      "prompt_sha256": "e6b6545aa53777840a2958e124a13676f0f7b7761a68e50bb40b0d358c9415f7",
+      "raw_client_text": "8",
+      "error": null,
+      "latency_ms": 602.7235961519182
+    },
+    {
+      "sequence": 88,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "92da5fe1872ca1f2679a3f40cc4f2052320b9e8aaa6e405bb18d2f04fe780a6e",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 721.0202859714627
+    },
+    {
+      "sequence": 89,
+      "round": 2,
+      "arm": "production",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "5cf58cafdd66738436af89e561699e8562fe7b650fbcdcbf3e4a66a89e84126d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 555.1019511185586
+    },
+    {
+      "sequence": 90,
+      "round": 2,
+      "arm": "off",
+      "id": "battle-order-flexible",
+      "prompt_sha256": "5cf58cafdd66738436af89e561699e8562fe7b650fbcdcbf3e4a66a89e84126d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 790.4130010865629
+    },
+    {
+      "sequence": 91,
+      "round": 2,
+      "arm": "production",
+      "id": "battle-final-attack",
+      "prompt_sha256": "248b8eb200dca4b9b9f56468429b263b8a606b99d13713ee32e7ee24aa6d963d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 577.9033661819994
+    },
+    {
+      "sequence": 92,
+      "round": 2,
+      "arm": "off",
+      "id": "battle-final-attack",
+      "prompt_sha256": "248b8eb200dca4b9b9f56468429b263b8a606b99d13713ee32e7ee24aa6d963d",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 676.6573549248278
+    },
+    {
+      "sequence": 93,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "battle-final-attack",
+      "prompt_sha256": "3a85bd3cd7c2c9ff3fa8c92722d1993d1566b77856f7bf01d415497432649a28",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 739.8792849853635
+    },
+    {
+      "sequence": 94,
+      "round": 2,
+      "arm": "off",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "4b2959dbdedf7a44e51f193d26eb4eb930d47a15a6a47570a4fd8fb8ccd38aa5",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 458.23558419942856
+    },
+    {
+      "sequence": 95,
+      "round": 2,
+      "arm": "hybrid",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "ad22aa1e775035370a6f5cea5906922b41c81f1d1eb7c7828f9ccf57a7997335",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 407.68651105463505
+    },
+    {
+      "sequence": 96,
+      "round": 2,
+      "arm": "production",
+      "id": "forced-self-chain-menu",
+      "prompt_sha256": "4b2959dbdedf7a44e51f193d26eb4eb930d47a15a6a47570a4fd8fb8ccd38aa5",
+      "raw_client_text": "1",
+      "error": null,
+      "latency_ms": 722.7874877862632
+    }
+  ],
+  "scoring": "Strict action text after standalone plan metadata removal; no action repair.",
+  "changes_vs_same_candidate_off": [
+    {
+      "round": 1,
+      "case": "battle-order-flexible",
+      "off": "4",
+      "hybrid": "1",
+      "assessment": "improved from ending battle to attacking"
+    },
+    {
+      "round": 2,
+      "case": "grave-trigger-clear",
+      "off": "1",
+      "hybrid": "2",
+      "assessment": "regressed from activating to declining"
+    }
+  ],
+  "persistent_failures": [
+    "kitchen-discard-resource",
+    "fusion-material-resource",
+    "main-phase-damage"
+  ],
+  "interpretation": "No aggregate decision improvement. Retrieved generic rules do not supply resource/damage valuation. Individual flips cannot be causally attributed to one rule from two repetitions.",
+  "independent_rescore": "All 6 arm/round scores, 96 prompt hashes and 96 request start/completion pairs verified.",
+  "evidence_sha256": {
+    "evidence/work/result/report.json": "194d4541e3af93cc6b23ee18857e9ab30849d8528f33af039bc566da5c9f0473",
+    "evidence/work/result/responses.jsonl": "72675e2939c6042697ee20c06cd63d454dc726899e7fb90fe37784b09f63e086",
+    "evidence/work/result/checkpoint.jsonl": "588307403695306866398d7bd2b32d955b8c67fca01db808783178afde25e6e3",
+    "live-package.tar.gz": "1ae0d73e846c1ee55583481f3861563cbe47811fe6e54cc19ffb13c2e39e46e4"
+  },
+  "limitations": [
+    "Fixed development cases, not a held-out set, a full duel, or a win-rate estimate.",
+    "Only off versus hybrid isolates retrieval; production sanity also includes earlier code differences.",
+    "Strict scoring removes standalone plan annotations only; it does not repair actions or emulate server execution.",
+    "Raw text is DirectModelClient-returned content; that client strips outer whitespace from HTTP content.",
+    "Two rotated repetitions reduce order imbalance but are not statistical proof of improvement.",
+    "Frozen actual BrainBridge prompts; model latency excludes previously measured local retrieval.",
+    "No production lesson database; live comparison measures rule retrieval only.",
+    "Fixed development cases, not a played duel or win-rate estimate."
+  ],
+  "production_tree_unchanged": true,
+  "deployed": false,
+  "production_version": "1.2.30"
+}

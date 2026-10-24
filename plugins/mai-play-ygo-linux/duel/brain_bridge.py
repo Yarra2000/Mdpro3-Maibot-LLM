@@ -285,11 +285,14 @@ class BrainBridge:
         lesson_provider: Optional[Callable] = None,
         replay_provider: Optional[Callable] = None,
         route_engine_enabled: bool = True,
+        knowledge_retriever=None,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
         self._lesson_provider = lesson_provider
         self._replay_provider = replay_provider
+        self._knowledge_retriever = knowledge_retriever
+        self._retrieval_audit = {}
         self._generate = generate
         self._card_db = card_db
         self._logger = logger
@@ -406,6 +409,7 @@ class BrainBridge:
             return
         # 受理：**先记指纹再干活**，避免问答期间反复读到同一个问题而重复发问
         self._last_key = key
+        self._retrieval_audit = {}
 
         kind = question["kind"]
         self._stats.asked += 1
@@ -484,7 +488,27 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.warning("读取录像案例失败，本步继续使用当前局面")
         lesson_ids = ()
-        if self._lesson_provider is not None and not pregame:
+        retrieval_seconds = 0.0
+        lessons_handled = False
+        self._retrieval_audit = {}
+        if self._knowledge_retriever is not None and not pregame:
+            started = time.monotonic()
+            try:
+                retrieved = await asyncio.wait_for(self._knowledge_retriever(question), timeout=self._timeout)
+                self._retrieval_audit = retrieved.audit
+                lessons_handled = retrieved.lessons_handled
+                lesson_ids = retrieved.lesson_ids
+                if retrieved.text:
+                    prompt = ("【检索参考资料：逐条核对适用条件，卡文与当前合法菜单优先；教训不等同于裁定，不沿用旧序号】\n"
+                              + retrieved.text + "\n\n" + prompt)
+            except asyncio.TimeoutError:
+                self._retrieval_audit = {'mode': 'timeout'}
+            except Exception:
+                self._retrieval_audit = {'mode': 'error'}
+                if self._logger is not None:
+                    self._logger.warning('规则/教训检索失败，本步继续原有决策')
+            retrieval_seconds = time.monotonic() - started
+        if self._lesson_provider is not None and not pregame and not lessons_handled:
             try:
                 lines, lesson_ids = self._lesson_provider(question)
                 if lines:
@@ -504,13 +528,15 @@ class BrainBridge:
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
                              combo_recipe_ids=list(recipe_ids),
+                             knowledge_retrieval=dict(self._retrieval_audit),
                              snapshot_digest=state.digest if state is not None else '')
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
             self._stats.cached += 1
         else:
             timeouts = self._stats.timed_out
-            answer = await self._ask_model(prompt)
+            answer = (await self._ask_model(prompt, remaining=max(0., self._timeout - retrieval_seconds))
+                      if self._knowledge_retriever is not None else await self._ask_model(prompt))
             if answer is None:
                 self._record_failure(question, "timeout" if self._stats.timed_out > timeouts else "model_unavailable")
                 return
@@ -538,7 +564,7 @@ class BrainBridge:
                 return parse_question(text)
         return None
 
-    async def _ask_model(self, prompt: str) -> Optional[str]:
+    async def _ask_model(self, prompt: str, remaining=None) -> Optional[str]:
         """问一次模型；超时/异常/空答复一律返回 None（调用方据此"什么都不写"）。"""
 
         if self._extra_context:
@@ -549,7 +575,7 @@ class BrainBridge:
                 + prompt
             )
         try:
-            text = await asyncio.wait_for(self._generate(prompt), timeout=self._timeout)
+            text = await asyncio.wait_for(self._generate(prompt), timeout=self._timeout if remaining is None else remaining)
         except asyncio.TimeoutError:
             self._stats.timed_out += 1
             if self._logger is not None:
@@ -593,9 +619,11 @@ class BrainBridge:
         self._history.append({"decision_id": f"D{ordinal}", "decision_ordinal": ordinal,
                               "kind": question.get("kind", "unknown"), "question": dict(question),
                               "answer": None, "status": status, "created_at": time.time(),
+                              "knowledge_retrieval": dict(self._retrieval_audit),
                               "combo_route": self._route_record(question, None, status)})
         self._journal.append('model_failed', question_id=question.get('id'),
-                             kind=question.get('kind'), status=status, question=dict(question))
+                             kind=question.get('kind'), status=status, question=dict(question),
+                             knowledge_retrieval=dict(self._retrieval_audit))
 
     def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
@@ -633,6 +661,7 @@ class BrainBridge:
         self._journal.append('model_answer_written', question_id=question['id'], kind=kind,
                              answer=answer, decision_id=f'D{self._stats.asked or len(self._history) + 1}',
                              combo_recipe_ids=list(recipe_ids), plan_annotation=plan_annotation,
+                             knowledge_retrieval=dict(self._retrieval_audit),
                              combo_route=route_trace)
         self._history.append(
             {
@@ -640,6 +669,7 @@ class BrainBridge:
                 "decision_ordinal": self._stats.asked or len(self._history) + 1,
                 "status": "answered",
                 "lesson_ids": list(lesson_ids),
+                "knowledge_retrieval": dict(self._retrieval_audit),
                 "replay_case_ids": list(replay_ids),
                 "kind": kind,
                 "question": dict(question),
