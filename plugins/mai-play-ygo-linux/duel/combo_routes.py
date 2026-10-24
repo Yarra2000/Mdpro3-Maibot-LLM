@@ -184,6 +184,7 @@ class ComboRouteEngine:
         self.routes=[(r,json.loads(r.plan)) for r in knowledge.recipes if r.plan]
         self.revision=getattr(knowledge,"revision","")
         self.max_chars=min(max(getattr(knowledge,"max_chars",1800),512),1800)
+        self.max_recipes=min(max(getattr(knowledge,"max_recipes",3),1),3)
         self.reset("new_duel")
 
     def reset(self, reason):
@@ -192,6 +193,8 @@ class ComboRouteEngine:
         self.progress={};self.blocked={};self.completed=set();self.activations={}
         self.journal=deque(maxlen=64);self.status=reason;self.recommendations=[];self.gap=False
         self.reservations=[]
+        self.comparison_candidates=[];self.selected_plan=None
+        self.selection_source=None;self.reevaluation_reason=reason
         self._question_id=None
 
     def _note(self, event, **values):
@@ -199,21 +202,27 @@ class ComboRouteEngine:
 
     def evidence(self):
         return copy.deepcopy({"mode":"guided","revision":self.revision,"status":self.status,"active":self.current,
+            "active_meaning":"first_displayed_candidate_not_model_selection",
+            "comparison_candidates":self.comparison_candidates,"selected_plan":self.selected_plan,
+            "selection_source":self.selection_source,"reevaluation_reason":self.reevaluation_reason,
             "progress":self.progress,"pending":self.pending,"recommendations":self.recommendations,
             "reservations":self.reservations,
             "observed_activations":self.activations,"history_gap":self.gap,"recent":list(self.journal)[-6:]})
 
     def render(self, question, board):
-        self.recommendations=[];self.reservations=[];self.current=None;self._question_id=question.get("id")
+        self.recommendations=[];self.reservations=[];self.current=None;self.comparison_candidates=[];self._question_id=question.get("id")
         if question.get("kind")=="select_turn_order":
             self.reset("pregame_reset");return ""
         if board is None:
             self.pending=None;self.status="state_unavailable"
-            return "【Combo路线进度】实时局面缺失或无效，暂停路线推进；不从旧区域行猜测资源。"
+            self.progress={};self.blocked={};self.completed=set()
+            self._reevaluate("state_unavailable")
+            return "【Combo路线进度】实时局面缺失或无效，暂停路线推进并重新评估计划；不从旧区域行猜测资源。"
         state=board.data
         if self.turn is not None and (state["turn"]<self.turn or state["event_seq"]<self.seq):self.reset("new_game_reset")
         if self.turn!=state["turn"]:
             self.pending=None;self.progress={};self.blocked={};self.completed=set();self.activations={}
+            self._reevaluate("new_turn")
         self.turn=state["turn"]
         events=[e for e in state["events"] if e["seq"]>self.seq]
         self.gap=bool((events and events[0]["seq"]>self.seq+1) or state["event_seq"]>self.seq and not events)
@@ -240,10 +249,12 @@ class ComboRouteEngine:
                     self._note("expected_resource_not_observed",route=pending["route"],node=pending["node"],optional=pending["optional"],reason="连锁结束但资源检查点未达成；原因未知，不宣称一定被无效")
                     self.pending=None
         self.seq=state["event_seq"]
-        legal=legal_actions(question);choices=[]
+        legal=legal_actions(question);choices=[];viable={};invalid={};rerouted={}
         for recipe,plan in self.routes:
-            if recipe.identifier in self.completed:continue
-            if int(state["phase"]) not in recipe.phases or recipe.turn_player!="either" and (recipe.turn_player=="self")!=(state["turn_player"]==0):continue
+            if recipe.identifier in self.completed:
+                invalid[recipe.identifier]="plan_completed_or_stopped";continue
+            if int(state["phase"]) not in recipe.phases or recipe.turn_player!="either" and (recipe.turn_player=="self")!=(state["turn_player"]==0):
+                invalid[recipe.identifier]="plan_outside_current_window";continue
             known=self.progress.get(recipe.identifier)
             if known is None and condition(plan["entry"],state) is not True:continue
             nodes={n["id"]:n for n in plan["nodes"]};cursor=known or plan["start"]
@@ -253,16 +264,26 @@ class ComboRouteEngine:
                 if condition(node["complete"],state) is True:
                     self._note("resource_checkpoint",route=recipe.identifier,node=cursor);cursor=node["next"];continue
                 if self.blocked.get((recipe.identifier,cursor)):
+                    rerouted[recipe.identifier]="plan_checkpoint_blocked"
                     cursor=node["on_blocked"];continue
                 branch=next((b for b in node["branches"] if condition(b["when"],state) is True),None)
-                if branch:cursor=branch["next"];continue
+                if branch:
+                    rerouted[recipe.identifier]="plan_branch_changed"
+                    cursor=branch["next"];continue
                 break
             self.progress[recipe.identifier]=cursor
             if cursor in {"done","stop"}:
-                self.completed.add(recipe.identifier);self._note("route_"+cursor,route=recipe.identifier);continue
+                self.completed.add(recipe.identifier);self._note("route_"+cursor,route=recipe.identifier)
+                invalid[recipe.identifier]="plan_"+cursor;continue
             node=nodes[cursor]
-            if condition(node["requires"],state) is not True:continue
-            if node['protect'] and len(self.reservations)<2:
+            # A route that has not reached its first checkpoint still needs its
+            # entry resources; do not retain an old opening after those vanish.
+            if cursor==plan["start"] and condition(plan["entry"],state) is not True:
+                invalid[recipe.identifier]="plan_entry_resources_unavailable_or_unknown";continue
+            if condition(node["requires"],state) is not True:
+                invalid[recipe.identifier]="plan_resources_unavailable_or_unknown";continue
+            viable[recipe.identifier]=(recipe,node)
+            if node['protect']:
                 known=[c['code'] for zone in ('hand','monster') for c in state['players'][0]['zones'][zone] if c['known'] and c['code'] in node['protect']]
                 hand={c['code'] for c in state['players'][0]['zones']['hand'] if c['known']}
                 costs=[c['index'] for c in legal if c['code'] in node['protect'] and c['code'] in hand and c['operation']=='Activate']
@@ -271,20 +292,94 @@ class ComboRouteEngine:
             for candidate in legal:
                 action=next((a for a in node["actions"] if matches(a,candidate,question,state)),None)
                 if action is not None:recs.append({**candidate,"expected":action["confirm"],"optional":action["optional"]})
-            if recs:choices.append((recipe,node,recs))
+            if recs:choices.append((recipe,node,recs,nodes))
+        selected=self.selected_plan and self.selected_plan["route"]
+        if selected and selected not in viable:
+            self._reevaluate(invalid.get(selected,"plan_no_longer_matches"))
+        elif selected in rerouted:
+            self._reevaluate(rerouted[selected])
+        elif selected:
+            self.selected_plan.update(node=viable[selected][1]["id"],checkpoint=viable[selected][1]["title"])
+        selected=self.selected_plan and self.selected_plan["route"]
+        # Retained intent changes presentation order only, never legal actions.
+        choices.sort(key=lambda choice:choice[0].identifier!=selected)
+        self.reservations.sort(key=lambda item:item["route"]!=selected)
+        self.reservations=self.reservations[:2]
         if not choices:
             self.status="awaiting_confirmation" if self.pending else "no_matching_action"
             return self._bounded(self._render_status())
-        recipe,node,recs=choices[0]
-        self.current={"route":recipe.identifier,"node":node["id"],"goal":node["title"]}
-        self.recommendations=[{**c,"route":recipe.identifier,"node":node["id"]} for c in recs]
         self.status="guided_choice"
-        protect="、".join(f"{self.names.get(c) or '卡'}[{c}]" for c in node["protect"])
-        lines=["【Combo路线引擎：当前步骤】",f"路线 {recipe.identifier}｜检查点 {node['id']}：{node['title']}",
-               "当前候选内的路线建议："+"；".join(f"序号{c['index']}，卡号{c['code']}，{c['operation'] or '选择此卡'}" for c in recs)]
-        if protect:lines.append("后续所需资源："+protect+"；不要为无收益效果耗尽，合法融合等计划内消耗需另行核对。")
-        lines.extend(["这只是候选匹配建议，不保证路线最优；模型可因威胁、代价或更好分支改选。不能据此跳过强制效果或合法性检查。",self._render_status()])
-        return self._bounded("\n".join(lines))
+        return self._render_comparison(choices,state)
+
+    def _reevaluate(self, reason):
+        if self.selected_plan:
+            self._note("plan_reevaluation",route=self.selected_plan["route"],reason=reason)
+        self.selected_plan=None;self.selection_source=None;self.reevaluation_reason=reason
+
+    @staticmethod
+    def _clip(text, limit):
+        return text if len(text)<=limit else text[:limit-1]+"…"
+
+    def _candidate(self, recipe, node, recs, nodes, state):
+        def destination(identifier):
+            return nodes[identifier]["title"] if identifier in nodes else {"done":"观察到资源检查点后结束本路线，不保证终场收益","stop":"停止本路线，按完整局面重新规划"}[identifier]
+        known=[c["code"] for zone in ("hand","monster") for c in state["players"][0]["zones"][zone] if c["known"] and c["code"] in node["protect"]]
+        return {"route":recipe.identifier,"goal":getattr(recipe,"title",recipe.identifier),
+                "node":node["id"],"checkpoint":node["title"],
+                "legal_indices":[c["index"] for c in recs],"shown_indices":[],
+                "protect":node["protect"],"known_materials":known,
+                "next_goal":destination(node["next"]),"on_blocked":destination(node["on_blocked"]),
+                "retained_selection":bool(self.selected_plan and self.selected_plan["route"]==recipe.identifier)}
+
+    def _candidate_text(self, candidate, compact=False):
+        width=18 if compact else 48
+        # Keep whole menu indices. An index omitted to fit the hint is not an
+        # explicitly advertised plan action, even though it remains legal.
+        shown=[]
+        for index in candidate["legal_indices"]:
+            if len(",".join(shown+[index]))>(54 if compact else 120):break
+            shown.append(index)
+        candidate["shown_indices"]=shown
+        omitted=len(candidate["legal_indices"])-len(shown)
+        resources=",".join(map(str,dict.fromkeys(candidate["known_materials"]))) or "未观察到指定素材"
+        if not candidate["protect"]:resources="路线未指定；不表示资源可随意消耗"
+        text="\n".join([
+            f"plan={candidate['route']}｜目标：{self._clip(candidate['goal'],width)}",
+            f"检查点 {candidate['node']}：{self._clip(candidate['checkpoint'],width)}",
+            "当前合法匹配序号："+",".join(shown)+(f"（另{omitted}项未展示，可按完整候选自主选择）" if omitted else ""),
+            "需留资源："+self._clip(resources,54 if compact else 90)+( "（材料备选，不要求每张都保留）" if candidate["protect"] else ""),
+            "后续目标："+self._clip(candidate["next_goal"],width),
+            "受阻退路："+self._clip(candidate["on_blocked"],width)])
+        candidate["display_truncated"]=bool(omitted or any(len(candidate[k])>width for k in ("goal","checkpoint","next_goal","on_blocked")) or len(resources)>(54 if compact else 90))
+        return text
+
+    def _render_comparison(self, choices, state):
+        header=[f"【Combo路线引擎：当前步骤】可比较计划（最多{self.max_recipes}条）",
+                "顺序不是收益排名；按威胁、代价与退路比较，不保证最优或完成。确认计划可在答案后附 plan=路线ID；也可自主改选。"]
+        if self.selected_plan:
+            header.append(f"本回合模型已选：{self.selected_plan['route']}；需结合当前局面核对。")
+        if self.reevaluation_reason:
+            header.append("重新评估："+self.reevaluation_reason)
+        text="\n".join(header);truncated=False
+        suffix="\n（路线提示已截断；完整局面与合法候选仍保留）"
+        for recipe,node,recs,nodes in choices[:self.max_recipes]:
+            candidate=self._candidate(recipe,node,recs,nodes,state)
+            block=self._candidate_text(candidate)
+            if len(text)+len(block)+len(suffix)+1>self.max_chars:
+                block=self._candidate_text(candidate,compact=True)
+            if len(text)+len(block)+len(suffix)+1>self.max_chars:
+                truncated=True;break
+            text+="\n"+block;self.comparison_candidates.append(candidate)
+            self.recommendations.extend({**c,"route":recipe.identifier,"node":node["id"]} for c in recs)
+            truncated |= candidate["display_truncated"]
+        if self.comparison_candidates:
+            first=self.comparison_candidates[0]
+            self.current={"route":first["route"],"node":first["node"],"goal":first["checkpoint"]}
+        status=self._render_status()
+        if len(text)+len(status)+len(suffix)+1<=self.max_chars:text+="\n"+status
+        else:truncated=True
+        if len(choices)>len(self.comparison_candidates):truncated=True
+        return text+(suffix if truncated else "")
 
     def _bounded(self, text):
         suffix="\n（路线提示已截断；下文完整局面与合法候选仍保留）"
@@ -292,25 +387,56 @@ class ComboRouteEngine:
 
     def _render_status(self):
         lines=["【Combo路线进度】状态："+self.status]
+        if self.selected_plan:lines.append(f"本回合模型明确选择 {self.selected_plan['route']}，当前检查点 {self.selected_plan['node']}；当前窗口没有匹配建议时仍需独立响应。")
+        if self.reevaluation_reason:lines.append("计划需重新评估："+self.reevaluation_reason)
         if self.pending:lines.append(f"已写答复 {self.pending['question_id']}，等待资源检查点；不代表引擎已执行或效果已结算。")
         if self.activations:lines.append("本回合已观察到我方发动（卡号:次数）："+json.dumps(self.activations,ensure_ascii=False)+"；包含可能被无效的发动，不能当作效果成功次数，未列效果次数未知。")
         if self.gap:lines.append("事件窗口存在缺口，不能据此认定没有用过效果，也不据缺失事件断言被无效。")
         for reserve in self.reservations:
-            lines.append(f"资源保护 {reserve['route']}：后续融合计划需保留至少一份合格大龙素材，当前手牌/场上已知候选{reserve['known_materials']}。融合本身的素材消耗仍由引擎合法组合决定。")
+            lines.append(f"资源保护 {reserve['route']}：当前手牌/场上已知材料候选{reserve['known_materials']}；这是备选资源组，不要求每张都保留。融合本身的素材消耗仍由引擎合法组合决定。")
             if reserve['potential_hand_effects']:
                 lines.append(f"候选{reserve['potential_hand_effects']}涉及所保留大龙的手卡效果；先核对丢弃等代价是否会切断融合。出现致命威胁或更好路线时可重新规划。")
         for item in list(self.journal)[-2:]:lines.append("进度记录："+json.dumps(item,ensure_ascii=False))
         return "\n".join(lines)
 
-    def record(self, question, answer, status="answered"):
+    def record(self, question, answer, status="answered", plan_id=None):
         if question.get("id")!=self._question_id:return self.evidence()
         self._note("answer_"+status,question_id=question.get("id"),answer=answer)
         if status!="answered":return self.evidence()
-        chosen={v.strip() for v in str(answer).split(',')}
-        matched=[c for c in self.recommendations if c["index"] in chosen]
-        if matched and self.current:
+        values=[v.strip() for v in str(answer).split(',')];chosen=set(values)
+        # A partial intersection is not a matching multi-card answer.
+        valid=bool(values) and len(chosen)==len(values) and all(re.fullmatch(r"\d+",v) for v in values)
+        if question.get("kind")=="select_card":
+            lo=integer(question.get("min"),1);hi=integer(question.get("max"),1)
+            valid=valid and lo is not None and hi is not None and lo<=len(values)<=hi
+        else:valid=valid and len(values)==1
+        compatible=[c for c in self.comparison_candidates if valid and chosen<=set(c["legal_indices"])]
+        explicit=next((c for c in compatible if c["route"]==plan_id and chosen<=set(c["shown_indices"])),None)
+        if plan_id is not None:
+            if explicit:
+                previous=self.selected_plan and self.selected_plan["route"]
+                self.selected_plan={"route":explicit["route"],"goal":explicit["goal"],"node":explicit["node"],"checkpoint":explicit["checkpoint"],"turn":self.turn,"question_id":question.get("id")}
+                self.selection_source="explicit_model_plan";self.reevaluation_reason=None
+                self._note("plan_switched" if previous and previous!=plan_id else "plan_selected",route=plan_id,previous=previous,question_id=question.get("id"))
+            else:
+                reason="plan_not_displayed" if not any(c["route"]==plan_id for c in self.comparison_candidates) else "answer_not_advertised_for_plan"
+                self._note("plan_selection_rejected",route=plan_id,reason=reason,answer=answer)
+        selected=self.selected_plan and self.selected_plan["route"]
+        retained=next((c for c in compatible if c["route"]==selected),None)
+        candidate=explicit or retained or (compatible[0] if compatible else None)
+        if selected and not retained and not explicit:
+            self.reevaluation_reason="action_deviates_from_selected_plan"
+            self._note("selected_plan_deviation",route=selected,answer=answer,reason="保留此前意图供重评，不改写模型动作，也不把偏离自动判错")
+        matched=[c for c in self.recommendations if candidate and c["route"]==candidate["route"] and c["index"] in chosen]
+        if matched:
             src=source(question)["card"] if question.get("kind")=="select_card" else matched[0]["code"]
-            self.pending={**self.current,"question_id":question.get("id"),"expected":matched[0]["expected"],"optional":matched[0]["optional"],"source":src,"activation_seq":None,"history_gap":False}
+            expected=[]
+            for item in matched:
+                if item["expected"] not in expected:expected.append(item["expected"])
+            self.pending={"route":candidate["route"],"node":candidate["node"],"goal":candidate["checkpoint"],
+                          "question_id":question.get("id"),"expected":expected[0] if len(expected)==1 else {"all":expected},
+                          "optional":all(c["optional"] for c in matched),"source":src,"activation_seq":None,"history_gap":False,
+                          "intent_source":"explicit_model_plan" if explicit else "retained_model_plan" if retained else "action_match_only"}
             self.status="awaiting_confirmation"
         elif self.recommendations:
             self._note("model_chose_other",route=self.current["route"],node=self.current["node"],answer=answer)

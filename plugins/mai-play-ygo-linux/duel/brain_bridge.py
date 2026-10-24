@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import time
 
 from .cards import CardDatabase, CardDatabaseError
@@ -143,6 +144,26 @@ def _split_fields(line: str, expected: int) -> List[str]:
     if len(parts) < expected:
         parts.extend([""] * (expected - len(parts)))
     return parts
+
+
+def split_plan_annotation(raw: str) -> tuple[str, Optional[str], str]:
+    """Separate optional plan metadata from the engine's existing answer grammar.
+
+    A plan is intent, never an executable answer. Duplicate/malformed annotations
+    are ignored as metadata; their digits must never become selected card indexes.
+    The route engine separately verifies that the ID was offered for this question
+    and that the normalized action agrees with that plan.
+    """
+    lines = str(raw).splitlines()
+    marker = re.compile(r"^plan(?:\s|[=:：]|$)", re.IGNORECASE)
+    metadata = [line.strip() for line in lines if marker.match(line.strip())]
+    body = "\n".join(line for line in lines if not marker.match(line.strip()))
+    if not metadata:
+        return body, None, "absent"
+    if len(metadata) != 1 or lines[-1].strip() != metadata[0]:
+        return body, None, "invalid"
+    match = re.fullmatch(r"plan=([a-z][a-z0-9_-]{0,63}/[a-z][a-z0-9_-]{0,63})", metadata[0])
+    return (body, match[1], "requested") if match else (body, None, "invalid")
 
 
 def _split_verdict(text: str) -> tuple:
@@ -471,6 +492,14 @@ class BrainBridge:
             except Exception:
                 if self._logger is not None:
                     self._logger.warning("读取场景教训失败，本步使用当前资料继续")
+        if self._route_engine is not None and getattr(self._route_engine, "comparison_candidates", None):
+            prompt += (
+                "\n\n【计划选择答复格式】首行仍按本题要求回答合法动作序号（多选用逗号分隔）。"
+                "若选择或继续上方某个计划，可在最后单独一行写 plan=完整路线ID。"
+                "先比较当前目标、资源代价、干扰与退路，再决定；排列顺序不代表最优。"
+                "没有合适计划就省略该行，仍可选择完整菜单内的其他合法动作。"
+                "计划标签仅记录意图，不替代动作；不要重复标签，也不要把计划ID写成动作。"
+            )
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
@@ -549,9 +578,11 @@ class BrainBridge:
         if self._logger is not None:
             self._logger.warning("Combo路线跟踪异常（%s），本局保留原决策流程", type(exc).__name__)
 
-    def _route_record(self, question, answer, status="answered"):
+    def _route_record(self, question, answer, status="answered", plan_id=None):
         if self._route_engine is not None:
             try:
+                if plan_id is not None:
+                    return self._route_engine.record(question, answer, status, plan_id=plan_id)
                 return self._route_engine.record(question, answer, status)
             except Exception as exc:
                 self._disable_route_engine(exc)
@@ -569,7 +600,8 @@ class BrainBridge:
     def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = ()) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
-        answer = self._normalize_answer(kind, raw, question)
+        action_text, requested_plan, annotation_status = split_plan_annotation(raw)
+        answer = self._normalize_answer(kind, action_text, question)
         if answer is None:
             self._stats.failed += 1
             self._record_failure(question, "invalid_answer")
@@ -596,9 +628,12 @@ class BrainBridge:
             return
 
         self._stats.answered += 1
+        plan_annotation = {"status": annotation_status, "requested_id": requested_plan}
+        route_trace = self._route_record(question, answer, plan_id=requested_plan)
         self._journal.append('model_answer_written', question_id=question['id'], kind=kind,
                              answer=answer, decision_id=f'D{self._stats.asked or len(self._history) + 1}',
-                             combo_recipe_ids=list(recipe_ids))
+                             combo_recipe_ids=list(recipe_ids), plan_annotation=plan_annotation,
+                             combo_route=route_trace)
         self._history.append(
             {
                 "decision_id": f"D{self._stats.asked or len(self._history) + 1}",
@@ -616,7 +651,8 @@ class BrainBridge:
                 "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
                 "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
                 "state_snapshot_digest": state_digest,
-                "combo_route": self._route_record(question, answer),
+                "plan_annotation": plan_annotation,
+                "combo_route": route_trace,
             }
         )
         if self._logger is not None:

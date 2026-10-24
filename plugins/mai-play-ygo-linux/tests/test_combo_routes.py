@@ -22,7 +22,7 @@ def book(profile=None):
     document=copy.deepcopy(profile or PROFILE);validate_document(document)
     recipes=[]
     for r in sorted(document['recipes'],key=lambda r:-r['priority']):
-        recipes.append(SimpleNamespace(identifier=document['id']+'/'+r['id'],phases=frozenset(r['phases']),turn_player=r['turn_player'],plan=compile_plan(r['plan'],document['cards'])))
+        recipes.append(SimpleNamespace(identifier=document['id']+'/'+r['id'],title=r['title'],phases=frozenset(r['phases']),turn_player=r['turn_player'],plan=compile_plan(r['plan'],document['cards'])))
     return SimpleNamespace(recipes=recipes)
 
 
@@ -187,7 +187,8 @@ def test_route_hint_budget_does_not_truncate_audit_data():
     knowledge=book();knowledge.max_chars=512;engine=ComboRouteEngine(knowledge)
     q=idle();q['option']='\n'.join(f'{i};召唤候选{i}' for i in range(1,21));q['action_card']='\n'.join(f'{i};{CODES["chamber"]};Summon;0' for i in range(1,21))
     text=engine.render(q,board(hand=['chamber','tinkhec']))
-    assert len(text)<=512 and '已截断' in text
+    assert len(text)<=512
+    assert engine.comparison_candidates[0]['shown_indices']==[str(i) for i in range(1,21)]
     assert engine.evidence()['recommendations'][0]['code']==CODES['chamber']
     assert len(engine.evidence()['recommendations'])==20
 

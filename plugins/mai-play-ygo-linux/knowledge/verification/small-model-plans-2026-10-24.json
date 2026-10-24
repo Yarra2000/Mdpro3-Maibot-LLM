@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "release_version": "1.2.31",
+  "baseline_commit": "ec3a45b775d487709c9609c54654766d299b0743",
+  "backup_branch": "backup/before-small-model-plans-20261024",
+  "scope": "Comparable existing Combo plans with explicit per-turn model intent; answer-blind single-step development corpus and model evaluation tooling.",
+  "windows_regression": {
+    "tests": 1095,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 11,
+    "passed": 1084
+  },
+  "windows_xml_sha256": "ca1f8e8fd65882a0c3c4a26930380af4f1083d06e098945ef1ce9152c31d6986",
+  "corpus": {
+    "case_count": 16,
+    "categories": {
+      "contract": 2,
+      "strategy": 10,
+      "observation": 4
+    },
+    "corpus_sha256": "0020aa9b27cf0dc0ed0caf03d52835a2eb3626a544302870a22196c83751c927"
+  },
+  "runtime_sha256": {
+    "duel/brain_bridge.py": "eb9576096d608166f592445c1dafa542b37e69bc93157eb3cb765af7e169072e",
+    "duel/combo_routes.py": "b75c5be7c4fb79481b7e05be170dc2cbe38d8b41744f87bc726382425aca4856"
+  },
+  "validation": {
+    "plan_metadata_separate_from_action": true,
+    "explicit_plan_requires_displayed_id_and_matching_action": true,
+    "legacy_action_only_supported": true,
+    "progress_requires_observed_state": true,
+    "no_model_weights_changed": true,
+    "candidate_card_text_coverage_validated": true,
+    "scoring_labels_excluded_from_prompts": true,
+    "raw_and_effective_answers_scored_separately": true,
+    "failed_missing_requests_never_pass": true
+  },
+  "external_model_evaluation_at_record_creation": {
+    "status": "awaiting_explicit_confirmation_after_automatic_review",
+    "model_calls": 0
+  },
+  "deployment_at_record_creation": "not_deployed",
+  "limitations": [
+    "Only existing five routes; no rollout search or newly implemented damage solver.",
+    "16 development cases are not a held-out evaluation or win-rate estimate.",
+    "Plan intent persists within one bridge/turn, not across restarts.",
+    "Single-step evaluation resets bridge memory per case; sequence tests cover plan retention.",
+    "No claim that the configured model is a 30B model or that its playing strength has improved."
+  ]
+}
