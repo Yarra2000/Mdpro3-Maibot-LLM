@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "candidate_version": "1.2.31",
+  "candidate_commit": "193550db365dcd55ff7ce7ea34142857a82dc91d",
+  "status": "candidate_verified_not_deployed",
+  "production_version": "1.2.30",
+  "backup_branch": "backup/before-small-model-plans-20261024",
+  "server_backup": "/data/MaiBot/backups/xiaolan-small-model-plans-20261024T034423Z",
+  "candidate_inventory_sha256": "20f220526dbeaf21bc3245146079aa003102a8069d60184d0d6e594a2f1289d5",
+  "native_validation": {
+    "passed": true,
+    "version": "1.2.31",
+    "commit": "193550db365dcd55ff7ce7ea34142857a82dc91d",
+    "native_manifest_valid": true,
+    "production_config_valid": true,
+    "runtime_python_files_match_committed_source": 70,
+    "all_overlay_hashes_verified": true,
+    "dll_sha256": "a8813e3a793ddea9e8cef612e2c7178d2fbbafebbb3f361e91cb87091cec47ba",
+    "required_components": [
+      "xiaolan_ygo",
+      "ygo_cmd_deck_send",
+      "ygo_cmd_start",
+      "ygo_deck_file_planner_context",
+      "ygo_deck_file_reply_context",
+      "ygo_deck_send",
+      "ygo_duel_planner_context",
+      "ygo_duel_reply_context",
+      "ygo_duel_request_guard",
+      "ygo_duel_start",
+      "ygo_ocg_original_hook",
+      "ygo_room_planner_facts",
+      "ygo_room_reply_facts",
+      "ygo_room_reply_guard"
+    ],
+    "explicit_request_guard_verified": true,
+    "native_tests": 578,
+    "test_files": [
+      "test_combo_routes.py",
+      "test_combo_plan_selection.py",
+      "test_combo_knowledge.py",
+      "test_plan_annotation.py",
+      "test_decision_eval.py",
+      "test_run_decision_eval.py",
+      "test_board_state.py",
+      "test_brain_bridge.py",
+      "test_selection_context.py",
+      "test_manual_duel_mailbox.py",
+      "test_manifest.py",
+      "test_plugin_lifecycle.py",
+      "test_deck_file_native.py",
+      "test_deck_file_send.py",
+      "test_card_picture_identity.py",
+      "test_duel_request.py",
+      "test_duel_room_facts.py",
+      "test_single_duel.py",
+      "test_daily_duel.py"
+    ],
+    "native_file_transport_cases": 4,
+    "network": "none",
+    "chat_messages_sent": 0,
+    "real_rooms_opened": 0,
+    "model_calls": 0,
+    "plugin_lifecycle_started_by_assembly_check": false
+  },
+  "validation_evidence_sha256": {
+    "candidate-result.json": "460a7f43817bc36a7a3f3ddb9eff47a2291205785a7ebf746c80b61e24c3690a",
+    "native-tests.xml": "7fb809a24b17f73616b4914a932e6c30dc4ddc9731178fc6d9222330a03d576d",
+    "container.log": "a03db5f2cbb90ec42946a641f1ecde9f277a9c3f2239b6c409b7ff7df0b0d8b6"
+  },
+  "offline_prompt_capture": {
+    "corpus_sha256": "0020aa9b27cf0dc0ed0caf03d52835a2eb3626a544302870a22196c83751c927",
+    "baseline_commit": "ec3a45b775d487709c9609c54654766d299b0743",
+    "prompt_counts": {
+      "baseline": 16,
+      "candidate": 16
+    },
+    "prompt_characters": {
+      "baseline": {
+        "total": 163584,
+        "max": 13323
+      },
+      "candidate": {
+        "total": 164392,
+        "max": 13340
+      }
+    },
+    "modified_prompt_count": 16
+  },
+  "external_model_evaluation": {
+    "model_calls": 0,
+    "status": "awaiting_user_confirmation",
+    "automatic_approval_rejection": "Explicit authorization for sending evaluation positions and the player deck to the configured external model interface was requested by automatic approval review.",
+    "prepared_maximum_requests": 32,
+    "model_accuracy_measured": false
+  },
+  "limitations": [
+    "Native regression and prompt capture validate the implementation, not the configured model playing strength.",
+    "No deployment performed while the requested real-model comparison remains pending.",
+    "The candidate uses existing plan templates; no weights are trained and no new damage solver is introduced."
+  ]
+}
