@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-24",
+  "status": "candidate_not_deployed",
+  "scope": "Diagnosis of a historical visible fusion decision and offline advisory coverage repair; no model or game calls.",
+  "baseline_commit": "79402bc8243cc767b0389013ad0ab47f0bc77df3",
+  "backup_branch": "backup/before-dark-end-fusion-20261024",
+  "production_version_observed": "1.2.30",
+  "historical_decision": {
+    "local_time": "2026-10-24T11:09:47+08:00",
+    "historical_knowledge_revision_prefix": "b2f722540bee",
+    "turn": 1,
+    "first_player": "self",
+    "opponent_field": "empty",
+    "self_hand_codes": [
+      16960120,
+      14558127,
+      78231356
+    ],
+    "self_monster_codes": [
+      32600024,
+      62002838
+    ],
+    "fusion_source": {
+      "code": 62002838,
+      "description": 992045409,
+      "location": 4,
+      "status": "resolving"
+    },
+    "legal_fusion_candidates": [
+      {
+        "index": 1,
+        "code": 24799107
+      },
+      {
+        "index": 2,
+        "code": 24799107
+      },
+      {
+        "index": 3,
+        "code": 41232647
+      },
+      {
+        "index": 4,
+        "code": 41232647
+      },
+      {
+        "index": 5,
+        "code": 41232648
+      },
+      {
+        "index": 6,
+        "code": 92892239
+      }
+    ],
+    "model_selected": {
+      "index": 5,
+      "code": 41232648
+    },
+    "client_selection_final": {
+      "index": 5,
+      "code": 41232648,
+      "repaired_by_script": false
+    },
+    "subsequent_materials": [
+      {
+        "decision_id": "D11",
+        "code": 32600024,
+        "repaired_by_script": false
+      },
+      {
+        "decision_id": "D12",
+        "code": 62002838,
+        "repaired_by_script": false
+      }
+    ],
+    "following_snapshot": "D14 has Chamber and Dark End in own graveyard",
+    "prompt_included_candidate_card_text": true,
+    "observations": [
+      "Sheou was offered twice and its card text was present.",
+      "The active fusion source was Dark End itself, not Changeover; Changeover was absent from the hand.",
+      "House and both material choices were read unchanged by the client.",
+      "Only chamber-tidying static knowledge was injected, with no matching fusion route."
+    ],
+    "interpretation": "For this empty opposing field and the same consumed Chamber plus Dark End, Sheou offers a stronger documented interruption plan; model reasoning was not returned, so missing guidance is a coverage defect rather than a proven sole cause."
+  },
+  "repair": {
+    "new_recipes": [
+      "dragonmaid-dark-end/dark-end-sheou",
+      "dragonmaid-dark-end/changeover-dark-end-sheou"
+    ],
+    "basic_revision": 7,
+    "dark_end_revision": 1,
+    "knowledge_revision": "20290d86152e7c40c08079b1a353148e400824820b2e6c314e018a8c4b5009cc",
+    "knowledge_files": 2,
+    "total_routes": 10,
+    "unique_card_codes": 18,
+    "advisory_only": true,
+    "limits": [
+      "No forced Sheou answer or material selection.",
+      "No blind extra-deck banish or Dark End summon route.",
+      "Existing Sheou excluded conservatively; no repeat-fusion route.",
+      "Neutral Tidying fallback wording does not infer fusion unavailability."
+    ]
+  },
+  "validation": {
+    "real_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+    "database_name_and_effect_fingerprint_validation": "passed_all_10_routes",
+    "targeted_tests": {
+      "passed": 29
+    },
+    "full_regression": {
+      "passed": 1464,
+      "skipped": 11,
+      "seconds": 85.54,
+      "log_sha256": "e379ba9b0aeb94ce249859abd1c8e483b6cd8071b9a279b41154920491e4de41"
+    },
+    "fixed_16_scenario_regression": {
+      "cases": 16,
+      "passed": 16,
+      "failed_ids": [],
+      "positive_guidance": {
+        "count": 7,
+        "passed": 7
+      },
+      "progress_integrity": {
+        "count": 3,
+        "passed": 3
+      },
+      "safety_guard": {
+        "count": 6,
+        "passed": 6
+      },
+      "unexpected_recommendation_cases": 0
+    },
+    "historical_question_replay": [
+      {
+        "decision_id": "D9",
+        "question_sha256": "da00d3683f357631de036143730de4a8e383bd69bdd3d09675a5ce6d756809c6",
+        "before_static_recipes": [
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "after_static_recipes": [
+          "dragonmaid-dark-end/dark-end-sheou",
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "before_recommendations": [],
+        "after_recommendations": [
+          {
+            "index": "5",
+            "code": 62002838
+          }
+        ],
+        "candidate_static_chars": 1445
+      },
+      {
+        "decision_id": "D10",
+        "question_sha256": "625f4d2383f83b9a80c24f5034ee73469091ea0aade0e8e3131c3009a33254e7",
+        "before_static_recipes": [
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "after_static_recipes": [
+          "dragonmaid-dark-end/dark-end-sheou",
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "before_recommendations": [],
+        "after_recommendations": [
+          {
+            "index": "1",
+            "code": 24799107
+          },
+          {
+            "index": "2",
+            "code": 24799107
+          }
+        ],
+        "candidate_static_chars": 1445
+      },
+      {
+        "decision_id": "D11",
+        "question_sha256": "bd683ee3a9bfdee5da53a1ddd94e98bcf29c0c420438bc7634ba91a746212e62",
+        "before_static_recipes": [
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "after_static_recipes": [
+          "dragonmaid-dark-end/dark-end-sheou",
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "before_recommendations": [],
+        "after_recommendations": [],
+        "candidate_static_chars": 1445
+      },
+      {
+        "decision_id": "D12",
+        "question_sha256": "4fff896b6f0e63b165c921c7e707e4811dc3e1d93c00624496a0cd9820a1918b",
+        "before_static_recipes": [
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "after_static_recipes": [
+          "dragonmaid-dark-end/dark-end-sheou",
+          "dragonmaid-basic/chamber-tidying"
+        ],
+        "before_recommendations": [],
+        "after_recommendations": [],
+        "candidate_static_chars": 1445
+      }
+    ],
+    "source_hashes": {
+      "knowledge/dragonmaid-basic.json": "75e6471bd0a2b5097314da362f48131792dbd1c68f1946ee3eb7eb7e988b2078",
+      "knowledge/dragonmaid-dark-end.json": "1cc0fe4f9b45a895f5ba44185c6b17bcc4634f132faa4d9018cca29e65123cea",
+      "tests/test_dark_end_fusion.py": "7edca2b9f025d0d71570ef0e1bce335f4fe83ebf4e3da94cc2413b26b93e42d8"
+    },
+    "api_calls": 0,
+    "live_duels": 0,
+    "deployed": false
+  },
+  "limitations": [
+    "Historical replay uses the recorded answers to advance observation; it does not simulate an alternative Sheou summon.",
+    "Offline coverage and tests do not demonstrate model adoption, optimal play or win-rate improvement.",
+    "Raw dialogue, complete private game logs and credentials are not included."
+  ],
+  "official_card_sources": [
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2&request_locale=cn",
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2&request_locale=cn",
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14765&ope=2&request_locale=cn",
+    "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14768&ope=2&request_locale=cn"
+  ]
+}

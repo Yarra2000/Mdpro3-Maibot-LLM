@@ -1,0 +1,588 @@
+{
+  "schema_version": "1.1.0",
+  "id": "dragonmaid-dark-end",
+  "enabled": true,
+  "mode": "advisory",
+  "revision": 1,
+  "card_database_sha256": "04b1197239517ab50fb49db8450f83e920a81f5d82a83bdc8f9c7f7ed1aa8400",
+  "cards": {
+    "dark_end": {
+      "code": 62002838,
+      "name": "暗与消灭之龙",
+      "fingerprint": "d231d324e5cd44e9abebbd7e18cace7b62b9a256287d39962636bac32446316d"
+    },
+    "chamber": {
+      "code": 32600024,
+      "name": "半龙女仆·寝室龙女",
+      "fingerprint": "ebe751b061ca741c66beef5c6e2acb71cfc3611af65a5626075441c9ee00ae27"
+    },
+    "parlor": {
+      "code": 88453933,
+      "name": "半龙女仆·客厅龙女",
+      "fingerprint": "fc1a006a41d9a867f297cc482a9a7ef7fd5e68d1276e5c47778325791ae66a1a"
+    },
+    "laundry": {
+      "code": 13171876,
+      "name": "半龙女仆·洗衣龙女",
+      "fingerprint": "5254ab80eba0fae98fef9bfe56629934d2d1581d1f7cf1818fa7429a1c909ef2"
+    },
+    "kitchen": {
+      "code": 16960120,
+      "name": "半龙女仆·蒸馏室龙女",
+      "fingerprint": "60ea9f5ca82219c03ca70eaa91514eaddf3abf70a39bd2c232d950e7a563133c"
+    },
+    "nurse": {
+      "code": 40398073,
+      "name": "半龙女仆·育婴龙女",
+      "fingerprint": "17fc1c48689664129df132e7bcd0ed58bd292b0d5b0f44341c929b6d95a5fce6"
+    },
+    "changeover": {
+      "code": 40110009,
+      "name": "半龙女仆的更衣",
+      "fingerprint": "a5b11ffe60ce490b32f08902a22a85c5f2a9c765bcba3ad91afdc9dee0bc2dde"
+    },
+    "sheou": {
+      "code": 24799107,
+      "name": "半龙女仆·耀光龙女",
+      "fingerprint": "ec08739f7a2705110a224deb959bc80de87424e53ba267e95b6d25ae7f0afa17"
+    },
+    "house": {
+      "code": 41232647,
+      "name": "半龙女仆·龙女管家",
+      "fingerprint": "cba4f4697d288ab307ab6ff7c99d087cddca5e069e75667dc4cc95a6f6061dbc"
+    },
+    "house_alt": {
+      "code": 41232648,
+      "name": "半龙女仆·龙女管家",
+      "fingerprint": "767bbdee8907fdb2293db951a031c8553db693d36d2f261802f030a3754ec8a3"
+    }
+  },
+  "rules": [
+    "这是候选比较资料，不自动作答。合法菜单、真实素材和当前威胁优先；出现耀光选项才可推荐选择它。",
+    "暗与消灭之龙是8星龙族，可与一只半龙女仆作为耀光素材；管家的素材要求较低，不能把两者视为相同收益。",
+    "暗龙①是除外额外8星龙族后自身特召，②在融合与破坏中二选一且每回合只能使用一次；不要把破坏效果当作融合效果。",
+    "已用暗龙①的回合有龙族特殊召唤限制，耀光与管家均为龙族；次数、自肃及素材是否可用仍以服务器实际合法候选为准。",
+    "本补充只比较已有暗龙与小龙的融合，不建议为此盲目除外额外怪兽，也不覆盖场上已有耀光时的重复融合。"
+  ],
+  "recipes": [
+    {
+      "id": "dark-end-sheou",
+      "title": "暗龙自身融合：同素材比较耀光干扰",
+      "priority": 180,
+      "kinds": [
+        "idle_action",
+        "select_card"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "dark_end"
+          ],
+          "zones": [
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "chamber",
+            "parlor",
+            "laundry",
+            "kitchen",
+            "nurse"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "dark_end",
+        "chamber",
+        "parlor",
+        "laundry",
+        "kitchen",
+        "nurse",
+        "changeover",
+        "sheou",
+        "house",
+        "house_alt"
+      ],
+      "steps": [
+        "核对暗龙已在场，且本题提供其②中的融合选项；只匹配992045409，不把992045408的自身特召或992045410的破坏视为融合。",
+        "选择融合怪兽时逐项比较本题菜单。先攻空场或没有需要立即处理的威胁，且都消耗小龙＋暗龙时，优先比较耀光的无效干扰与下次准备阶段续航。",
+        "耀光需要半龙女仆＋5星以上龙族；这里暗龙满足大龙条件。确认耀光实际在额外候选中，再比较可用素材组合和后续动作。",
+        "若两只小龙融合管家可以保留暗龙，须比较保留暗龙的后续收益与失去耀光干扰的代价；不能把它与消耗暗龙做管家的情况混为一谈。",
+        "管家可配合另一只我方表侧龙族回手触发破坏；只有存在合法回手手段、对方可破坏怪兽及实际收益时，才把这项解场计入比较，不能当作登场就能破坏。",
+        "检查额外管家能否供耀光②使用、双方响应和后续资源；没有证据时不把无效、换管家或苏生算作已经成功。",
+        "模型可以选择管家或其他合法路线。本资料不替模型固定融合素材；选择后按对应怪兽的真实素材要求重新核对，结算到场才算完成。"
+      ],
+      "guards": [
+        "只有实际菜单给出耀光且素材合法时才推荐。找不到耀光、来源不明、来源效果或区域不符时，本结构化路线不猜选项。",
+        "暗龙②的融合和破坏共用每回合一次；已经选择破坏时不能假定还能发动融合。当前合法菜单是可用性依据。",
+        "既有耀光、明显解场需求、素材替代方案或致命威胁均需重新比较；这不是任何局面都必须选择耀光的规则。",
+        "更衣与暗龙自身融合是不同来源；只按明确来源、融合效果编号和额外选卡提示匹配，不按卡名或菜单顺序猜测。",
+        "41232647与41232648都是管家卡图版本，均需相同战术比较；不能因为异画代码不同而漏看管家，也不凭未观察到的动作认定每回合效果未用。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14765&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14768&ope=2&request_locale=cn"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor",
+                  "laundry",
+                  "kitchen",
+                  "nurse"
+                ],
+                "zones": [
+                  "hand",
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            }
+          ]
+        },
+        "start": "fuse",
+        "nodes": [
+          {
+            "id": "fuse",
+            "title": "同素材优先比较耀光干扰；管家即时收益需另核对",
+            "requires": {
+              "all": []
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "next": "done",
+            "on_blocked": "stop",
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "dark_end"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  992045409
+                ],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "dark_end"
+                        ],
+                        "zones": [
+                          "monster"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "chain_empty": true
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "",
+                "source": [
+                  "dark_end"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  992045409
+                ],
+                "source_locations": [
+                  4
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "branches": [],
+            "protect": [
+              "dark_end",
+              "chamber",
+              "parlor",
+              "laundry",
+              "kitchen",
+              "nurse"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "changeover-dark-end-sheou",
+      "title": "更衣与暗龙：同素材比较耀光干扰",
+      "priority": 175,
+      "kinds": [
+        "idle_action",
+        "select_card"
+      ],
+      "turn_player": "self",
+      "phases": [
+        4,
+        256
+      ],
+      "entry": [
+        {
+          "cards": [
+            "dark_end"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "chamber",
+            "parlor",
+            "laundry",
+            "kitchen",
+            "nurse"
+          ],
+          "zones": [
+            "hand",
+            "mine"
+          ],
+          "min": 1
+        },
+        {
+          "cards": [
+            "changeover"
+          ],
+          "zones": [
+            "hand",
+            "my_spell"
+          ],
+          "min": 1
+        }
+      ],
+      "uses": [
+        "dark_end",
+        "chamber",
+        "parlor",
+        "laundry",
+        "kitchen",
+        "nurse",
+        "changeover",
+        "sheou",
+        "house",
+        "house_alt"
+      ],
+      "steps": [
+        "核对手卡或场上有可发动的更衣，并有暗龙与一只小龙作为手场素材；墓地的更衣需要先合法回收，不在这条路线内凭空发动。",
+        "选择融合怪兽时逐项比较本题菜单。先攻空场或没有需要立即处理的威胁，且都消耗小龙＋暗龙时，优先比较耀光的无效干扰与下次准备阶段续航。",
+        "耀光需要半龙女仆＋5星以上龙族；这里暗龙满足大龙条件。确认耀光实际在额外候选中，再比较可用素材组合和后续动作。",
+        "若两只小龙融合管家可以保留暗龙，须比较保留暗龙的后续收益与失去耀光干扰的代价；不能把它与消耗暗龙做管家的情况混为一谈。",
+        "管家可配合另一只我方表侧龙族回手触发破坏；只有存在合法回手手段、对方可破坏怪兽及实际收益时，才把这项解场计入比较，不能当作登场就能破坏。",
+        "检查额外管家能否供耀光②使用、双方响应和后续资源；没有证据时不把无效、换管家或苏生算作已经成功。",
+        "模型可以选择管家或其他合法路线。本资料不替模型固定融合素材；选择后按对应怪兽的真实素材要求重新核对，结算到场才算完成。"
+      ],
+      "guards": [
+        "只有实际菜单给出耀光且素材合法时才推荐。找不到耀光、来源不明、来源效果或区域不符时，本结构化路线不猜选项。",
+        "暗龙②的融合和破坏共用每回合一次；已经选择破坏时不能假定还能发动融合。当前合法菜单是可用性依据。",
+        "既有耀光、明显解场需求、素材替代方案或致命威胁均需重新比较；这不是任何局面都必须选择耀光的规则。",
+        "更衣与暗龙自身融合是不同来源；只按明确来源、融合效果编号和额外选卡提示匹配，不按卡名或菜单顺序猜测。",
+        "41232647与41232648都是管家卡图版本，均需相同战术比较；不能因为异画代码不同而漏看管家，也不凭未观察到的动作认定每回合效果未用。"
+      ],
+      "sources": [
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=20190&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=15027&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14765&ope=2&request_locale=cn",
+        "https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14768&ope=2&request_locale=cn"
+      ],
+      "plan": {
+        "entry": {
+          "all": [
+            {
+              "cards": {
+                "refs": [
+                  "dark_end"
+                ],
+                "zones": [
+                  "hand",
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "chamber",
+                  "parlor",
+                  "laundry",
+                  "kitchen",
+                  "nurse"
+                ],
+                "zones": [
+                  "hand",
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 0,
+                "max": 0
+              }
+            },
+            {
+              "cards": {
+                "refs": [
+                  "changeover"
+                ],
+                "zones": [
+                  "hand",
+                  "spell"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            }
+          ]
+        },
+        "start": "fuse",
+        "nodes": [
+          {
+            "id": "fuse",
+            "title": "同素材优先比较耀光干扰；管家即时收益需另核对",
+            "requires": {
+              "all": []
+            },
+            "complete": {
+              "cards": {
+                "refs": [
+                  "sheou"
+                ],
+                "zones": [
+                  "monster"
+                ],
+                "min": 1,
+                "max": 100
+              }
+            },
+            "next": "done",
+            "on_blocked": "stop",
+            "actions": [
+              {
+                "kinds": [
+                  "idle_action"
+                ],
+                "cards": [
+                  "changeover"
+                ],
+                "operation": "Activate",
+                "source": [],
+                "hints": [],
+                "locations": [],
+                "descriptions": [
+                  0,
+                  641760144
+                ],
+                "when": {
+                  "all": [
+                    {
+                      "cards": {
+                        "refs": [
+                          "changeover"
+                        ],
+                        "zones": [
+                          "hand",
+                          "spell"
+                        ],
+                        "min": 1,
+                        "max": 100
+                      }
+                    },
+                    {
+                      "chain_empty": true
+                    }
+                  ]
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false
+              },
+              {
+                "kinds": [
+                  "select_card"
+                ],
+                "cards": [
+                  "sheou"
+                ],
+                "operation": "",
+                "source": [
+                  "changeover"
+                ],
+                "hints": [
+                  509
+                ],
+                "locations": [
+                  64
+                ],
+                "descriptions": [],
+                "when": {
+                  "all": []
+                },
+                "confirm": {
+                  "cards": {
+                    "refs": [
+                      "sheou"
+                    ],
+                    "zones": [
+                      "monster"
+                    ],
+                    "min": 1,
+                    "max": 100
+                  }
+                },
+                "optional": false,
+                "source_descriptions": [
+                  641760144
+                ],
+                "source_locations": [
+                  8
+                ],
+                "source_statuses": [
+                  "resolving"
+                ]
+              }
+            ],
+            "branches": [],
+            "protect": [
+              "dark_end",
+              "chamber",
+              "parlor",
+              "laundry",
+              "kitchen",
+              "nurse"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
