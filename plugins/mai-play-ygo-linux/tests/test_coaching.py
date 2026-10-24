@@ -202,6 +202,20 @@ def test_concurrent_duplicate_delivery_has_one_record(tmp_path):
     assert len(store.list("group-a")) == 1
 
 
+def test_old_conflict_is_not_hidden_by_more_than_twelve_newer_lessons(tmp_path):
+    store = CoachingStore(tmp_path / "coaching.db")
+    old = submit(store, message_id="older-conflicting-advice", alternative="3",
+                 original_text="刚才应该选装弹枪管狂怒龙")
+    assert old["status"] == "accepted"
+    for number in range(13):
+        assert submit(store, message_id=f"newer-advice-{number}")["status"] == "accepted"
+    assert len(store.list("group-a", limit=30)) == 14
+    assert store.context_for_question("group-a", decision()["question"], "deck-a") == ((), ())
+    assert store.revoke("group-a", "teacher-a", old["coaching_id"])
+    lines, ids = store.context_for_question("group-a", decision()["question"], "deck-a")
+    assert ids and all('"当前候选":2' in line for line in lines)
+
+
 def test_unknown_opponent_candidate_and_duplicate_identity_rejected(tmp_path):
     store = CoachingStore(tmp_path / "coaching.db")
     q = decision()["question"]
