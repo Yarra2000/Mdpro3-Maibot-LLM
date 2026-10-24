@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "version": "1.2.32",
+  "version": "1.2.34",
   "id": "mai-play-ygo-linux",
   "name": "麦麦玩游戏王（Linux / 公共服）",
   "description": "在 Linux 上通过 WindBot 与群友进行游戏王对战，支持公共服和 MDPro3 libygoserver 本地房间。提供 LLM 出牌、实时局面、复盘、卡组管理与 OCG 卡查、随机一卡、卡运、猜卡、卡价和饼图；命令与模型工具均可触发，共用小蓝卡组池。发送 /打牌帮助 或 /ocg帮助 查看指令。",

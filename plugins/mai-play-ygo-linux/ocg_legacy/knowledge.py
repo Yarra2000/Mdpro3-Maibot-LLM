@@ -7,6 +7,7 @@ from datetime import datetime
 import hashlib
 import io
 import logging
+import time
 import unicodedata
 
 from PIL import Image
@@ -14,6 +15,7 @@ from PIL import Image
 from ..ocg_catalog import SHANGHAI
 from . import send
 from .query import result
+from .lookup_policy import LookupPolicy, file_revision
 
 logger=logging.getLogger('mai-play-ygo.card-knowledge')
 
@@ -27,7 +29,7 @@ def card_facts(card):
             'effect':card.effect,'info':send.getResult(card)}
 
 
-class CardKnowledgeTools:
+class CardKnowledgeTools(LookupPolicy):
     async def _legacy_card_visual(self,path):
         """Only successful image-bearing VLM calls count as seeing the artwork."""
         def encode():
@@ -80,42 +82,82 @@ class CardKnowledgeTools:
             logger.exception('Unable to publish OCG lookup context')
             return False
 
-    async def _legacy_inspect_resolved(self,card,stream,user,*,keyword='',group=True):
+    async def _legacy_inspect_resolved(self,card,stream,user,*,keyword='',group=True,show_to_chat=False,read_image=False,request_identity=None):
         facts=card_facts(card)
-        picture=await self._legacy_pic(card.cardId)
-        sent=await self._legacy_present(result([card],1),
-            self._ocg_catalog().load('mode:'+stream,1) if group else 1,stream,group=group,picture_path=picture) if stream else False
-        visual={'status':'unavailable','description':''};encoded=''
-        if picture:
+        self._lookup_state()
+        show=show_to_chat is True; inspect=read_image is True or show
+        ticket=(stream,user,request_identity,card.cardId) if request_identity else None
+        picture=await self._legacy_pic(card.cardId) if inspect else None
+        self._lookup_prune(self._lookup_visuals)
+        known=self._lookup_visuals.get((stream,card.cardId))
+        if known:
+            saved_facts,saved_path,saved_revision,saved_visual,saved_encoded=known[1]
+            if saved_facts!=facts or file_revision(saved_path)!=saved_revision or (inspect and picture!=saved_path):
+                known=None
+        sent=False;duplicate=False
+        if show and stream:
+            async with self._lookup_send_lock:
+                self._lookup_prune(self._lookup_sent)
+                duplicate=ticket is not None and ticket in self._lookup_sent
+                if not duplicate:
+                    sent=await self._legacy_present(result([card],1),
+                        self._ocg_catalog().load('mode:'+stream,1) if group else 1,stream,group=group,picture_path=picture)
+                    if sent and ticket is not None:
+                        self._lookup_sent[ticket]=(time.monotonic()+600,True)
+                        self._lookup_prune(self._lookup_sent)
+        visual={'status':'unavailable' if inspect else 'not_requested','description':''};encoded=''
+        if known:
+            picture=saved_path
+            visual={**saved_visual,'cached':True};encoded=saved_encoded
+        elif picture:
             try:visual,encoded=await self._legacy_card_visual(picture)
             except Exception:
                 logger.warning('Card image understanding failed for %s',card.cardId,exc_info=True)
                 visual={'status':'failed','description':'','error':'卡图视觉识别失败或超时'}
-        synced=await self._legacy_publish_card_context([card],stream,user,keyword=keyword,visual=visual,image_base64=encoded)
+        if picture and visual.get('status')=='recognized':
+            self._lookup_visuals[(stream,card.cardId)]=(time.monotonic()+300,
+                (facts,picture,file_revision(picture),visual,encoded))
+            self._lookup_prune(self._lookup_visuals)
+        # Quiet tool results already enter planner history. Don't inject a second
+        # copy of the same card or an extra image into the conversation.
+        synced=await self._legacy_publish_card_context([card],stream,user,keyword=keyword,visual=visual,image_base64=encoded) if sent else False
         return {'success':True,'notice_sent':bool(sent),'card':facts,'card_id':card.cardId,
                 'content':facts['info'],'visual':visual,'image_available':bool(picture),
-                'image_sent':bool(sent and picture),'context_synced':synced,
-                'next_step':'根据卡片资料回答；外观仅可使用 visual.description 中已识别的内容。'}
+                'image_sent':bool(sent and picture),'context_synced':synced,'display_suppressed':duplicate,
+                'previously_sent':duplicate,'show_to_chat':show,
+                'next_step':'完整资料已返回，请据此回答，无需换用其他查卡工具重复查询。'
+                +('本次已展示到当前会话。' if sent else '本次未向会话发送消息。')
+                +'外观只使用已识别的visual，确需外观且尚未识别才调用inspect。'
+                +(' 同一条真人消息已展示过这张卡，不要重复发图。' if duplicate else '')}
 
-    async def _legacy_lookup_tool(self,keyword,page=1,**kwargs):
+    async def _legacy_lookup_tool(self,keyword,page=1,*,show_to_chat=False,read_image=False,**kwargs):
         """Model lookup resolves exact matches without entering a human-only selector."""
         self._legacy_init()
         if not self.config.ocg.enabled:return {'success':False,'message':'OCG 卡查功能已关闭。'}
         stream=self._session_from(kwargs);user=str(kwargs.get('user_id') or '')
+        # Freeze the source before querying or fetching art; a newer request may
+        # arrive during either await and must retain its own display opportunity.
+        request_identity=self._lookup_request_identity(stream,user)
         try:
             page=int(page)
-            js=await asyncio.to_thread(self._legacy_query().search,str(keyword).strip(),page)
-            if not js.amount:return {'success':False,'count':0,'results':[],'message':'未找到相关卡片。'}
+            js,cached=await self._lookup_search_cached(str(keyword).strip(),page)
+            if not js.amount:return self._lookup_remember(stream,keyword,{'success':False,'count':0,'results':[],
+                'lookup_cached':cached,'notice_sent':False,'message':'未找到相关卡片，请确认准确卡名；不要换同义工具重复查询。'})
             if js.cards is None:return {'success':False,'message':'页码超出最大值','pages':js.pageNum}
             exact=[card for card in js.all_cards if card_key(card.name)==card_key(keyword) or str(card.cardId)==str(keyword).strip()]
             chosen=exact[0] if len(exact)==1 else js.cards[0] if js.amount==1 else None
             if chosen:
-                return await self._legacy_inspect_resolved(chosen,stream,user,keyword=keyword,
-                    group=bool(kwargs.get('group_id',True)))
+                reply=await self._legacy_inspect_resolved(chosen,stream,user,keyword=keyword,
+                    group=bool(kwargs.get('group_id',True)),show_to_chat=show_to_chat,read_image=read_image,
+                    request_identity=request_identity)
+                reply['lookup_cached']=cached
+                return self._lookup_remember(stream,keyword,reply)
             rows=[card_facts(card) for card in js.cards]
-            return {'success':True,'notice_sent':False,'count':js.amount,'results':rows,'page':page,'pages':js.pageNum,
+            return self._lookup_remember(stream,keyword,{'success':True,'notice_sent':False,'count':js.amount,'results':rows,'page':page,'pages':js.pageNum,
+                    'lookup_cached':cached,
                     'requires_selection':True,'content':'\n\n'.join(row['info'] for row in rows),
-                    'next_step':'候选不唯一。根据用户原意确定卡片后，用具体卡号调用 ygo_card_inspect 继续读取卡图；无法确定则询问用户，勿编造外观。'}
+                    'next_step':'候选不唯一。现有资料足够时直接回答；只有确需卡图或外观时，根据原意确定卡号后用ygo_card_inspect。'
+                    '用户明确要展示才show_to_chat=true；无法确定卡片则询问用户，不要逐个候选查图。'})
         except Exception as exc:
             logger.warning('OCG model lookup failed: %s',exc)
             return {'success':False,'message':str(exc),'results':[]}
