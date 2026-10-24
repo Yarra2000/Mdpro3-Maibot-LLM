@@ -1,0 +1,116 @@
+{
+  "status": "deployed_and_verified",
+  "version": "1.2.32",
+  "release_commit": "eaee790a09d4233fed76d5a972cba4213123cf0b",
+  "baseline_commit": "254360d78c6a502c15aeea5e84fc74044475f0da",
+  "baseline_version": "1.2.30",
+  "verified_at_utc": "2026-10-24T08:26:24.639474+00:00",
+  "git_backup_branch": "backup/production-before-coaching-20261024",
+  "release_branch": "release/1.2.32-coaching",
+  "server_backup": "/data/MaiBot/backups/xiaolan-spoken-coaching-20261024T082342Z",
+  "live": {
+    "version": "1.2.32",
+    "host_loaded_new_schema": true,
+    "loaded": true,
+    "enabled": true,
+    "webui_healthy": true,
+    "coaching_storage_ready": true
+  },
+  "production_config_and_unlisted_files_unchanged": true,
+  "windbot_dll_sha256": "a8813e3a793ddea9e8cef612e2c7178d2fbbafebbb3f361e91cb87091cec47ba",
+  "deployed_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "_manifest.json",
+    "duel/brain_bridge.py",
+    "duel/coaching.py",
+    "duel_coaching.py",
+    "plugin.py"
+  ],
+  "local_validation": {
+    "commit": "eaee790a09d4233fed76d5a972cba4213123cf0b",
+    "local_full_tested_commit": "bd71d59b1330c0e0cb28f9976dcefc6ec05a3e41",
+    "local_tests": 1111,
+    "local_skipped": 12,
+    "local_passed": 1099,
+    "delta_tests_at_release_commit": 162,
+    "delta_tests_skipped": 1,
+    "delta_tests_passed": 161,
+    "network_model_calls": 0,
+    "chat_messages_sent": 0,
+    "production_baseline": "254360d78c6a502c15aeea5e84fc74044475f0da",
+    "scope": "QQ text corrections for audited single-card choices; model-selected tool; human advice, no weight training",
+    "test_xml_sha256": "1ecef61077cb2024b8e97bcdcb7c57c68fbda1ad67eeecab001f035f3998f357",
+    "delta_xml_sha256": "250aa113758fd833106bec5e0b42c2a54ef30c1cbe272f56356ba658db3a05bc"
+  },
+  "isolated_validation": {
+    "passed": true,
+    "version": "1.2.32",
+    "commit": "eaee790a09d4233fed76d5a972cba4213123cf0b",
+    "native_manifest_valid": true,
+    "production_config_valid": true,
+    "runtime_python_files_match_committed_source": 72,
+    "scoped_file_hashes_verified": 7,
+    "dll_sha256": "a8813e3a793ddea9e8cef612e2c7178d2fbbafebbb3f361e91cb87091cec47ba",
+    "required_components": [
+      "xiaolan_ygo",
+      "ygo_cmd_deck_send",
+      "ygo_cmd_start",
+      "ygo_coaching_human_source",
+      "ygo_coaching_planner_context",
+      "ygo_coaching_reply_facts",
+      "ygo_deck_file_planner_context",
+      "ygo_deck_file_reply_context",
+      "ygo_deck_send",
+      "ygo_duel_coach",
+      "ygo_duel_planner_context",
+      "ygo_duel_reply_context",
+      "ygo_duel_request_guard",
+      "ygo_duel_start",
+      "ygo_ocg_original_hook",
+      "ygo_room_planner_facts",
+      "ygo_room_reply_facts",
+      "ygo_room_reply_guard"
+    ],
+    "explicit_request_guard_verified": true,
+    "native_tests": 1112,
+    "native_tests_skipped": 0,
+    "coaching_test_cases": 114,
+    "native_coaching_contract_cases": 1,
+    "network": "none",
+    "chat_messages_sent": 0,
+    "real_rooms_opened": 0,
+    "model_calls": 0,
+    "source_mount_read_only": true,
+    "default_cache_disposable_tmpfs": true,
+    "fake_client_execution_preflight": true,
+    "plugin_lifecycle_started_by_assembly_check": false
+  },
+  "isolated_evidence_sha256": {
+    "candidate-result.json": "35c323a7fc644f29eba975b6bfcb4b7f32b09ec8e5ba35414ee049a47ac8f387",
+    "native-tests.xml": "d7ef7043a1eec3a7eda11726c56017b402b9549647716eefd9e95e0f8938dee7",
+    "container.log": "382d18f9a4d7cedda1635c482744d64757be915dde23f7d3a426564ba110c429"
+  },
+  "behavior": [
+    "Chat model chooses whether to inspect or save the real group correction.",
+    "Save binds the original QQ message to an audited single-card choice and legal alternative.",
+    "Retain up to three new sessions per group for 24 hours, independently of automatic review.",
+    "Match same group, deck fingerprint, and visible resource/timing context; remap candidate indices by card identity.",
+    "Conflicting active advice is suppressed even beyond prompt limits; the teacher can revoke their advice.",
+    "Record coaching_ids in decision history and prompt audit; no model weights are trained."
+  ],
+  "limits": [
+    "Text only; no QQ voice transcription, action-menu correction, multi-card choice, or whole-combo execution.",
+    "Preserves advice with conditions, not proof of a stronger or optimal move.",
+    "No paid model calls, real QQ messages, or real duel started by these tests; live chat-model tool selection remains model-dependent."
+  ],
+  "failed_isolated_attempt_resolved": {
+    "failure_count": 18,
+    "causes": [
+      "Read-only default cache directory",
+      "Temporary fake clients blocked by noexec",
+      "Native test used tool definition before host serialization"
+    ],
+    "failures_were_not_skipped": true
+  }
+}
