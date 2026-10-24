@@ -342,8 +342,8 @@ async def test_native_host_serialization_keeps_teaching_as_model_tool_choice(coa
     definition = build_tool(metadata).to_llm_definition()
     # The shared native fixture fixes the entry name to ygo_duel_start; restore
     # this registered component's actual name while testing the native schema.
-    definition["function"]["name"] = "ygo_duel_coach"
     tools = serialize_tools([definition])
+    tools[0]["function"]["name"] = "ygo_duel_coach"
     result = await plugin.on_coaching_planner_context(session_id="s1", messages=[{"role": "user", "content": TEXT}],
                                                        tool_definitions=tools)
     restored = serialize(deserialize(result["modified_kwargs"]["messages"]))
