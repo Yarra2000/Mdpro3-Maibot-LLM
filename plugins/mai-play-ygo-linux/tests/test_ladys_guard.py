@@ -91,6 +91,31 @@ def test_solo_effective_sheou_is_preserved_with_actual_battle_option(planner):
     assert result["reason"] == "avoid_ladys_summon_consuming_only_effective_lady_or_sheou"
 
 
+@pytest.mark.parametrize("field", [[SHEOU], [LADY], [SHEOU,LADY]])
+def test_recovery_activation_is_stopped_before_only_protected_target_becomes_forced(planner, field):
+    q,_ = solo_sheou()
+    state = live(board(monster=field,grave=[HOUSE,CHANGEOVER]))
+    q,ev = prepare(planner,q,state)
+    result = guard_ladys_answer(q,state,ev,"3")
+    assert result == dict(answer="4",changed=True,
+                          reason="avoid_changeover_recovery_bouncing_only_effective_lady_or_sheou",
+                          original_answer="3",skipped_reason="")
+
+
+@pytest.mark.parametrize("exception", ["lower_on_field","disabled","unknown_disabled","no_safe_exit","fusion_effect"])
+def test_recovery_activation_guard_requires_complete_effective_protected_field_and_exact_effect(planner, exception):
+    q,state = solo_sheou()
+    data = copy.deepcopy(state.data)
+    if exception == "lower_on_field": data = live(board(monster=[SHEOU,CHAMBER],grave=[HOUSE,CHANGEOVER])).data
+    elif exception == "disabled": data["players"][0]["zones"]["monster"][0]["disabled"] = True
+    elif exception == "unknown_disabled": data["players"][0]["zones"]["monster"][0]["disabled"] = None
+    elif exception == "no_safe_exit": q["option"] = q["option"].split("\n4;")[0]
+    elif exception == "fusion_effect": q["action_card"] = q["action_card"].replace(str(CHANGEOVER*16+1),str(CHANGEOVER*16))
+    state = parse_board_state(json.dumps(data)); q,ev = prepare(planner,q,state)
+    result = guard_ladys_answer(q,state,ev,"3")
+    assert result["answer"] == "3" and not result["changed"] and result["skipped_reason"]
+
+
 def test_solo_sheou_falls_back_only_to_real_end_main_option(planner):
     q,state = solo_sheou(); q["option"] = q["option"].replace("\n4;进入战斗阶段", "")
     q,ev = prepare(planner,q,state)

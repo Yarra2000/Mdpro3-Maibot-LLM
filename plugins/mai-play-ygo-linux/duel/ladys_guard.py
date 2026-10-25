@@ -109,12 +109,12 @@ def _safe_phase_exit(question, state, options, actions, evidence):
     return None
 
 
-def _protect_field(question, state, evidence, original, options, actions):
+def _protect_field(question, state, evidence, original, options, actions, reason):
     if evidence.get("status") != "resource_risk":
         return _result(original, skipped_reason="planner_does_not_confirm_resource_risk")
     field = _complete_monsters(state)
     # Do not extrapolate from the planner's bounded top-four material pairs.
-    # Every available field material would have to be an effective protected card.
+    # Every available material or recovery target is an effective protected card.
     if not field or any(card["code"] not in {LADY, SHEOU} for card in field):
         return _result(original, skipped_reason="other_or_unknown_field_materials_exist")
     if not all(_effective(card) for card in field):
@@ -122,7 +122,7 @@ def _protect_field(question, state, evidence, original, options, actions):
     replacement = _safe_phase_exit(question, state, options, actions, evidence)
     if replacement is None:
         return _result(original, skipped_reason="no_verified_resource_safe_idle_alternative")
-    return _result(original, replacement, "avoid_ladys_summon_consuming_only_effective_lady_or_sheou")
+    return _result(original, replacement, reason)
 
 
 
@@ -157,7 +157,11 @@ def guard_ladys_answer(question, board, evidence, answer, *, enabled=True):
             return _result(original, skipped_reason="original_action_identity_ambiguous")
         action = selected[0]
         if action["code"] == LADY and action["operation"] == "SpSummon":
-            return _protect_field(question, state, evidence, original, options, actions)
+            return _protect_field(question, state, evidence, original, options, actions,
+                                  "avoid_ladys_summon_consuming_only_effective_lady_or_sheou")
+        if action["code"] == CHANGEOVER and action["operation"] == "Activate" and action["description"] == CHANGEOVER * 16 + 1:
+            return _protect_field(question, state, evidence, original, options, actions,
+                                  "avoid_changeover_recovery_bouncing_only_effective_lady_or_sheou")
         if action["code"] == CHANGEOVER and action["operation"] == "Activate" and action["description"] == CHANGEOVER * 16:
             # Initial deck composition and a legal contact summon do not prove
             # a recruitable lower remains in the deck. Keep this line advisory.
