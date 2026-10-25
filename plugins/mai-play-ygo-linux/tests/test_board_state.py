@@ -154,6 +154,69 @@ def test_snapshot_digest_changes_with_current_state_but_input_is_not_mutated():
     assert parsed(source).digest != first.digest
 
 
+def test_current_identity_preserves_changed_and_composite_values_over_static_database():
+    from dataclasses import replace
+
+    class IdentityCards(Cards):
+        def card_details(self, codes):
+            return {code: replace(detail, attribute=8, race=8192)
+                    for code, detail in super().card_details(codes).items()}
+
+    data = snapshot()
+    data['players'][0]['zones']['monster'][0].update(attribute=0x30, race=8193)
+    state = parsed(data)
+    current = state.data['players'][0]['zones']['monster'][0]
+    assert current['attribute'] == 0x30 and current['race'] == 8193
+    text = state.render(IdentityCards())
+    line = next(line for line in text.splitlines() if line.startswith('- 位置0：卡库名102'))
+    assert '当前属性光／暗/种族战士族／龙族' in line
+    assert '当前属性风' not in line
+    assert '卡库原始属性风／种族龙族' in text
+    assert parsed(json.loads(state.question({})['state'])).digest == state.digest
+
+
+@pytest.mark.parametrize('metadata', [{}, {'attribute': None, 'race': None}, {'attribute': 0, 'race': 0}])
+def test_missing_or_zero_current_identity_never_becomes_static_current_value(metadata):
+    from dataclasses import replace
+
+    class IdentityCards(Cards):
+        def card_details(self, codes):
+            return {code: replace(detail, attribute=8, race=8192)
+                    for code, detail in super().card_details(codes).items()}
+
+    data = snapshot()
+    data['players'][0]['zones']['monster'][0].update(metadata)
+    state = parsed(data)
+    current = state.data['players'][0]['zones']['monster'][0]
+    assert current['attribute'] is None and current['race'] is None
+    line = next(line for line in state.render(IdentityCards()).splitlines()
+                if line.startswith('- 位置0：卡库名102'))
+    assert '当前属性未知/种族未知（缺少部分协议当前值）' in line
+    assert '卡库原始属性风／种族龙族（仅静态，不代表当前值）' in line
+    assert '当前属性风' not in line
+
+
+def test_hidden_identity_is_redacted_and_visible_identity_changes_digest():
+    data = snapshot()
+    hidden = data['players'][1]['zones']['spell'][0]
+    hidden.update(attribute=0x80000000, race=0x80000000)
+    state = parsed(data)
+    safe = state.data['players'][1]['zones']['spell'][0]
+    assert 'attribute' not in safe and 'race' not in safe
+    assert '0x80000000' not in state.render(Cards())
+    data['players'][0]['zones']['monster'][0].update(attribute=8, race=8192)
+    assert parsed(data).digest != state.digest
+
+
+@pytest.mark.parametrize('value', [True, -1, '8', 1.0, 2**32])
+@pytest.mark.parametrize('field', ['attribute', 'race'])
+def test_current_identity_rejects_invalid_protocol_mask(field, value):
+    data = snapshot()
+    data['players'][0]['zones']['monster'][0][field] = value
+    with pytest.raises(ValueError):
+        parsed(data)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["idle_action", "select_yesno", "chain_choice", "disable_target"])
 async def test_every_decision_receives_snapshot_and_evidence(tmp_path, kind):

@@ -2,12 +2,12 @@
   "format_version": 1,
   "snapshot_version": 1,
   "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
-  "patch_sha256": "2c2c743010eae2fbde3c839ab4bb99b932305e5ece50ae92c2cde08785f0030c",
+  "patch_sha256": "e855265775e27be21377e040f08ed3c9eb96dcac54bd057ee252baf85ae99e72",
   "files": [
     {
       "path": "Game/AI/BrainState.cs",
       "before_sha256_lf": null,
-      "sha256_lf": "255b4d9d918af348e69213dd3f65dd3e1d2cccf79074e178cb5a01f0d780a1f8"
+      "sha256_lf": "d8d421adc242dcd8f658723e88ced7fed5a3d06266ef9385868c7d2bfb32b4d3"
     },
     {
       "path": "Game/AI/MaiBotBrain.cs",
@@ -47,5 +47,5 @@
   ],
   "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
   "target_framework": "net8.0",
-  "notes": "State schema v1 with optional persistent turn_facts v1: resolved, non-negated Droll; cleared only by actual new turn. Incomplete history is unknown. Includes bounded decision and wire receipts."
+  "notes": "State schema v1 with optional persistent turn_facts v1 and observed current attribute/race bitmasks (unknown when absent, zero, or unqueried); static database values are not substituted. Includes bounded decision and wire receipts."
 }

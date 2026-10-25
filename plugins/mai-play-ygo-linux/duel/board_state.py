@@ -10,7 +10,7 @@ import json
 import sqlite3
 import unicodedata
 
-from .cards import CardDatabase, CardDatabaseError
+from .cards import CardDatabase, CardDatabaseError, decode_attribute, decode_race, format_static_identity
 
 
 ZONE_NAMES = {"hand": "手牌", "monster": "怪兽区", "spell": "魔陷区", "grave": "墓地", "banished": "除外区", "extra_faceup": "表侧额外"}
@@ -18,7 +18,7 @@ ZONE_LOCATIONS = {"hand": 2, "monster": 4, "spell": 8, "grave": 16, "banished": 
 CONTEXT_KEYS = frozenset({"state", "first_player", "turn", "phase", "my_phase", "my_lp", "opp_lp", "hand", "mine", "my_spell", "theirs", "their_spell", "grave_mine", "grave_theirs", "banish_mine", "banish_theirs", "chain", "chain_depth", "their_seen", "last_summon", "last_summon_player", "my_damage"})
 EVENT_NAMES = {"new_turn": "新回合", "new_phase": "进入阶段", "draw": "抽牌", "move": "移动", "position_change": "表示变更", "attack": "宣言攻击", "chain_activated": "发动效果", "chain_solved": "连锁项结算", "chain_end": "连锁结束", "summoning_attempt": "尝试通常召唤", "special_summoned": "特殊召唤完成", "lp_change": "距上次快照的LP净变化"}
 PHASE_NAMES = {1: "抽牌", 2: "准备", 4: "主要1", 8: "战斗开始", 16: "战斗步骤", 32: "伤害", 64: "伤害计算", 128: "战斗结束", 256: "主要2", 512: "结束"}
-_CARD_KEYS = {"zone", "controller", "sequence", "position", "known", "code", "name", "owner", "attack", "defense", "level", "rank", "link", "lscale", "rscale", "disabled", "attacked", "special_summoned", "overlays", "counters"}
+_CARD_KEYS = {"zone", "controller", "sequence", "position", "known", "code", "name", "owner", "attack", "defense", "level", "rank", "link", "lscale", "rscale", "attribute", "race", "disabled", "attacked", "special_summoned", "overlays", "counters"}
 
 
 def clean(value: str) -> str:
@@ -75,6 +75,10 @@ def _card(raw: Any, side: int, zone: str, *, activation: bool = False) -> dict:
     for key in ("attack", "defense", "level", "rank", "link", "lscale", "rscale"):
         value = raw.get(key)
         result[key] = integer(value, -(2**31), 2**31 - 1) if value is not None else None
+    for key in ("attribute", "race"):
+        value = raw.get(key)
+        # 旧客户端未发送或协议值为 0 时保持未知，不用静态卡库补成“当前”。
+        result[key] = (integer(value, 0, 2**32 - 1) or None) if value is not None else None
     for key in ("disabled", "attacked", "special_summoned"):
         value = raw.get(key)
         if value is not None and type(value) is not bool:
@@ -175,6 +179,14 @@ class BoardState:
                         lines.append(f"- 位置{card['sequence']}：未知卡，{position}；不推测身份/效果")
                         continue
                     line = f"- 位置{card['sequence']}：{label(card['code'], card.get('name'))}，{position}，当前攻{value(card['attack'])}/守{value(card['defense'])}"
+                    detail = details.get(card["code"])
+                    if detail is None or "怪兽" in detail.type_text or card.get("attribute") or card.get("race"):
+                        line += f"，当前属性{decode_attribute(card.get('attribute'))}/种族{decode_race(card.get('race'))}"
+                        if card.get("attribute") is None or card.get("race") is None:
+                            line += "（缺少部分协议当前值）"
+                            static = format_static_identity(detail)
+                            if static:
+                                line += "；" + static + "（仅静态，不代表当前值）"
                     line += "，原持有者" + ("我方" if card["owner"] == 0 else "对手" if card["owner"] == 1 else "未知")
                     line += f"，无效状态{value(card['disabled'])}，已攻击{value(card['attacked'])}，特殊召唤{value(card['special_summoned'])}"
                     line += "，等级/阶级/连接=" + "/".join(value(card[key]) for key in ("level", "rank", "link"))
@@ -211,7 +223,9 @@ class BoardState:
             effect = clean(detail.effect)
             if len(effect) > 1800:
                 effect = effect[:1800] + "（卡文过长已截断，不能推断未展示部分）"
-            lines.append(f"- {label(code)}｜{clean(detail.type_text)}｜卡面{clean(detail.stats)}：{effect or '效果未知'}")
+            identity = format_static_identity(detail)
+            lines.append(f"- {label(code)}｜{clean(detail.type_text)}｜卡面{clean(detail.stats)}"
+                         + ("｜" + identity if identity else "") + f"：{effect or '效果未知'}")
         lines.append("以上才是当前局面；开局卡表不是实时余量。未知值不等于0，隐藏卡不能猜成某张牌；历史发动不证明已结算成功，效果使用次数只在明确记录时判断。最终动作仍限当前合法候选。")
         return "\n".join(lines)
 

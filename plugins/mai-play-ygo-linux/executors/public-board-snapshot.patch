@@ -2,7 +2,7 @@ diff --git a/Game/AI/BrainState.cs b/Game/AI/BrainState.cs
 new file mode 100644
 --- /dev/null
 +++ b/Game/AI/BrainState.cs
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,314 @@
 +using System;
 +using System.Collections.Generic;
 +using System.Linq;
@@ -158,6 +158,8 @@ new file mode 100644
 +            result["owner"] = card.Owner == 0 || card.Owner == 1 ? card.Owner : -1;
 +            result["attack"] = Queried(card, Query.Attack) ? (object)card.Attack : null;
 +            result["defense"] = Queried(card, Query.Defence) ? (object)card.Defense : null;
++            result["attribute"] = Queried(card, Query.Attribute) && card.Attribute != 0 ? (object)unchecked((uint)card.Attribute) : null;
++            result["race"] = Queried(card, Query.Race) && card.Race != 0 ? (object)unchecked((uint)card.Race) : null;
 +            result["level"] = Queried(card, Query.Level) ? (object)card.Level : null;
 +            result["rank"] = Queried(card, Query.Rank) ? (object)card.Rank : null;
 +            result["link"] = Queried(card, Query.Link) ? (object)card.LinkCount : null;

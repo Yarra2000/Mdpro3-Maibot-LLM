@@ -12,7 +12,7 @@ import json
 import sqlite3
 import unicodedata
 
-from .cards import CardDatabase, CardDatabaseError
+from .cards import CardDatabase, CardDatabaseError, format_static_identity
 from .deckcode import DeckCodeError, describe_room_limits, parse_deck_code
 
 
@@ -105,7 +105,9 @@ def load_deck_preview(path: Path, card_db: Optional[CardDatabase]) -> DeckPrevie
         if len(effect) > _MAX_EFFECT_CHARS:
             truncated.append(code)
             effect = effect[:_MAX_EFFECT_CHARS] + "（卡文过长已截断，未展示部分不能自行推断）"
-        effects.append(f"[{code}] {_clean(detail.name)}｜{_clean(detail.type_text)}｜{_clean(detail.stats)}\n{effect or '卡文为空，效果未知。'}")
+        identity = format_static_identity(detail)
+        effects.append(f"[{code}] {_clean(detail.name)}｜{_clean(detail.type_text)}｜{_clean(detail.stats)}"
+                       f"{'｜' + identity if identity else ''}\n{effect or '卡文为空，效果未知。'}")
     roster_text = "\n".join(roster)
     texts = "\n".join(effects)
     # 指纹既绑定卡表数量也绑定本次提供的卡文；不包含原始卡序或路径。

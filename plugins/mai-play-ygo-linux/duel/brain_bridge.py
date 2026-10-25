@@ -29,18 +29,44 @@ import logging
 import os
 import time
 
-from .cards import CardDatabase, CardDatabaseError
+from .cards import CardDatabase, CardDatabaseError, format_static_identity
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
 from .decision_audit import DecisionJournal, execution_report
-from .combo_routes import ComboRouteEngine
+from .combo_routes import ComboRouteEngine, legal_actions
+from .ladys_planner import LadysPlanner
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
 
 #: 发起一次模型调用的函数：返回答复文本；返回 None / 抛异常都算"没答上来"。
 GenerateFunc = Callable[[str], Awaitable[Optional[str]]]
+
+
+def _ladys_conflicts_with_fixed(question, plan, fixed):
+    """Suppress conflicting guidance, never unrelated Spheres/set-card steps."""
+    if not plan.get("supersedes_fixed_route") or not fixed:
+        return False
+    menu = {str(row["index"]): row for row in legal_actions(question)}
+    current = [menu[str(row["index"])] for row in fixed if str(row.get("index")) in menu]
+    if question.get("kind") == "idle_action":
+        conflicts = []
+        for row in current:
+            conflict = False
+            if plan.get("status") == "opportunity" and row["code"] == 40110009 and row["operation"] == "Activate" and row["description"] == 40110009 * 16:
+                conflict = True
+            if plan.get("status") == "resource_risk":
+                if row["code"] == 48658295 and row["operation"] == "SpSummon":
+                    conflict = True
+                if row["code"] == 40110009 and row["operation"] == "Activate" and row["description"] == 40110009 * 16 + 1:
+                    conflict = True
+            conflicts.append(conflict)
+        return bool(conflicts) and all(conflicts)
+    elif question.get("kind") in ("select_card", "select_effectyn", "chain_action"):
+        preferred = {str(row["index"]) for row in plan.get("recommendations", [])}
+        return bool(preferred and current and preferred.isdisjoint(str(row["index"]) for row in current))
+    return False
 
 #: 只处理这三类问题（其余种类一律不答，并各记一次日志）。
 #: * `chain_choice`：「对面发动效果带来的时点，我方能交的这几张里发哪张 / 都不发」
@@ -287,6 +313,8 @@ class BrainBridge:
         self._combo_knowledge = combo_knowledge
         self._route_engine = ComboRouteEngine(combo_knowledge) if route_engine_enabled and combo_knowledge is not None and any(r.plan for r in combo_knowledge.recipes) else None
         self._route_error = None
+        self._ladys_planner = LadysPlanner(card_db) if route_engine_enabled and combo_knowledge is not None and card_db is not None else None
+        self._ladys_evidence = {}
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -448,13 +476,32 @@ class BrainBridge:
                 if self._logger is not None:
                     self._logger.info("【Combo 知识】注入 %s｜版本 %s", ", ".join(recipe_ids), self._combo_knowledge.revision[:12])
 
+        # Resource-based advice can supersede a fixed opening whose next step
+        # consumes the very material pair currently available for Lady's Maid.
+        # Still observe the fixed engine so its progress never becomes stale.
+        ladys_context = ""
+        self._ladys_evidence = {}
+        if self._ladys_planner is not None and state is not None:
+            try:
+                ladys_context = self._ladys_planner.render(question, state)
+                self._ladys_evidence = self._ladys_planner.evidence()
+            except Exception as exc:
+                if self._logger is not None:
+                    self._logger.warning("贴身资源规划异常（%s），本步按完整局面判断", type(exc).__name__)
+                self._ladys_planner = None
+        elif self._ladys_planner is not None:
+            self._ladys_planner.reset()
+
         if self._route_engine is not None:
             try:
                 route_context = self._route_engine.render(question, state)
             except Exception as exc:
                 self._disable_route_engine(exc)
                 route_context = "【Combo路线引擎暂不可用】本局停止进度跟踪，继续按当前合法候选与完整局面决策。"
-            if route_context:
+            conflict = _ladys_conflicts_with_fixed(question, self._ladys_evidence,
+                                                   getattr(self._route_engine, "recommendations", []))
+            self._ladys_evidence["fixed_route_suppressed"] = conflict
+            if route_context and not conflict:
                 prompt = route_context + "\n\n" + prompt
 
         if self._coaching_provider is not None and state is not None and not pregame:
@@ -487,10 +534,13 @@ class BrainBridge:
             except Exception:
                 if self._logger is not None:
                     self._logger.warning("读取场景教训失败，本步使用当前资料继续")
+        if ladys_context:
+            prompt = ladys_context + "\n\n" + prompt
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
                              combo_recipe_ids=list(recipe_ids),
+                             ladys_plan=dict(self._ladys_evidence),
                              coaching_ids=list(self._coaching_ids),
                              snapshot_digest=state.digest if state is not None else '')
         answer = self._cache.get(digest) if self._cache_size else None
@@ -567,6 +617,13 @@ class BrainBridge:
             self._logger.warning("Combo路线跟踪异常（%s），本局保留原决策流程", type(exc).__name__)
 
     def _route_record(self, question, answer, status="answered"):
+        if self._ladys_planner is not None:
+            try:
+                self._ladys_planner.record(question, answer, status)
+            except Exception as exc:
+                self._ladys_planner = None
+                if self._logger is not None:
+                    self._logger.warning("贴身资源进度记录异常（%s），停止本局规划", type(exc).__name__)
         if self._route_engine is not None:
             try:
                 return self._route_engine.record(question, answer, status)
@@ -636,6 +693,7 @@ class BrainBridge:
                 "deck_preview_fingerprint": self._deck_preview.fingerprint if self._deck_preview is not None else "",
                 "deck_preview_status": self._deck_preview.status if self._deck_preview is not None else "unavailable",
                 "state_snapshot_digest": state_digest,
+                "ladys_plan": dict(self._ladys_evidence),
                 "combo_route": self._route_record(question, answer),
             }
         )
@@ -1695,5 +1753,6 @@ class BrainBridge:
             if detail is None:
                 continue
             effect = detail.effect[:_CARD_TEXT_LIMIT]
-            lines.append(f"- {detail.name}（{detail.type_text}{'，' + detail.stats if detail.stats else ''}）：{effect}")
+            identity = format_static_identity(detail)
+            lines.append(f"- {detail.name}（{detail.type_text}{'，' + detail.stats if detail.stats else ''}{'，' + identity if identity else ''}）：{effect}")
         return lines

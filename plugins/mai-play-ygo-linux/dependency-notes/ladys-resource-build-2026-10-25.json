@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-10-25",
+  "plugin_version": "1.2.36",
+  "release_status": "candidate_verified_by_protocol_contract; deployment recorded separately",
+  "change": "Expose current client-queried attribute and race masks; unknown/zero/unqueried values stay null and hidden opponent identities remain masked.",
+  "upstream_reconstruction_base": "dec0535f8669dca01457a898890a968139711b19",
+  "base_patch_sha256": "145cfb1ea2f344f5928e40a3f39863bdf94ef6963651035924da9a76714b0a74",
+  "overlay_patch_sha256": "e855265775e27be21377e040f08ed3c9eb96dcac54bd057ee252baf85ae99e72",
+  "overlay_manifest_sha256_lf": "564135e1dc16c159dae3617bd24a8f37820b0244900e95e2cdf2cc2fdb0cb467",
+  "source_check": {
+    "expected_files": 185,
+    "missing": [],
+    "changed": [],
+    "unexpected_build_inputs": [],
+    "build_archive_overlay_matches_manifest": true
+  },
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "target_framework": "net8.0",
+  "runtime_identifier": "linux-x64",
+  "build": {
+    "release_publish_passed": true,
+    "self_contained": true,
+    "debug_build_passed": true,
+    "network": "none",
+    "nuget_cache": "read_only",
+    "dll_sha256": "21f6fd97ccea4904a1be3e62e26666d325cbaa4925afd3ddf4f0f3bbbdccefb8",
+    "pdb_sha256": "a9b8f6acae55d00edc6d99b30cdff2cd36db9ddec594aaef196eefad6f2007bd"
+  },
+  "contract": {
+    "success": true,
+    "questions": 45,
+    "attribute_race_query_lifecycle": true,
+    "droll_resolved_turn_facts_lifecycle": true,
+    "droll_negated_and_disabled": true,
+    "droll_survives_event_truncation": true,
+    "activation_source_protocol_lifecycle": true,
+    "route_guidance_actual_dll": true,
+    "route_guidance_waits_for_confirmation": true
+  },
+  "contract_scope": "Actual DLL and game packet handlers with synthetic fixtures, no external model or game server; real-card engine scenarios are recorded separately.",
+  "evidence_sha256": {
+    "input.tar.gz": "222ea91a110f1bc903122a84e5682ac5e11877095a89b89b6598e120950ecd56",
+    "build.log": "cdc4d0bdf98ca04a4159b52ad896b02001a5e21a5d289bd90289a66a681d3b97",
+    "debug-build.log": "44f00a50b9b55a7643dc4d587710527d9710bbe293b8b6d954a7b8ae032f6dad",
+    "contract.json": "2717162a4d69127aa5f43478292c31ba79ca7bb6a2ba77d002d02bfe4a32d65a"
+  },
+  "production_model_calls": 0
+}

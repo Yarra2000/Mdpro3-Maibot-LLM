@@ -51,6 +51,47 @@ _TYPE_LABELS = (
     (0x4000000, "连接"),
 )
 
+# OCG 属性、种族都是位掩码；同时具有多种属性/种族时不能只取一个标签。
+_ATTRIBUTE_LABELS = ((0x1, "地"), (0x2, "水"), (0x4, "火"), (0x8, "风"),
+                     (0x10, "光"), (0x20, "暗"), (0x40, "神"))
+_RACE_LABELS = tuple((1 << index, name) for index, name in enumerate((
+    "战士族", "魔法师族", "天使族", "恶魔族", "不死族", "机械族", "水族", "炎族",
+    "岩石族", "鸟兽族", "植物族", "昆虫族", "雷族", "龙族", "兽族", "兽战士族",
+    "恐龙族", "鱼族", "海龙族", "爬虫类族", "念动力族", "幻神兽族", "创造神族",
+    "幻龙族", "电子界族", "幻想魔族",
+)))
+
+
+def _positive_mask(value: Optional[int]) -> Optional[int]:
+    return value if type(value) is int and 0 < value <= 2**64 - 1 else None
+
+
+def _decode_mask(value: Optional[int], labels) -> str:
+    mask = _positive_mask(value)
+    if mask is None:
+        return "未知"
+    parts = [name for bit, name in labels if mask & bit]
+    unknown = mask & ~sum(bit for bit, _ in labels)
+    if unknown:
+        parts.append(f"未知位0x{unknown:X}")
+    return "／".join(parts)
+
+
+def decode_attribute(attribute: Optional[int]) -> str:
+    return _decode_mask(attribute, _ATTRIBUTE_LABELS)
+
+
+def decode_race(race: Optional[int]) -> str:
+    return _decode_mask(race, _RACE_LABELS)
+
+
+def format_static_identity(detail) -> str:
+    """明确来自卡库原始资料，不能冒充场上经效果变更后的当前属性/种族。"""
+    if detail is None or "怪兽" not in getattr(detail, "type_text", ""):
+        return ""
+    return (f"卡库原始属性{decode_attribute(getattr(detail, 'attribute', None))}"
+            f"／种族{decode_race(getattr(detail, 'race', None))}")
+
 
 @dataclass(frozen=True)
 class CardDetail:
@@ -74,6 +115,20 @@ class CardDetail:
 
     level: int = 0
     """星级/阶级（魔陷为 0）。"""
+
+    attribute: Optional[int] = None
+    """卡库原始属性位掩码；字段缺失或为 0 时未知，不是当前场上属性。"""
+
+    race: Optional[int] = None
+    """卡库原始种族位掩码；字段缺失或为 0 时未知，不是当前场上种族。"""
+
+    @property
+    def attribute_text(self) -> str:
+        return decode_attribute(self.attribute)
+
+    @property
+    def race_text(self) -> str:
+        return decode_race(self.race)
 
     @property
     def is_monster(self) -> bool:
@@ -226,16 +281,21 @@ class CardDatabase:
         if not self.available:
             return {}
         connection = self._ensure_connection()
+        # 老版/合成测试卡库可能没有这两列；SQL NULL 明确表示资料未知。
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(datas)")}
+        attribute_column = "d.attribute" if "attribute" in columns else "NULL"
+        race_column = "d.race" if "race" in columns else "NULL"
         details: Dict[int, CardDetail] = {}
         for card_id in dict.fromkeys(card_ids):
             row = connection.execute(
-                "SELECT t.name, t.desc, d.type, d.atk, d.def, d.level "
+                "SELECT t.name, t.desc, d.type, d.atk, d.def, d.level, "
+                f"{attribute_column}, {race_column} "
                 "FROM texts AS t LEFT JOIN datas AS d ON t.id = d.id WHERE t.id = ?",
                 (card_id,),
             ).fetchone()
             if row is None or not row[0]:
                 continue
-            name, desc, card_type, atk, defence, level = row
+            name, desc, card_type, atk, defence, level, attribute, race = row
             type_text = decode_card_type(int(card_type or 0))
             stats = ""
             is_monster = type_text.startswith("怪兽")
@@ -255,6 +315,8 @@ class CardDatabase:
                 atk=int(atk) if is_monster and atk is not None else None,
                 defense=int(defence) if is_monster and defence is not None else None,
                 level=int(level or 0) if is_monster else 0,
+                attribute=_positive_mask(attribute) if is_monster else None,
+                race=_positive_mask(race) if is_monster else None,
             )
         return details
 

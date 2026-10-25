@@ -81,6 +81,7 @@ async def run(args, work: Path) -> dict:
     try:
         await process(build, 90)
         samples = []
+        identity_samples = []
         effect_context_errors = []
         selection_context_errors = []
         control_errors = []
@@ -106,6 +107,17 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
+                for player in state.data['players']:
+                    for cards in player['zones'].values():
+                        for card in cards:
+                            if not card['known']:
+                                assert 'attribute' not in card and 'race' not in card
+                for card in state.data['players'][0]['zones']['monster']:
+                    if card['code'] == 102 and card.get('attack') == 2300:
+                        assert card['attribute'] == 0x30 and card['race'] == 0x2001
+                        assert '当前属性光／暗/种族战士族／龙族' in prompt
+                        assert '卡库原始属性地／种族战士族' in prompt
+                        identity_samples.append(question['kind'])
                 if question['kind'] == 'select_position':
                     n = sum(s['kind'] == 'select_position' for s in samples)
                     expected_card = [1001, 1002, 0][n - 1]
@@ -258,6 +270,11 @@ async def run(args, work: Path) -> dict:
             if marker is None:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
+            assert identity_samples, '未验证真实 DLL 当前属性/种族进入提示'
+            for flag in ('attribute_race_query_lifecycle', 'identity_query_values', 'identity_unknown_not_static', 'identity_move_reset',
+                         'identity_hidden_redaction', 'identity_composite_masks', 'identity_position_reset'):
+                assert result.get(flag) is True, 'DLL 属性/种族生命周期缺少验证：' + flag
+            result.update(identity_metadata_in_prompt=True, identity_prompt_samples=len(identity_samples))
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
             if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 40 or bridge.stats.state_snapshots != 41 or bridge.stats.failed != 5 or bridge.stats.asked != 45 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")

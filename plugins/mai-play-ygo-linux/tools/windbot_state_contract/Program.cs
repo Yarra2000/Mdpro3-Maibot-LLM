@@ -172,6 +172,65 @@ internal static class Program
         BrainState.Reset(duel); check(false, false);
     }
 
+    private static void IdentityLifecycle()
+    {
+        Duel duel = NewDuel(); duel.IsFirst = true;
+        GameBehavior behavior = LifecycleBehavior(duel);
+        ClientCard card = Make(102, 0, CardLocation.MonsterZone, 0);
+        duel.Fields[0].MonsterZone[0] = card;
+        Action<int, int> query = (attribute, race) => {
+            using MemoryStream stream = new MemoryStream();
+            using BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true);
+            writer.Write((int)(Query.Attribute | Query.Race));
+            writer.Write(attribute); writer.Write(race); stream.Position = 0;
+            card.Update(new BinaryReader(stream), duel);
+            Require(stream.Position == stream.Length, "Identity query not consumed");
+        };
+        Func<int, string, JsonElement> snapshot = (side, zone) => {
+            using JsonDocument state = JsonDocument.Parse(BrainState.Capture(duel));
+            return state.RootElement.GetProperty("players")[side].GetProperty("zones").GetProperty(zone)[0].Clone();
+        };
+        Action<JsonElement> unknown = value => {
+            Require(value.GetProperty("attribute").ValueKind == JsonValueKind.Null
+                && value.GetProperty("race").ValueKind == JsonValueKind.Null,
+                "Unqueried/zero identity was replaced by static or stale values");
+        };
+        // Synthetic NamedCard has Earth/Warrior, but it is not a current protocol query.
+        unknown(snapshot(0, "monster"));
+        query(0x30, 0x2001);
+        JsonElement composite = snapshot(0, "monster");
+        Require(composite.GetProperty("attribute").GetUInt32() == 0x30
+            && composite.GetProperty("race").GetUInt32() == 0x2001, "Composite identity lost bits");
+        query(0x10, unchecked((int)0x80002000));
+        Require(snapshot(0, "monster").GetProperty("race").GetUInt32() == 0x80002000,
+            "Unsigned race mask changed on transport");
+        query(0, 0); unknown(snapshot(0, "monster"));
+        query(0x30, 0x2001);
+        GamePacket(behavior, GameMessage.Move, w => {
+            w.Write(102); w.Write((byte)0); w.Write((byte)CardLocation.MonsterZone); w.Write((byte)0); w.Write((byte)1);
+            w.Write((byte)0); w.Write((byte)CardLocation.Grave); w.Write((byte)0); w.Write((byte)1); w.Write(0);
+        });
+        Require(card.ObservedQueryFlags == 0, "Real MOVE retained identity query flags");
+        unknown(snapshot(0, "grave"));
+        query(8, 0x2000);
+        Require(snapshot(0, "grave").GetProperty("attribute").GetUInt32() == 8,
+            "Fresh grave query did not replace old field attributes");
+        // Opponent face-down cards must not leak even a freshly queried identity.
+        card = Make(202, 1, CardLocation.MonsterZone, 0);
+        duel.Fields[1].MonsterZone[0] = card;
+        query(0x30, 0x2001);
+        GamePacket(behavior, GameMessage.PosChange, w => {
+            w.Write(202); w.Write((byte)1); w.Write((byte)CardLocation.MonsterZone);
+            w.Write((byte)0); w.Write((byte)1); w.Write((byte)8);
+        });
+        Require(card.ObservedQueryFlags == 0, "Real POS_CHANGE retained public identity query flags");
+        query(0x30, 0x2001);
+        JsonElement hidden = snapshot(1, "monster");
+        Require(!hidden.GetProperty("known").GetBoolean()
+            && !hidden.TryGetProperty("attribute", out _) && !hidden.TryGetProperty("race", out _),
+            "Hidden opponent identity leaked");
+    }
+
     private static int PositionPacket(Duel duel, int cardId, int positions)
     {
         using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
@@ -370,8 +429,10 @@ internal static class Program
         {
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
             {
-                writer.Write((int)(Query.Level | Query.Attack | Query.Defence | Query.OverlayCard | Query.Counters | Query.Status));
+                writer.Write((int)(Query.Level | Query.Attribute | Query.Race | Query.Attack | Query.Defence | Query.OverlayCard | Query.Counters | Query.Status));
                 writer.Write(4);
+                writer.Write(0x30); // Protocol LIGHT | DARK, deliberately different from static EARTH.
+                writer.Write(0x2001); // Protocol WARRIOR | DRAGON.
                 writer.Write(2300);
                 writer.Write(1200);
                 writer.Write(1);
@@ -657,6 +718,7 @@ internal static class Program
         // Actual packet path, duplicate IDs, both seats and legal self-target.
         ActivationLifecycle(duel);
         DrollLifecycle();
+        IdentityLifecycle();
         duel.Turn++; duel.Player=0; duel.Phase=DuelPhase.Main1;
         duel.IsFirst=true;
         BrainSetting("_timeoutMs",5000); BrainSetting("_consecutiveTimeouts",0);
@@ -674,7 +736,7 @@ internal static class Program
         BrainSetting("_spentMs",999999);
         Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Audit I/O failure affected a duel");
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 45, droll_resolved_turn_facts_lifecycle = true, droll_negated_and_disabled = true, droll_survives_event_truncation = true, activation_source_protocol_lifecycle = true, activation_source_questions = 7, activation_reset_on_start_turn_phase = true, activation_invalid_link_unknown = true, position_target_identity = true, position_wire_responses = new int[] { 1, 4, 4 }, single_position_bypasses_model = true, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 45, attribute_race_query_lifecycle = true, identity_query_values = true, identity_unknown_not_static = true, identity_move_reset = true, identity_hidden_redaction = true, identity_composite_masks = true, identity_position_reset = true, droll_resolved_turn_facts_lifecycle = true, droll_negated_and_disabled = true, droll_survives_event_truncation = true, activation_source_protocol_lifecycle = true, activation_source_questions = 7, activation_reset_on_start_turn_phase = true, activation_invalid_link_unknown = true, position_target_identity = true, position_wire_responses = new int[] { 1, 4, 4 }, single_position_bypasses_model = true, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }
