@@ -25,7 +25,7 @@ _QUOTED = re.compile(r"[\r\n\"'`“”‘’「」『』<>]")
 _NEGATED = re.compile(r"别|不要|不用|无需|不必|不想|不打|不来|不开|不约|不是|没想|没有|取消|算了")
 _PLAY = r"(?:打(?:一|1)?(?:局|把|场|盘)(?:游戏王|牌)?|打(?:游戏王|牌)|决斗)"
 _ONE_GAME = r"(?:一|1)局(?:游戏王)?"
-_INVITE_PREFIX = r"(?:(?:请|麻烦你|现在|马上|直接|你|我们|咱们)[\s,]*)*"
+_INVITE_PREFIX = r"(?:(?:那就|那|好的|好|行|嗯|请|麻烦你|现在|马上|直接|你|我们|咱们)[\s,]*)*"
 _INVITE_ACTION = (r"(?:(?:过来|来)(?:一起)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
                   r"一起(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + r")|"
                   r"(?:和|跟|陪)我(?:一起)?(?:来)?(?:" + _PLAY + "|" + _ONE_GAME + "))")
@@ -103,12 +103,31 @@ def is_duel_progress_question(text, *, names=BOT_NAMES):
         r"房间开好(?:了)?吗|好了没|好了吗|人呢|还在吗|怎么样了|进度呢|还没好吗)[\s?？!！。~～]*", text))
 
 
+def is_duel_retry_request(text, *, names=BOT_NAMES):
+    """A retry phrase only has meaning with a verified, actor-bound request."""
+    text = unicodedata.normalize("NFKC", text).strip()
+    if not text or len(text) > 160 or _QUOTED.search(text) or _NEGATED.search(text):
+        return False
+    for name in sorted(set(names), key=len, reverse=True):
+        name = unicodedata.normalize("NFKC", name).strip()
+        if name and text.startswith(name):
+            if text[len(name):].lstrip().startswith(':'):
+                return False
+            text = text[len(name):].lstrip(" ,!~")
+            break
+    return bool(re.fullmatch(
+        _INVITE_PREFIX + r"(?:再试试|再试一次|再试一下|重试|重新试试|重新试一次|再开一次|再开个房|重新开房)" + _ENDING,
+        text, re.IGNORECASE))
+
+
 class DuelRequestTools(DuelReplyFacts):
     def _reset_duel_requests(self):
         self._room_requests = {}
         self._room_request_seen = {}
         self._duel_topics = {}
         self._duel_outcomes = {}
+        self._room_attempts = {}
+        self._room_retry_requests = {}
 
     def _prune_duel_requests(self):
         if not hasattr(self, "_room_requests"):
@@ -116,14 +135,36 @@ class DuelRequestTools(DuelReplyFacts):
         now = time.monotonic()
         self._room_requests = {key: value for key, value in self._room_requests.items() if value.deadline > now}
         self._room_request_seen = {key: deadline for key, deadline in self._room_request_seen.items() if deadline > now}
+        self._room_retry_requests = {key: value for key, value in self._room_retry_requests.items() if value.deadline > now}
+        self._room_attempts = {key: value for key, value in self._room_attempts.items() if value.deadline > now}
 
     def _take_duel_request(self, stream_id: str, group_id: str = "") -> bool:
         if self._peek_duel_request(stream_id, group_id) is None:
             return False
         # No await between checking and consuming: parallel model calls cannot
         # reuse one request, even if starting the room later fails.
-        self._room_requests.pop(stream_id, None)
+        request = self._room_requests.pop(stream_id)
+        # The observation must survive an in-flight attempt that finishes just
+        # after the original, unconsumed-request deadline.
+        self._room_attempts[stream_id] = RoomRequest(request.user_id, request.group_id,
+            request.message_id, request.sent_at, time.monotonic() + REQUEST_TTL)
         return True
+
+    def _finish_duel_request(self, stream_id, request, result):
+        """Only the invocation which consumed this human request can seed a retry."""
+        self._prune_duel_requests()
+        if self._room_attempts.get(stream_id) != request:
+            # Cancellation, a topic switch, or a newer invocation superseded it.
+            return
+        self._room_attempts.pop(stream_id)
+        if result.get('success') or result.get('room_created'):
+            self._room_retry_requests.pop(stream_id, None)
+        else:
+            self._room_retry_requests[stream_id] = RoomRequest(
+                request.user_id, request.group_id, request.message_id,
+                request.sent_at, time.monotonic() + REQUEST_TTL)
+            while len(self._room_retry_requests) > 256:
+                self._room_retry_requests.pop(next(iter(self._room_retry_requests)))
 
     def _peek_duel_request(self, stream_id: str, group_id: str = ""):
         """Read authorization for model context without consuming or executing it."""
@@ -208,7 +249,9 @@ class DuelRequestTools(DuelReplyFacts):
         while len(self._room_request_seen) > 2048:
             self._room_request_seen.pop(next(iter(self._room_request_seen)))
         request = self._room_requests.get(stream)
-        if request is not None and sent_at < request.sent_at:
+        retry = self._room_retry_requests.get(stream)
+        attempt = self._room_attempts.get(stream)
+        if any(item is not None and sent_at < item.sent_at for item in (request, retry, attempt)):
             return None
         raw = message.get("raw_message")
         text = ""; mentioned_bot = mentioned_other = False
@@ -232,17 +275,29 @@ class DuelRequestTools(DuelReplyFacts):
                     # a new request. A normal reply's own text remains usable.
                     if request is not None and request.user_id == user:
                         self._room_requests.pop(stream, None)
+                    if retry is not None and retry.user_id == user:
+                        self._room_retry_requests.pop(stream, None)
+                    if attempt is not None and attempt.user_id == user:
+                        self._room_attempts.pop(stream, None)
                     return None
             text = "".join(fragments).strip()
         names = (*BOT_NAMES, str(self.config.duel.bot_name or ""))
         progress = is_duel_progress_question(text, names=names) and not mentioned_other
+        continuation = next((item for item in (request, retry)
+                             if item is not None and item.user_id == user and item.group_id == group), None)
+        followup = continuation is not None and not mentioned_other and (
+            is_duel_retry_request(text, names=names) or
+            is_explicit_room_request(text, mentioned_bot=True, names=names))
         # Commands have their own direct path and must not leave a second grant
         # for the model to reuse after the command has already been handled.
         if START_COMMAND.fullmatch(text):
             self._room_requests.pop(stream, None)
+            self._room_retry_requests.pop(stream, None)
+            self._room_attempts.pop(stream, None)
             self._touch_duel_topic(stream)
-        elif is_explicit_room_request(text, mentioned_bot=mentioned_bot, mentioned_other=mentioned_other, names=names):
+        elif followup or is_explicit_room_request(text, mentioned_bot=mentioned_bot, mentioned_other=mentioned_other, names=names):
             self._room_requests[stream] = RoomRequest(user, group, message_id, sent_at, now + REQUEST_TTL - max(0, age))
+            self._room_retry_requests.pop(stream, None)
             self._touch_duel_topic(stream)
             while len(self._room_requests) > 256:
                 self._room_requests.pop(next(iter(self._room_requests)))
@@ -251,8 +306,11 @@ class DuelRequestTools(DuelReplyFacts):
             # A progress question is not a fresh invitation. Preserve the
             # original deadline and do not revive expired or consumed grants.
             self._touch_duel_topic(stream)
-        elif request is not None and request.user_id == user:
+        else:
             # A later message by the requester supersedes their pending request,
             # including "算了", "别开房" and a switch to an unrelated topic.
-            self._room_requests.pop(stream, None)
+            for mapping in (self._room_requests, self._room_retry_requests, self._room_attempts):
+                item = mapping.get(stream)
+                if item is not None and item.user_id == user and item.group_id == group:
+                    mapping.pop(stream, None)
         return None

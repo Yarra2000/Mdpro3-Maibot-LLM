@@ -1643,6 +1643,8 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
             "群友用 MDPro3 或 YGOMobile 连进来和机器人打一局。"
             "仅在本群真人刚刚明确要求小蓝开房、建房，或直接向小蓝约战时调用，"
             "例如「小蓝，帮我开个房」「来找小蓝打牌」「小蓝来打一局」或真人@小蓝说「来打牌」。"
+            "真人明确向小蓝说「那来一局」也有效；同群同一人已有待执行请求或近期真实开房失败时，"
+            "「那来一局」「再试试」「再试一次」可承接上下文，仍以本轮入站校验结果为准。"
             "是否接受约战、是否使用此工具，由聊天模型结合对话决定；明确请求只提供执行资格，不会自动开房。"
             "决定接受时无需让群友再说一遍开房。"
             "明确约战资格最多保留十分钟，同一人的进度追问会保留原截止时间，取消或换话题会撤销。"
@@ -1685,7 +1687,16 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
             result.update(success=False, request_required=True, notice_sent=False)
             self._record_duel_outcome(stream_id, result)
             return result
-        return await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
+        request = self._room_attempts[stream_id]
+        try:
+            result = await self._start_requested_duel(platform=platform, deck_name=deck_name, **kwargs)
+            self._finish_duel_request(stream_id, request, result)
+            return result
+        except Exception:
+            result = {'success': False, 'room_created': False, 'content': '开房流程异常，尚未确认创建成功。'}
+            self._record_duel_outcome(stream_id, result)
+            self._finish_duel_request(stream_id, request, result)
+            raise
 
     async def _start_requested_duel(self, platform: str = "", deck_name: str = "", **kwargs: Any) -> Dict[str, Any]:
         """已验证的命令或模型请求共用的原子开房流程；不是公开工具。"""
