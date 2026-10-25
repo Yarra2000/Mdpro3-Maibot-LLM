@@ -36,6 +36,7 @@ from .deck_preview import DeckPreview
 from .decision_audit import DecisionJournal, execution_report
 from .combo_routes import ComboRouteEngine, legal_actions
 from .ladys_planner import LadysPlanner
+from .ladys_guard import guard_ladys_answer
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -291,6 +292,7 @@ class BrainBridge:
         replay_provider: Optional[Callable] = None,
         coaching_provider: Optional[Callable] = None,
         route_engine_enabled: bool = True,
+        protect_core_monsters: bool = True,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
@@ -315,6 +317,7 @@ class BrainBridge:
         self._route_error = None
         self._ladys_planner = LadysPlanner(card_db) if route_engine_enabled and combo_knowledge is not None and card_db is not None else None
         self._ladys_evidence = {}
+        self._protect_core_monsters = bool(protect_core_monsters)
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -557,7 +560,7 @@ class BrainBridge:
                     self._cache.pop(next(iter(self._cache)))
                 self._cache[digest] = answer
 
-        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "", lesson_ids=lesson_ids, replay_ids=replay_ids)
+        self._write_answer(question, answer, prompt=prompt, kind=kind, recipe_ids=recipe_ids, state_digest=state.digest if state is not None else "", lesson_ids=lesson_ids, replay_ids=replay_ids, board=state)
 
     async def _read_question(self) -> Optional[Dict[str, str]]:
         """读问题文件；旧客户端可能直接覆盖，新客户端用临时文件原子替换。"""
@@ -642,7 +645,7 @@ class BrainBridge:
                              kind=question.get('kind'), status=status, question=dict(question),
                              coaching_ids=list(self._coaching_ids))
 
-    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = ()) -> None:
+    def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = (), board=None) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
         answer = self._normalize_answer(kind, raw, question)
@@ -653,6 +656,17 @@ class BrainBridge:
                 self._logger.warning("决策层的答复不合语法，丢弃不写：%r", raw)
             return
 
+        original_answer = answer
+        guard = guard_ladys_answer(question, board, self._ladys_evidence, answer,
+                                  enabled=self._protect_core_monsters and self._ladys_planner is not None)
+        # A guard may select only a current legal candidate. Keep cached model
+        # output unchanged and apply protection anew against this exact question.
+        guarded = self._normalize_answer(kind, guard["answer"], question)
+        if guarded is None:
+            guard = {"answer": answer, "original_answer": answer, "changed": False,
+                     "reason": "", "skipped_reason": "invalid_guard_answer"}
+        else:
+            answer = guarded
         body = f"id={question['id']}\nanswer={answer}\n"
         temp_path = Path(f"{self._answer_path}.tmp")
         try:
@@ -674,6 +688,7 @@ class BrainBridge:
         self._stats.answered += 1
         self._journal.append('model_answer_written', question_id=question['id'], kind=kind,
                              answer=answer, decision_id=f'D{self._stats.asked or len(self._history) + 1}',
+                             model_original_answer=original_answer, resource_guard=guard,
                              combo_recipe_ids=list(recipe_ids), coaching_ids=list(self._coaching_ids))
         self._history.append(
             {
@@ -686,6 +701,8 @@ class BrainBridge:
                 "kind": kind,
                 "question": dict(question),
                 "answer": answer,
+                "model_original_answer": original_answer,
+                "resource_guard": guard,
                 "prompt": prompt,
                 "created_at": time.time(),
                 "combo_recipe_ids": list(recipe_ids),
@@ -698,6 +715,8 @@ class BrainBridge:
             }
         )
         if self._logger is not None:
+            if guard["changed"]:
+                self._logger.info("贴身资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
 

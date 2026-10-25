@@ -98,6 +98,9 @@ def build_evidence(history, card_db=None, *, max_chars=150000):
                         "kind": question["kind"], "turn": question.get("turn", "未知"),
                         "status": item.get("status", "answered"),
                         "answer": item.get("answer"), "state_valid": valid,
+                        "model_original_answer": item.get("model_original_answer", item.get("answer")),
+                        "resource_guard": item.get("resource_guard"),
+                        "ladys_plan": item.get("ladys_plan"),
                         **({'execution': item['execution']} if 'execution' in item else {}),
                         "question": question, "board": board, "decision_context": detail,
                         "deck_fingerprint": item.get("deck_preview_fingerprint", ""),
@@ -149,6 +152,9 @@ def review_prompt(evidence, result, summary):
         "每条指出：具体哪步、当时实际选择、为什么不佳、当时更好的候选及收益。可以确认合理，无明显错误允许 findings=[]。\n"
         "不得以输赢倒推错误，不得把后来才公开的情报当成当时已知；卡文条件、效果次数或处理来源不明则 uncertain。\n"
         "answer 是已写入答复，不代表引擎确认执行；后续快照仅是观察，不是单步因果证明。未记录/omitted 步骤不能评价。\n"
+        "model_original_answer是模型归一化原答；resource_guard.changed=true表示资源保护器改写了实际answer，"
+        "必须分别评价原答与改写，不得把保护器的选择归咎于模型。保护器也可能选错，不能因改写就认定更优。"
+        "ladys_plan是当步场墓资源建议，不是最优性证明。\n"
         "execution是客户端回执：client_selection_submitted表示选卡身份与已提交的报文一致，仍不证明服务器接受或效果结算；"
         "client_answer_read/unconfirmed不能视为模型动作已执行。预算回退与脚本修复不能归咎于模型答案。\n"
         "combo_route是路线检查点与候选建议的审计记录；偏离建议不自动算错，资源检查点达成不证明某次答复已执行。\n"
@@ -236,6 +242,8 @@ def parse_review(text, evidence, *, deck=""):
         finding = {"step_id": step, "question_id": record["question_id"], "turn": record["turn"],
                    "kind": record["kind"], "verdict": verdict, "reason": reason,
                    "actual": action_label(q, record["answer"]),
+                   "model_original": action_label(q, record.get("model_original_answer", record["answer"])),
+                   "resource_guard": record.get("resource_guard"),
                    "alternative": action_label(q, alternative) if alternative else "未核验有效替代项",
                    "benefit": str(item.get("benefit") or "")[:600],
                    "confidence": max(0, min(1, confidence)), "evidence_ids": refs if refs_valid else [],
@@ -278,6 +286,8 @@ def render_review(report):
         label = {"mistake": "改进建议", "okay": "合理", "uncertain": "待确认"}[f["verdict"]]
         lines.extend([f"\n{f['step_id']}（原题 {f['question_id']}，回合 {f['turn']}，{f['kind']}）{label}",
                       f"实际：{f['actual']}", f"理由：{f['reason']}"])
+        if (f.get("resource_guard") or {}).get("changed"):
+            lines.append(f"模型原答：{f.get('model_original', '未知')}；本步实际答复经资源保护器改写，应分别评价。")
         if f["verdict"] == "mistake":
             lines.extend([f"建议：{f['alternative']}", f"收益：{f['benefit']}"])
     if len(findings) > 8:

@@ -87,6 +87,8 @@ def execution_report(prefix):
         decisions.append({'question_id': qid, 'kind': (emitted or questions or failures or [{}])[-1].get('kind'),
             'model_failure': failures[-1].get('status') if failures else None,
             'model_answer': emitted[-1].get('answer') if emitted else None,
+            'model_original_answer': emitted[-1].get('model_original_answer', emitted[-1].get('answer')) if emitted else None,
+            'resource_guard': emitted[-1].get('resource_guard') if emitted else None,
             'client_read_same_answer': same,
             'status': 'client_selection_submitted' if selected else 'client_answer_read' if same else 'unconfirmed',
             'response_observed': bool(wires),
