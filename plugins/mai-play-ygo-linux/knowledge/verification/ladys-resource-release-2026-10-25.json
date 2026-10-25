@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "version": "1.2.37",
+  "status": "deployed_and_verified",
+  "runtime_commit": "b4ac02888969efd38f6527b2c0f76ef1fb1f97a7",
+  "verified_at_utc": "2026-10-25T05:15:17.491116+00:00",
+  "changes": [
+    "公开可见卡片的当前属性、种族与卡库原始资料分别提供，未知不冒充当前值。",
+    "贴身根据场墓同属性、不同等级的本家资源提供路线建议，保留管家衔接耀光。",
+    "仅有有效耀光/贴身时，在接触召唤或更衣②发动前保护；更衣②选卡有合法下级替代时保留核心怪兽。",
+    "模型原答、保护器理由、实际答案、客户端回执分别记录，复盘可区分。",
+    "并发部署的1.2.36约战接续功能已完整保留。"
+  ],
+  "active_config": {
+    "enabled": true,
+    "track_routes": true,
+    "protect_core_monsters": true
+  },
+  "config_ui_label": "保护耀光与贴身资源",
+  "native_regression": {
+    "passed": 1445,
+    "skipped": 0,
+    "runtime_python_files_bound": 75,
+    "host_manifest_and_config_valid": true,
+    "coaching_cases": 114,
+    "duel_continuation_cases": 41
+  },
+  "dll_contract": {
+    "passed": true,
+    "questions": 45,
+    "attribute_race_query_lifecycle": true,
+    "dll_sha256": "21f6fd97ccea4904a1be3e62e26666d325cbaa4925afd3ddf4f0f3bbbdccefb8",
+    "pdb_sha256": "a9b8f6acae55d00edc6d99b30cdff2cd36db9ddec594aaef196eefad6f2007bd"
+  },
+  "isolated_real_engine": {
+    "passed_cases": 7,
+    "cases": {
+      "d29_resource": {
+        "success": true,
+        "windbot_read_player_answers": 35,
+        "planner_guided_answers": 7,
+        "end_field": [
+          24799107,
+          48658295
+        ],
+        "guard_probes": [],
+        "result_sha256": "8a5995ae08c54d4c1a29088096ab92087a0c75b1e52f5e8df2a91b93ab4ea979",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "d36_preserve_sheou": {
+        "success": true,
+        "windbot_read_player_answers": 26,
+        "planner_guided_answers": 0,
+        "end_field": [
+          24799107
+        ],
+        "guard_probes": [
+          {
+            "id": "26",
+            "probe": "wrong_lady_consumes_sheou",
+            "model_answer": "1",
+            "actual_wire_answer": "5"
+          }
+        ],
+        "result_sha256": "a87350229542f342715a1dfcb3ac1af44362aba694e8c119bf995ee32a277d79",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "d36_recovery_preserve_sheou": {
+        "success": true,
+        "windbot_read_player_answers": 26,
+        "planner_guided_answers": 0,
+        "end_field": [
+          24799107
+        ],
+        "guard_probes": [
+          {
+            "id": "26",
+            "probe": "wrong_changeover_recovery_only_sheou",
+            "model_answer": "3",
+            "actual_wire_answer": "5"
+          }
+        ],
+        "result_sha256": "659512fe6de5d63a83f3890d7cf4e10ecd6b5c819ae5c6a481330ed1796231bd",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "changeover_recover": {
+        "success": true,
+        "windbot_read_player_answers": 30,
+        "planner_guided_answers": 2,
+        "end_field": [
+          41232647,
+          48658295
+        ],
+        "guard_probes": [
+          {
+            "id": "29",
+            "probe": "wrong_recycle_returns_lady",
+            "model_answer": "2",
+            "actual_wire_answer": "3"
+          }
+        ],
+        "result_sha256": "f4b27df40223b22e262482f96573a06454f4e300bf6f26c8ad9e58b3d8c9c6d8",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "no_droll": {
+        "success": true,
+        "windbot_read_player_answers": 44,
+        "planner_guided_answers": 0,
+        "end_field": [
+          48658295,
+          24799107,
+          24361622
+        ],
+        "guard_probes": [],
+        "result_sha256": "f809907b644d9951c6918cd9264e289bd67f4a3f32ee9d919053bbcecfc57da8",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "droll": {
+        "success": true,
+        "windbot_read_player_answers": 42,
+        "planner_guided_answers": 0,
+        "end_field": [
+          48658295,
+          88453933,
+          24799107
+        ],
+        "guard_probes": [],
+        "result_sha256": "e751df5a318e8ccfc21cb7c423efab6ebbbeba4d23bba7f4c1501f54b51e15a2",
+        "internal_network": true,
+        "public_ports": false
+      },
+      "droll_negated": {
+        "success": true,
+        "windbot_read_player_answers": 46,
+        "planner_guided_answers": 0,
+        "end_field": [
+          48658295,
+          24799107,
+          24361622
+        ],
+        "guard_probes": [],
+        "result_sha256": "3e18b37afdcf675d94c2aed6128f1896a3afa375cdc20c88291a29639c816bb4",
+        "internal_network": true,
+        "public_ports": false
+      }
+    },
+    "external_model_calls": 0,
+    "chat_messages_sent": 0,
+    "no_timeout_fallback_or_script_repair": true,
+    "source_commit_and_dll_bound": true,
+    "own_test_resources_cleaned": true
+  },
+  "model_prompt_comparison_before_guards": {
+    "model": "deepseek-flash",
+    "calls": 12,
+    "baseline_target_choices": "0/6",
+    "advisory_target_choices": "1/6",
+    "stable_model_correction_verified": false,
+    "consequence": "Prompt-only candidate was not deployed; explicit execution guards were added and tested with deliberately wrong answers."
+  },
+  "backup": {
+    "github_ref": "backup/live-1.2.36-before-ladys-resources-20261025",
+    "baseline_commit": "d62364a2117eb8a7fdf6ed82bd802126fde21723",
+    "server_backup": "/data/MaiBot/backups/xiaolan-ladys-resources-20261025T050952Z"
+  },
+  "production_checks": {
+    "host_reloaded_version": true,
+    "loaded": true,
+    "enabled": true,
+    "webui_healthy": true,
+    "config_card_databases_and_unlisted_files_unchanged": true
+  },
+  "evidence_sha256": {
+    "native-tests.xml": "63e12b871a8b16b7c47ee3f8d83365ea21947357b6a6e38ff163e13c84f6ba5c",
+    "candidate-check.json": "1448ac9d551ea9784435df84f69a4b04f1d0dcf747b35aa3aa267d49c5bd4093",
+    "live-proof.json": "39f88ae63c726a29bbebc7227fab693fbb128e65d0ef06b86e3f9de809f5ed26",
+    "verification.json": "131f65d5b0ca717f017189302a9ff0f23dc9832aecfa967e4af505f2d4cac869",
+    "live-guard-verification.json": "9edc52f5ea68e30c6b901bb61698903a4938415f0005a98ab1db98a849a36e91",
+    "model-prompt-comparison.json": "c89f7978253a25e507957fab99d44e882a075b88cc6a1ed1567f1edca53a2b61",
+    "final-source-review.json": "abe82b86208e797c7a99c25f6ffaa60c75f148d01cafb1fa46ebf7848b413630"
+  },
+  "limitations": [
+    "实机为真实引擎的确定性局面与错误答案注入测试，不是七场真人胜率测试。",
+    "未证明剩余卡组可招募下级时，“先贴身再更衣”只作建议，不强改模型。",
+    "未知局面、对方连锁、怪兽失效或缺少安全替代时不强制保护；复杂解场和斩杀未证明最优。",
+    "真实模型提示对照未稳定纠错，本发布不宣称模型已学会Combo或总体胜率提高。"
+  ]
+}
