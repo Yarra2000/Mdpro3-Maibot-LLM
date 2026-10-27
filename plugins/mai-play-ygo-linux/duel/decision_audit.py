@@ -2,7 +2,6 @@
 from pathlib import Path
 from collections import defaultdict
 import json
-import os
 import time
 
 MAX_AUDIT_BYTES = 64 * 1024 * 1024
@@ -57,76 +56,6 @@ def execution_report(prefix):
     prefix = str(prefix)
     model = read_events(prefix + '.decisions.jsonl')
     engine = read_events(prefix + '.trace.jsonl')
-    return execution_report_from_events(model, engine)
-
-
-def capture_trace_anchor(prefix):
-    """Capture the engine trace BEFORE asking, so old same-ID receipts cannot match."""
-    try:
-        stat = Path(str(prefix) + '.trace.jsonl').stat()
-        return {'device': stat.st_dev, 'inode': stat.st_ino, 'offset': stat.st_size}
-    except OSError:
-        return None
-
-
-def live_execution_report(prefix, previous, *, max_bytes=512 * 1024):
-    """Read a bounded, current-question trace suffix; absence never proves execution.
-
-    Reuse the same identity/wire validation as the post-game audit. Rotation,
-    truncation, missing anchors and incomplete JSONL fail closed. No full prompt
-    journal is read on the decision path.
-    """
-    empty = execution_report_from_events([], [])
-    anchor = previous.get('memory_trace_anchor') if isinstance(previous, dict) else None
-    if not isinstance(anchor, dict):
-        return empty
-    qid = str(previous.get('question', {}).get('id', ''))
-    try:
-        path = Path(str(prefix) + '.trace.jsonl')
-        with path.open('rb') as handle:
-            stat = os.fstat(handle.fileno())
-            offset = anchor['offset']
-            if (stat.st_dev != anchor['device'] or stat.st_ino != anchor['inode']
-                    or not isinstance(offset, int) or offset < 0 or stat.st_size < offset):
-                return empty
-            start = max(offset, stat.st_size - max(1024, min(int(max_bytes), 512 * 1024)))
-            handle.seek(start)
-            data = handle.read(stat.st_size - start)
-        if start > offset:
-            data = data.partition(b'\n')[2]
-        # Only newline-terminated records have completed their atomic JSONL write.
-        lines = data.split(b'\n')[:-1]
-        events = []
-        for line in lines:
-            try:
-                row = json.loads(line)
-            except (ValueError, UnicodeError):
-                continue
-            if not isinstance(row, dict) or row.get('schema') != 1:
-                continue
-            if row.get('event') == 'question_emitted' and str(row.get('question_id')) == qid:
-                # The same numeric question was reused after our anchor.
-                return empty
-            if (str(row.get('question_id')) == qid
-                    or str(row.get('related_question_id')) == qid
-                    or qid in [str(v) for v in row.get('question_ids', []) or []]):
-                events.append(row)
-    except (OSError, KeyError, TypeError, ValueError, OverflowError):
-        return empty
-    model = []
-    if previous.get('status') == 'answered' and previous.get('answer') is not None:
-        model.append({'event': 'model_answer_written', 'question_id': qid,
-                      'kind': previous.get('kind'), 'answer': previous['answer'],
-                      'model_original_answer': previous.get('model_original_answer'),
-                      'resource_guard': previous.get('resource_guard')})
-    else:
-        model.append({'event': 'model_failed', 'question_id': qid,
-                      'kind': previous.get('kind'), 'status': previous.get('status')})
-    return execution_report_from_events(model, events)
-
-
-def execution_report_from_events(model, engine):
-    """Shared conservative receipt verification for live feedback and review."""
     groups = defaultdict(list)
     wires_by_id = defaultdict(list)
     for row in model + engine:
@@ -155,12 +84,6 @@ def execution_report_from_events(model, engine):
                 selected = compact(decoded[-1].get('selected')) == compact(expected) and payload == wires[-1].get('payload_hex')
             except (TypeError, ValueError, KeyError):
                 selected = False
-            if selected and (emitted or questions or [{}])[-1].get('kind') == 'select_card':
-                try:
-                    indices = [int(v.strip()) for v in str(emitted[-1]['answer']).split(',')]
-                    selected = indices == [int(r['index']) for r in decoded[-1]['selected']]
-                except (TypeError, ValueError, KeyError):
-                    selected = False
         decisions.append({'question_id': qid, 'kind': (emitted or questions or failures or [{}])[-1].get('kind'),
             'model_failure': failures[-1].get('status') if failures else None,
             'model_answer': emitted[-1].get('answer') if emitted else None,

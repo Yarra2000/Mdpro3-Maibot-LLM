@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from duel.decision_audit import capture_trace_anchor, live_execution_report
+from lab_experimental_imports import audit
+capture_trace_anchor = audit.capture_trace_anchor
+live_execution_report = audit.live_execution_report
 from test_decision_audit import receipts
 
 

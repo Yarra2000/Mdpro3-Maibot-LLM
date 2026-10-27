@@ -1,11 +1,13 @@
-"""Bounded per-duel feedback and model-authored plans, never execution authority."""
+"""LAB ONLY: frozen experimental code; production duels must not import this module.
+
+Bounded per-duel feedback and model-authored plans, never execution authority."""
 from __future__ import annotations
 
 import copy
 import json
 import unicodedata
 
-from .selection_context import candidates, candidate_location
+from ..duel.selection_context import candidates, candidate_location
 
 
 PLAN_LIMITS = {"goal": 160, "next_step": 160, "abandon_if": 200}

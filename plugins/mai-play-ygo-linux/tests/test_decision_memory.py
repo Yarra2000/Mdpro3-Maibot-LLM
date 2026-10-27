@@ -5,7 +5,10 @@ import json
 import pytest
 
 from test_ladys_planner import board, idle
-from duel.decision_memory import DecisionMemory, build_previous_feedback, parse_decision_envelope
+from lab_experimental_imports import memory
+DecisionMemory = memory.DecisionMemory
+build_previous_feedback = memory.build_previous_feedback
+parse_decision_envelope = memory.parse_decision_envelope
 
 
 PLAN = {"goal": "保留终场并准备融合", "preserve": ["耀光[24799107]", "更衣"],

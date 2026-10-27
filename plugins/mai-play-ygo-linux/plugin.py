@@ -92,6 +92,7 @@ from .duel.windbot_decks import (
 )
 from .train.runner import TrainingError, TrainingRunner, write_run_log
 from .train.store import TrainingStore
+from .train.lab import DecisionLab
 from .webui import WebUIServer, resolve_api_key
 from .wiki import YugiohWikiTools
 from .ocgbot import OcgBotTools, OcgConfig
@@ -407,14 +408,6 @@ class LlmConfig(PluginConfigBase):
     decision_api_key: str = Field(default="", repr=False, description="独立接口 API Key；仅保存在服务器配置中，不写日志或 Git；无鉴权的本地接口可留空")
     decision_api_model: str = Field(default="", description="供应商的准确模型 ID；与宿主任务名不同")
     decision_api_extra_body: str = Field(default="{}", description="可选 JSON 请求参数，例如供应商要求的关闭思考参数；不能覆盖消息、模型、流式开关、温度和额度")
-    decision_feedback_enabled: bool = Field(
-        default=False,
-        description="【本局决策记忆·实验】下一步携带上一步模型原选、资源保护改选与客户端回执。提交不代表效果结算；默认关闭，须经对照测试确认提升后启用。",
-    )
-    decision_plan_enabled: bool = Field(
-        default=False,
-        description="【本局决策记忆·实验】保留有长度限制的目标、保留资源、下一步与放弃条件，每步按真实局面重新核验。与现有决策同次生成，仍兼容旧答案；不训练模型或替代合法候选与核心资源保护，默认关闭。",
-    )
     deck_preview_enabled: bool = Field(
         default=True,
         description="【开局卡组预览】开房前让决策模型阅读本局整副实际卡表和卡文，生成简短打法提要。每局增加一次模型调用；后续每步决策携带全卡表计数与提要。",
@@ -1029,6 +1022,7 @@ class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestToo
         self._lessons: Optional[LessonStore] = None
         self._train_store: Optional[TrainingStore] = None
         self._train_runner: Optional[TrainingRunner] = None
+        self._decision_lab: Optional[DecisionLab] = None
         # 面板的 HTTP 线程要把"起任务/停任务"送回插件自己的事件循环执行，所以这里记下它。
         # 在 on_load 里取——那时拿到的就是宿主跑插件协程的那条循环。
         self._loop: Optional[asyncio.AbstractEventLoop] = None
@@ -1080,6 +1074,7 @@ class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestToo
         # 面板与训练功能：放在最后起——它们都只读"已经准备好"的东西（卡组池、卡库），
         # 而且起不来也不该拦住对局那半边（起失败的细节各自记日志）。
         self._restart_train_runner()
+        self._decision_lab = DecisionLab(self)
         self._restart_webui()
 
         await self._restart_card_pool_updates()
@@ -1516,6 +1511,9 @@ class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestToo
 
         self._reset_duel_requests()
         self._unloading = True
+        if self._decision_lab is not None:
+            await self._decision_lab.shutdown()
+            self._decision_lab = None
         await self._stop_card_pool_updates()
         await self._stop_banlist_updates()
         await self._ocg_shutdown()
@@ -3828,8 +3826,6 @@ class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestToo
             deck_preview=preview,
             route_engine_enabled=self.config.combo_knowledge.track_routes,
             protect_core_monsters=self.config.combo_knowledge.protect_core_monsters,
-            decision_feedback_enabled=self.config.llm.decision_feedback_enabled,
-            decision_plan_enabled=self.config.llm.decision_plan_enabled,
         )
         task = asyncio.create_task(bridge.run(), name=f"mai-play-ygo-brain-{stream_id}")
         self._brains[stream_id] = (bridge, task)

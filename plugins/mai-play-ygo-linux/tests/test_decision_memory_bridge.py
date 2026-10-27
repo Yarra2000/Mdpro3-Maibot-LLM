@@ -8,8 +8,10 @@ import pytest
 
 from test_ladys_planner import board, idle as make_idle, selection, planner, GREEN, KITCHEN
 from test_ladys_guard import solo_sheou
-from duel.brain_bridge import BrainBridge
-from duel.decision_audit import read_events, execution_report_from_events
+from lab_experimental_imports import bridge as experimental_bridge, audit as experimental_audit
+BrainBridge = experimental_bridge.BrainBridge
+read_events = experimental_audit.read_events
+execution_report_from_events = experimental_audit.execution_report_from_events
 
 
 PLAN = {"goal": "KEEP_SHEOU_PLAN_01", "preserve": ["耀光[24799107]"],
@@ -117,7 +119,7 @@ async def test_generation_or_candidate_failure_clears_existing_plan_before_next_
 @pytest.mark.asyncio
 async def test_atomic_write_failure_does_not_commit_new_plan(tmp_path,monkeypatch):
     bridge,_=factory(tmp_path,[reply()],decision_plan_enabled=True)
-    import duel.brain_bridge as module
+    from lab_experimental_imports import bridge as module
     def fail_write(*_args):
         raise OSError("synthetic write failure")
     monkeypatch.setattr(module.os,"replace",fail_write)
@@ -140,7 +142,7 @@ async def test_malformed_plan_preserves_legal_answer_and_drops_previous_plan(tmp
 
 @pytest.mark.asyncio
 async def test_default_and_explicit_off_have_identical_prompt_and_plain_answer_behavior(tmp_path,monkeypatch):
-    import duel.brain_bridge as module
+    from lab_experimental_imports import bridge as module
     def must_not_parse(_raw):
         raise AssertionError("baseline must not parse envelopes")
     monkeypatch.setattr(module,"parse_decision_envelope",must_not_parse)
@@ -155,7 +157,7 @@ async def test_default_and_explicit_off_have_identical_prompt_and_plain_answer_b
 
 @pytest.mark.asyncio
 async def test_feedback_only_does_not_parse_envelope_or_request_model_plan(tmp_path,monkeypatch):
-    import duel.brain_bridge as module
+    from lab_experimental_imports import bridge as module
     monkeypatch.setattr(module,"parse_decision_envelope",lambda _:pytest.fail("feedback-only must keep answer protocol"))
     bridge,prompts=factory(tmp_path,["1","2"],decision_feedback_enabled=True,decision_plan_enabled=False)
     await tick(bridge,idle("1"),board());await tick(bridge,idle("2"),board())

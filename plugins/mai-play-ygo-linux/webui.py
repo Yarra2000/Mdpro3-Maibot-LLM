@@ -43,6 +43,7 @@ from .duel.deckpool import list_numbering_key
 from .duel.field_image import _archetype_guess
 from .duel.fieldstate import MONSTER_ZONE, SPELL_ZONES
 from .train.analysis import tail_lines
+from .train.lab_ui import LAB_STYLE, LAB_SCRIPT, render_lab_html
 
 # ---------------------------------------------------------------------------
 # 常量
@@ -577,6 +578,9 @@ class _PanelHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if path == "/api/lab" or path.startswith("/api/lab/"):
+                self._lab_request(path, query={k: v[0] for k, v in parse_qs(parsed.query).items()})
+                return
             if path == "/":
                 self._send_html(_app_page())
                 return
@@ -626,6 +630,37 @@ class _PanelHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802  标准库命名
         path = unquote(urlparse(self.path).path)
+        if path == "/api/lab" or path.startswith("/api/lab/"):
+            # Authenticate before reading a large upload. A custom header requires
+            # a same-origin request; the panel deliberately enables no CORS.
+            if not self._authorized():
+                self._send_json({"ok": False, "error": "请先登录面板"}, status=401)
+                return
+            if self.headers.get("X-YGO-Lab") != "1":
+                self._send_json({"ok": False, "error": "请从训练与测试页面操作"}, status=403)
+                return
+            try:
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal() or self.headers.get("Transfer-Encoding"):
+                    raise ValueError
+                length = int(lengths[0])
+                if not 0 < length <= 12 * 1024 * 1024:
+                    self._send_json({"ok": False, "error": "请求体超过限制"}, status=413)
+                    return
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    raise ValueError
+                self.connection.settimeout(15)
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError
+                body = json.loads(raw.decode("utf-8"), parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+                if not isinstance(body, dict):
+                    raise ValueError
+            except (ValueError, UnicodeError, OSError):
+                self._send_json({"ok": False, "error": "请求必须为有效 JSON 对象"}, status=400)
+                return
+            self._lab_request(path, body=body)
+            return
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length).decode("utf-8", errors="replace") if length else ""
 
@@ -669,6 +704,21 @@ class _PanelHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         self._send_html(_login_page(error="密钥不正确"), status=401)
+
+    def _lab_request(self, path, *, body=None, query=None):
+        lab = getattr(self.server.panel.plugin, "_decision_lab", None)
+        if lab is None:
+            self._send_json({"ok": False, "error": "训练测试页尚未就绪，请稍后刷新"}, status=503)
+            return
+        try:
+            result = lab.get(path, query or {}) if body is None else lab.post(path, body)
+            self._send_json(result)
+        except (ValueError, KeyError) as exc:
+            # Validators use fixed messages, never raw provider responses.
+            message = str(exc) if isinstance(exc, ValueError) else "样本不存在或参数不完整"
+            self._send_json({"ok": False, "error": message[:250]}, status=400)
+        except Exception:
+            self._send_json({"ok": False, "error": "训练测试操作失败，请稍后重试或检查服务日志"}, status=500)
 
     def _post_training_start(self, body: Dict[str, Any]) -> Dict[str, Any]:
         """起一个训练任务（参数按种类取，多余的一律忽略）。"""
@@ -2179,6 +2229,7 @@ function tab(name){
                   decks:["卡组","内置/投稿卡组、随机池；公共服开局自动洗牌；点卡片看详情"],
                   duel:["对局监控","本插件房间的实时牌桌；公共服看服务器与房间密码"],
                   training:["训练台","训练默认关闭；开启后可做卡组互打 / 写脚本 / 迭代 / 复盘"],
+                  lab:["训练与测试","导入对局、人工标注、导出样本和模型对照；测试不会自动上线"],
                   logs:["日志","宿主日志；可按级别与关键词过滤，只读"]};
   const pair = titles[name] || ["面板",""];
   $("page-title").textContent = pair[0]; $("page-sub").textContent = pair[1];
@@ -2186,6 +2237,7 @@ function tab(name){
   if (name === "decks") loadDecks();
   if (name === "duel") { loadDuel(); startDuelLive(); }
   if (name === "training") loadTraining();
+  if (name === "lab") loadLab(); else stopLabPolling();
   if (name === "logs") loadLogs();
   if (name !== "duel" && DUEL_TIMER) { clearInterval(DUEL_TIMER); DUEL_TIMER = null; }
 }
@@ -3018,7 +3070,7 @@ def _app_page() -> str:
 
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>麦麦玩游戏王 · 控制面板</title><style>{_STYLE}</style></head>
+<title>麦麦玩游戏王 · 控制面板</title><style>{_STYLE}{LAB_STYLE}</style></head>
 <body>
 <div class="shell">
   <aside class="side">
@@ -3030,7 +3082,8 @@ def _app_page() -> str:
       <div class="navlink active" data-tab="overview"><svg class="i" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg>总览</div>
       <div class="navlink" data-tab="decks"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="15" rx="2.2"/><path d="M8 3h10a2 2 0 0 1 2 2v13"/><path d="M7.5 11h4"/></svg>卡组</div>
       <div class="navlink" data-tab="duel"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 18h16"/><rect x="5" y="8" width="6" height="8" rx="1.5"/><rect x="13" y="8" width="6" height="8" rx="1.5"/></svg>对局</div>
-      <div class="navlink" data-tab="training"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v3M6.5 5.5l2 2M17.5 5.5l-2 2"/><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M9 15h6"/></svg>训练台</div>
+      <div class="navlink" data-tab="lab"><svg class="i" viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>训练与测试</div>
+      <div class="navlink" data-tab="training"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v3M6.5 5.5l2 2M17.5 5.5l-2 2"/><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M9 15h6"/></svg>脚本训练台</div>
       <div class="navlink" data-tab="logs"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>日志</div>
     </nav>
     <div class="foot">面板只监听本机。<br><a id="side-url" href="http://127.0.0.1:17911">载入中…</a></div>
@@ -3136,6 +3189,7 @@ def _app_page() -> str:
         <div id="training-run-detail"></div>
       </section>
 
+      {render_lab_html()}
       <section class="view" id="view-logs">
         <div class="faint" style="font-size:12px;line-height:1.75;margin-bottom:12px">
           这里是宿主运行日志（不是对局录像）。排查出牌问题可以搜
@@ -3169,5 +3223,5 @@ def _app_page() -> str:
   <div class="bd" id="sheet-body"></div>
 </aside>
 <div class="toasts" id="toasts"></div>
-<script>{_SCRIPT}</script>
+<script>{LAB_SCRIPT}</script><script>{_SCRIPT}</script>
 </body></html>"""

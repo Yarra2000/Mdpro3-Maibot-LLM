@@ -7,6 +7,8 @@ must make at most ONE provider request, use the supplied frozen question, and
 report the original normalized ``raw_answer`` separately from the submitted
 ``effective_answer``. It must not insert an expert-written plan. The candidate
 must obtain memory from its actual preceding Bridge decisions and receipts.
+Production decisions use ``duel.brain_bridge``. A lab candidate uses the isolated
+``train.experimental_brain_bridge``; do not enable experiments in live rooms.
 
 A suite contains eight recorded episodes, each with three questions. Only a
 verified effective answer permits replaying the next recorded question. Other
