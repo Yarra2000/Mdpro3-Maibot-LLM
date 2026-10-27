@@ -49,9 +49,13 @@ class OcgCatalog:
         return json.loads(row[0]) if row else default
 
     def save(self, key: str, value: Any) -> None:
+        self.save_many({key: value})
+
+    def save_many(self, values: dict[str, Any]) -> None:
+        """Publish related preferences together, or keep the previous snapshot."""
+        rows = [(key, json.dumps(value, ensure_ascii=False)) for key, value in values.items()]
         with closing(self._state()) as connection, connection:
-            connection.execute("INSERT OR REPLACE INTO state VALUES (?, ?)",
-                               (key, json.dumps(value, ensure_ascii=False)))
+            connection.executemany("INSERT OR REPLACE INTO state VALUES (?, ?)", rows)
 
     def terms(self, keyword: str) -> list[str]:
         exact = [x["name"] for x in self.aliases

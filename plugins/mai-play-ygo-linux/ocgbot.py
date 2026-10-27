@@ -48,7 +48,7 @@ HELP = (
     "猜卡按当前会话和玩家隔离，三次机会，超时自动揭晓。\n"
     "/查卡价 <关键词> [页码]；/查询饼图\n"
     "/禁卡表 [卡名/卡号]；/卡组查卡 <卡组列表编号> [卡名]\n"
-    "/卡池状态；管理员 /更新卡池；默认每 12 小时自动同步新卡资料\n"
+    "/卡池状态；/禁卡表状态；管理员 /更新卡池；默认每 12 小时自动同步资料卡池和查卡禁限标记\n"
     "管理员：/抽卡功能 on|off、/猜卡功能 on|off、/抽卡cd <秒>、/猜卡cd <秒>、/更新禁卡表\n"
     "抽卡开关和 CD 按会话保存；每日卡运为娱乐，同一玩家北京时间当天结果固定。\n"
     "查卡、卡图和卡组查卡共用打牌插件的卡库、卡图与卡组池。/打牌帮助 查看开房命令。"
@@ -62,6 +62,8 @@ class OcgConfig(PluginConfigBase):
 
     enabled: bool = Field(default=True, description="启用 OCG 查卡、抽卡、卡运和猜卡")
     legacy_qq: bool = Field(default=True, description="使用上游原版 QQ 指令、交互与图片样式")
+    banlist_auto_update: bool = Field(default=True, description="后台自动更新原版查卡显示的禁限标记")
+    banlist_interval_hours: int = Field(default=12, ge=1, le=168, description="禁限标记自动检查间隔（小时）")
     static_path: str = Field(default="", description="原版 static 资源目录；留空使用默认原版资源和数据目录缓存")
     use_web_pic: bool = Field(default=False, description="原版 USE_WEB_PIC：缺少整卡图片时在线补齐")
     random_cd: int = Field(default=10, ge=0, le=86400, description="默认抽卡冷却秒数")
@@ -580,7 +582,7 @@ class OcgBotTools:
             logger.warning("Unable to render metagame pie; text retained", exc_info=True)
         return False
 
-    @Command("ygo_cmd_ocg_admin", description="设置会话抽卡/猜卡开关和冷却，或下载禁限表参考副本", permission="operator",
+    @Command("ygo_cmd_ocg_admin", description="设置会话抽卡/猜卡开关和冷却，或立即更新查卡禁限标记", permission="operator", timeout_ms=120000,
              pattern=r"^\s*/?(?:(?:抽卡功能|猜卡功能|抽卡cd|猜卡cd)\s+\S+|更新禁卡表)\s*$")
     async def cmd_ocg_admin(self, text: str = "", stream_id: str = "", **kwargs: Any) -> tuple[bool, str, int]:
         if self.config.ocg.legacy_qq and self.config.ocg.enabled:

@@ -29,6 +29,7 @@ from .help_text import HELP_TEXT
 from .message import Message, MessageSegment, sdk_segments
 from .query import LegacyQuery, result
 from .knowledge import CardKnowledgeTools
+from .banlist import BanlistUpdateTools
 
 
 logger=logging.getLogger("mai-play-ygo.ocg-original")
@@ -63,7 +64,7 @@ class OriginalGuess:
     generation: int
 
 
-class LegacyQQTools(CardKnowledgeTools):
+class LegacyQQTools(CardKnowledgeTools, BanlistUpdateTools):
     async def _legacy_admin_allowed(self,user,group_id="",platform="qq"):
         """Use host operators or query the adapter; chat text never supplies a role."""
         if not user or platform.lower()!='qq':return False
@@ -427,27 +428,8 @@ class LegacyQQTools(CardKnowledgeTools):
         if command=='更新禁卡表':
             await self._legacy_send('欧尼酱，正在从官网下载禁卡表',stream)
             try:
-                base=self._endpoint()
-                def fetch_limits():
-                    raw=guarded_request(base+'limits.json',timeout=self.config.wiki.timeout,max_bytes=2*1024*1024)
-                    current=json.loads(raw)['ja']
-                    requested={str(cid):status for field,status in (('forbidden','禁'),('limited','限'),('semi_limited','准限'))
-                               for cid in current[field]}
-                    if not requested:raise ValueError('Empty banlist')
-                    records=[];cids=list(requested)
-                    for offset in range(0,len(cids),100):
-                        chunk=cids[offset:offset+100]
-                        response=guarded_request(base+'cardset',data=json.dumps({'cids':[int(cid) for cid in chunk]}).encode(),
-                            headers={'Content-Type':'application/json'},method='POST',timeout=self.config.wiki.timeout,max_bytes=2*1024*1024)
-                        mapped=json.loads(response)
-                        for cid in chunk:
-                            row=mapped[cid];name=row.get('text',{}).get('name') or row.get('cn_name')
-                            if not name or not row.get('id'):raise ValueError('Incomplete banlist mapping')
-                            records.append({'card_id':row['id'],'name':name,'status':requested[cid]})
-                    return records
-                records=await asyncio.to_thread(fetch_limits)
-                catalog.save('legacy:forbidden',records)
-                await self._legacy_send('禁卡表更新成功~',stream)
+                result=await self._request_banlist_update()
+                await self._legacy_send('禁卡表更新成功~' if result['success'] else '咿呀？查询失败了呢',stream)
             except Exception:
                 logger.exception('Original banlist refresh failed; previous data retained')
                 await self._legacy_send('咿呀？查询失败了呢',stream)
@@ -560,6 +542,9 @@ class LegacyQQTools(CardKnowledgeTools):
         normalized=text.removeprefix('/')
         key=(stream,user);group=bool(group_info or kwargs.get('group_id'))
         try:
+            if normalized=='禁卡表状态':
+                await self.cmd_banlist_status(stream_id=stream)
+                return {'action':'abort'}
             if any(normalized.lower().startswith(cmd.lower()) for cmd in ADMIN_COMMANDS):
                 group_id=str(group_info.get('group_id') or kwargs.get('group_id') or '')
                 if await self._legacy_admin_allowed(user,group_id,platform):await self._legacy_admin(text,stream)

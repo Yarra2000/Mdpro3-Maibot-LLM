@@ -100,6 +100,7 @@ from .ocg_legacy.plugin import LegacyQQTools
 from .duel_request import DuelRequestTools, START_COMMAND
 from .deck_files import DeckFileTools
 from .duel_coaching import DuelCoachingTools
+from .study_api import DailyStudyAPI
 from .qq_replay import ReplayLearningConfig, ReplayLearningTools
 from .duel.session import (
     OUTCOME_ABORTED,
@@ -971,7 +972,7 @@ class ActiveRoom:
         """
 
 
-class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
+class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQTools, DailyDuelTools, ReplayLearningTools, CardPoolTools, OcgBotTools, YugiohWikiTools, MaiBotPlugin):
     """麦麦玩游戏王：对局管家、录像学习、百科与 OCG 卡查/小游戏。
 
     OCG 层扩展百科检索的离线查询与分页；混入类的组件均由 `dir(instance)`
@@ -1074,6 +1075,7 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
         self._restart_webui()
 
         await self._restart_card_pool_updates()
+        await self._restart_banlist_updates()
 
     # ------------------------------------------------------------------ 面板与训练功能
 
@@ -1507,6 +1509,7 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
         self._reset_duel_requests()
         self._unloading = True
         await self._stop_card_pool_updates()
+        await self._stop_banlist_updates()
         await self._ocg_shutdown()
         # ⚠ 这里原来还要收尾一批后台东西：`_background_tasks`（写展开流程的任务）、
         # `_training_task` / `_optimize_task`（训练·优化子进程）、`_invite_task`（约战循环）、
@@ -1583,6 +1586,7 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
             return
         self._reset_duel_requests()
         await self._stop_card_pool_updates()
+        await self._stop_banlist_updates()
         await self._ocg_shutdown()
         # 卡库换实例时**房间在打就不能关旧的那个**（见 `_swap_card_db`）
         self._swap_card_db(CardDatabase(self._resolve_cards_cdb()))
@@ -1600,6 +1604,7 @@ class MaiPlayYgo(DuelCoachingTools, DeckFileTools, DuelRequestTools, LegacyQQToo
         self._log_effective_config()
 
         await self._restart_card_pool_updates()
+        await self._restart_banlist_updates()
 
     def _swap_card_db(self, fresh: CardDatabase) -> None:
         """换掉卡库实例（配置热更新走这里）。
