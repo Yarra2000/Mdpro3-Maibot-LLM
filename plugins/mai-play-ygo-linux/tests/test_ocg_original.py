@@ -267,7 +267,7 @@ async def test_price_and_pie_use_original_image_renderers(visual,monkeypatch):
 
 async def test_banlist_refresh_keeps_original_success_text_and_updates_display(original,monkeypatch):
     instance,ctx=original
-    module=child(instance,'plugin')
+    module=child(instance,'banlist')  # 1.2.39 shares downloads with the background coordinator.
     def request(url,**kwargs):
         if url.endswith('limits.json'):
             return json.dumps({'ja':{'forbidden':{'4007':'青眼の白龍'},'limited':{},'semi_limited':{}}}).encode()

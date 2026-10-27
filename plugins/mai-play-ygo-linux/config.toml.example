@@ -88,6 +88,9 @@ decision_api_base_url = ""  # 例如 https://api.example.com/v1；自动追加 /
 decision_api_key = ""  # 在服务器本地填写；不要将真实密钥提交到 Git
 decision_api_model = ""  # 供应商模型 ID，不是 utils 等宿主任务名
 decision_api_extra_body = "{}"  # 可选 JSON 对象，按供应商要求设置关闭思考等参数
+# 本局决策记忆实验：先做开关对照，确认提升后才在新对局启用；不训练模型。
+decision_feedback_enabled = false  # 上步模型原选、保护改选与客户端回执；提交不等于结算
+decision_plan_enabled = false      # 有界短计划随动作同次生成，仍受当前合法候选与核心保护约束
 decision_style = "aggressive"  # 决策档位：conservative / normal / aggressive（也认 保守/平常/激进）；只改提示词，不用重编译 exe
 training_model = ""  # 【训练功能】读卡文推 combo、写脚本、复盘、写结论用哪只。⚠ 要填**不思考**的（在 model_config.toml 里把 thinking 关掉）：宿主对插件的单次模型调用有 30 秒硬超时（cap.call），会思考的模型光"想"就超时；留空＝跟 utils 走
 training_timeout_ms = 25000  # 【训练功能】单次等模型的上限（毫秒）。**给不大**：宿主那侧 30 秒就断（cap.call），给 120000 也无效；给 25 秒是为了让失败由插件先发现，并在记录里说清"是模型太慢、该换哪只"

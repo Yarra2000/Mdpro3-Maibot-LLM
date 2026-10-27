@@ -33,7 +33,8 @@ from .cards import CardDatabase, CardDatabaseError, format_static_identity
 from .board_state import CONTEXT_KEYS, parse_board_state
 from .combo_knowledge import ComboKnowledge
 from .deck_preview import DeckPreview
-from .decision_audit import DecisionJournal, execution_report
+from .decision_audit import DecisionJournal, execution_report, capture_trace_anchor, live_execution_report
+from .decision_memory import DecisionMemory, parse_decision_envelope
 from .combo_routes import ComboRouteEngine, legal_actions
 from .ladys_planner import LadysPlanner
 from .ladys_guard import guard_ladys_answer
@@ -293,6 +294,8 @@ class BrainBridge:
         coaching_provider: Optional[Callable] = None,
         route_engine_enabled: bool = True,
         protect_core_monsters: bool = True,
+        decision_feedback_enabled: bool = False,
+        decision_plan_enabled: bool = False,
     ) -> None:
         self._prefix = Path(prefix)
         self._deck_preview = deck_preview
@@ -318,6 +321,11 @@ class BrainBridge:
         self._ladys_planner = LadysPlanner(card_db) if route_engine_enabled and combo_knowledge is not None and card_db is not None else None
         self._ladys_evidence = {}
         self._protect_core_monsters = bool(protect_core_monsters)
+        self._decision_memory = DecisionMemory(feedback_enabled=decision_feedback_enabled,
+                                               plan_enabled=decision_plan_enabled)
+        self._memory_enabled = bool(decision_feedback_enabled or decision_plan_enabled)
+        self._decision_plan_enabled = bool(decision_plan_enabled)
+        self._memory_trace_anchor = None
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -420,6 +428,7 @@ class BrainBridge:
         # 受理：**先记指纹再干活**，避免问答期间反复读到同一个问题而重复发问
         self._last_key = key
         self._coaching_ids = ()
+        self._memory_trace_anchor = None
 
         kind = question["kind"]
         self._stats.asked += 1
@@ -539,12 +548,42 @@ class BrainBridge:
                     self._logger.warning("读取场景教训失败，本步使用当前资料继续")
         if ladys_context:
             prompt = ladys_context + "\n\n" + prompt
+        if self._memory_enabled:
+            previous = self._history[-1] if self._history else None
+            receipts = live_execution_report(self._prefix, previous) if previous else None
+            memory_context = self._decision_memory.render(question, state, self._history[-1:], receipts)
+            if memory_context:
+                prompt = memory_context + "\n\n" + prompt
+            if self._decision_plan_enabled and state is not None:
+                step_contract = ''
+                if kind == 'select_card' and str(question.get('max', '')) == '1':
+                    step_contract = (
+                        '【本次操作边界】这次选卡最多只能选一张；answer只能填写一个当前候选序号，'
+                        '不能用逗号合并后续素材。即使完整召唤需要两张素材，本题也只选当前这一张；'
+                        '下一张的意图只放进plan.next_step，等内核下次提问再选择。\n')
+                prompt = (
+                    '【本步答复格式：动作＋可选短计划】\n'
+                    + step_contract
+                    +
+                    '仍只回答当前问题一次；后文“只回序号/原格式”指answer字段的内容，'
+                    '外层可用JSON：{"answer":"当前题合法答案","plan":{"goal":"目标",'
+                    '"preserve":["保留的资源"],"next_step":"后续意图","abandon_if":"何时重算"}}。\n'
+                    '只写简短行动计划，不写分析过程；计划中文总字数不超过80，最多保留3项资源。'
+                    '当前资源支持连续展开时更新计划；操作细节可省略plan沿用旧计划；'
+                    '计划失效或无法确认时用plan:null清除。纯原格式答案仍兼容。'
+                    '计划不代表执行结果，不能创造动作、隐藏信息或沿用旧候选序号；'
+                    '上步被改选、干扰、资源变化后先重算，当前局面与候选始终优先。\n\n' + prompt)
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        # Capture after context construction, immediately before generation. The
+        # engine normally finishes its question trace during prompt construction;
+        # a late/reused emission still fails closed in the receipt reader.
+        self._memory_trace_anchor = capture_trace_anchor(self._prefix) if self._memory_enabled else None
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
                              combo_recipe_ids=list(recipe_ids),
                              ladys_plan=dict(self._ladys_evidence),
                              coaching_ids=list(self._coaching_ids),
+                             decision_memory=self._decision_memory.evidence() if self._memory_enabled else None,
                              snapshot_digest=state.digest if state is not None else '')
         answer = self._cache.get(digest) if self._cache_size else None
         if answer is not None:
@@ -634,24 +673,34 @@ class BrainBridge:
                 self._disable_route_engine(exc)
         return dict(self._route_error) if self._route_error else None
 
-    def _record_failure(self, question, status):
+    def _record_failure(self, question, status, *, raw=None, plan_error=""):
         ordinal = self._stats.asked or len(self._history) + 1
+        if self._memory_enabled:
+            self._decision_memory.record(question, None, None, status=status)
         self._history.append({"decision_id": f"D{ordinal}", "decision_ordinal": ordinal,
                               "kind": question.get("kind", "unknown"), "question": dict(question),
                               "answer": None, "status": status, "created_at": time.time(),
                               "coaching_ids": list(self._coaching_ids),
+                              "memory_trace_anchor": self._memory_trace_anchor,
+                              "decision_memory": self._decision_memory.evidence() if self._memory_enabled else None,
+                              "model_raw_response": str(raw)[:8192] if raw is not None and self._memory_enabled else None,
+                              "model_plan_error": str(plan_error)[:100],
                               "combo_route": self._route_record(question, None, status)})
         self._journal.append('model_failed', question_id=question.get('id'),
                              kind=question.get('kind'), status=status, question=dict(question),
+                             model_raw_response=str(raw)[:8192] if raw is not None and self._memory_enabled else None,
+                             model_plan_error=str(plan_error)[:100],
                              coaching_ids=list(self._coaching_ids))
 
     def _write_answer(self, question: Mapping[str, str], raw: str, *, prompt: str, kind: str, recipe_ids: Sequence[str] = (), state_digest: str = "", lesson_ids: Sequence[int] = (), replay_ids: Sequence[int] = (), board=None) -> None:
         """把答复原子写到 ``<prefix>.a``；写不进去就当作没答（C# 会超时回退）。"""
 
-        answer = self._normalize_answer(kind, raw, question)
+        envelope = parse_decision_envelope(raw) if self._decision_plan_enabled else None
+        action_raw = envelope['answer'] if envelope is not None else raw
+        answer = self._normalize_answer(kind, action_raw, question)
         if answer is None:
             self._stats.failed += 1
-            self._record_failure(question, "invalid_answer")
+            self._record_failure(question, "invalid_answer", raw=raw, plan_error=envelope['error'] if envelope else '')
             if self._logger is not None:
                 self._logger.warning("决策层的答复不合语法，丢弃不写：%r", raw)
             return
@@ -686,9 +735,12 @@ class BrainBridge:
             return
 
         self._stats.answered += 1
+        memory = self._decision_memory.record(question, original_answer, answer, envelope=envelope,
+                                               board=board, guard=guard) if self._memory_enabled else None
         self._journal.append('model_answer_written', question_id=question['id'], kind=kind,
                              answer=answer, decision_id=f'D{self._stats.asked or len(self._history) + 1}',
                              model_original_answer=original_answer, resource_guard=guard,
+                             decision_memory=memory, model_plan_error=envelope['error'] if envelope else '',
                              combo_recipe_ids=list(recipe_ids), coaching_ids=list(self._coaching_ids))
         self._history.append(
             {
@@ -703,6 +755,10 @@ class BrainBridge:
                 "answer": answer,
                 "model_original_answer": original_answer,
                 "resource_guard": guard,
+                "model_raw_response": str(raw)[:8192] if self._memory_enabled else None,
+                "model_plan_error": envelope['error'] if envelope else '',
+                "decision_memory": memory,
+                "memory_trace_anchor": self._memory_trace_anchor,
                 "prompt": prompt,
                 "created_at": time.time(),
                 "combo_recipe_ids": list(recipe_ids),
