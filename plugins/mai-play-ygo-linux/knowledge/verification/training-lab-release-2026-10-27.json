@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "release": "1.2.40",
+  "date": "2026-10-27",
+  "feature": "existing WebUI decision training and evaluation lab",
+  "code_commit": "39f3a2755dc398b15e816622a658d6c81ef3d894",
+  "native_regression": {
+    "passed": true,
+    "returncode": 0,
+    "source_inventory_sha256": "88d88568b0f4fd598686292876de33db0e7d63a0cdf9a76a5bbfba28c8681092",
+    "source_files": 298,
+    "runtime_python_files": 83,
+    "tests": 1706,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 2,
+    "memory_tests": 153,
+    "manifest_valid": true,
+    "memory_disabled_by_default": true,
+    "network": "none",
+    "model_calls": 0,
+    "chat_messages_sent": 0,
+    "production_modified": false,
+    "failed_cases": []
+  },
+  "isolation": {
+    "network": "none",
+    "public_ports": false,
+    "exit_code": 0,
+    "production_drift": [],
+    "container_removed": true,
+    "image": "sha256:48aa391953f2fad7817e871261473efe34f53caad05e02156f9ffe695811e76c"
+  },
+  "additional_windows_validation": {
+    "ui_and_service_tests_passed": 17,
+    "symlink_checks_skipped": 2,
+    "private_real_journal_imported_questions": 52,
+    "private_real_journal_rejected": 0,
+    "browser_flow": "import record, select labeled sample, run fake two-arm comparison, render completed results and Beijing timestamps",
+    "paid_model_calls": 0
+  },
+  "deployment": {
+    "backup": "/MaiMBot/data/deployment-backups/xiaolan-training-lab-20261027T042147Z",
+    "version": "1.2.40",
+    "model_calls": 0,
+    "chat_messages_sent": 0,
+    "core_restarted": false,
+    "test_rooms_opened": 0,
+    "phase": "rooms_check",
+    "observed_version": "1.2.40",
+    "changed_config_fields": [
+      ".ocg.banlist_auto_update",
+      ".ocg.banlist_interval_hours"
+    ],
+    "host_added_existing_defaults": [
+      ".ocg.banlist_auto_update",
+      ".ocg.banlist_interval_hours"
+    ],
+    "status": "deployed",
+    "loaded": true,
+    "production_gameplay_unchanged": true,
+    "effective_config_unchanged": true,
+    "server_record_sources": 10,
+    "sample_count": 0,
+    "model": "deepseek-flash",
+    "panel_port": 17912
+  },
+  "scope": {
+    "runtime_files_changed": 13,
+    "live_duel_bridge_unchanged": true,
+    "live_audit_unchanged": true,
+    "experimental_memory": "train/experimental_* only; never enabled for live duels",
+    "card_database_unchanged": true,
+    "windbot_unchanged": true,
+    "training_dataset": "human labels; import does not train weights",
+    "maximum_requests_per_job": 32,
+    "approval": "explicit panel start with frozen samples and request estimate"
+  },
+  "notes": [
+    "Initial deployment checks rolled back automatically when the host materialized two existing banlist defaults; final release verified all effective config values remain identical.",
+    "Root filesystem was full during one test attempt. This task's temporary directories were moved to /data; final full regression ran on the data disk.",
+    "Two native skips are the local private recorded-journal fixture and Node UI behavior test; both passed separately on Windows."
+  ]
+}
