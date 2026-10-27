@@ -38,6 +38,8 @@ from .combo_routes import ComboRouteEngine, legal_actions
 from .ladys_planner import LadysPlanner
 from .ladys_guard import guard_ladys_answer
 from .spheres_guard import guard_spheres_answer, render_spheres_advice
+from .link_material_guard import guard_link_material_answer, render_link_material_advice
+from .trap_guard import guard_trap_answer, render_trap_advice
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -544,6 +546,12 @@ class BrainBridge:
             spheres_context = render_spheres_advice(question, state)
             if spheres_context:
                 prompt = spheres_context + "\n\n" + prompt
+            material_context = render_link_material_advice(question, state, prefix=self._prefix)
+            if material_context:
+                prompt = material_context + "\n\n" + prompt
+            trap_context = render_trap_advice(question, state)
+            if trap_context:
+                prompt = trap_context + "\n\n" + prompt
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
@@ -672,6 +680,16 @@ class BrainBridge:
                 guard = spheres_guard
             elif spheres_guard["skipped_reason"] not in {"disabled", "not_guarded_idle_action", "not_spheres_summon"}:
                 guard = {**guard, "spheres_guard": spheres_guard}
+        if not guard["changed"] and kind == "select_card" and question.get("hint") == "533":
+            material_guard = guard_link_material_answer(
+                question, board, answer, prefix=self._prefix,
+                enabled=self._protect_core_monsters and self._ladys_planner is not None)
+            guard = material_guard if material_guard["changed"] else {**guard, "link_material_guard": material_guard}
+        if not guard["changed"] and kind in {"idle_action", "chain_action"}:
+            trap_guard = guard_trap_answer(
+                question, board, answer,
+                enabled=self._protect_core_monsters and self._ladys_planner is not None)
+            guard = trap_guard if trap_guard["changed"] else {**guard, "trap_guard": trap_guard}
         # A guard may select only a current legal candidate. Keep cached model
         # output unchanged and apply protection anew against this exact question.
         guarded = self._normalize_answer(kind, guard["answer"], question)
@@ -729,7 +747,7 @@ class BrainBridge:
         )
         if self._logger is not None:
             if guard["changed"]:
-                self._logger.info("核心怪兽资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
+                self._logger.info("资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
 
