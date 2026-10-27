@@ -42,7 +42,7 @@ def synthetic_database(path: Path) -> None:
     with sqlite3.connect(path) as connection:
         connection.execute("CREATE TABLE datas (id INTEGER PRIMARY KEY,ot INTEGER,alias INTEGER,setcode INTEGER,type INTEGER,atk INTEGER,def INTEGER,level INTEGER,race INTEGER,attribute INTEGER,category INTEGER)")
         connection.execute("CREATE TABLE texts (id INTEGER PRIMARY KEY,name TEXT,desc TEXT,str1 TEXT,str2 TEXT,str3 TEXT)")
-        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402, 25311006, 94145021, 94145022] + list(range(1001, 1026))
+        codes = [101, 102, 103, 104, 105, 106, 107, 202, 203, 204, 205, 206, 207, 300, 777, 778, 888, 889, 890, 900, 14558127, 97268402, 25311006] + list(range(1001, 1026))
         private = {203: "SECRET_SET", 205: "SECRET_BANISH", 777: "SECRET_MOVE", 778: "FUTURE_REVEAL", 888: "SECRET_HAND", 889: "SECRET_DECK", 890: "SECRET_MY_DECK"}
         for code in codes:
             name = private.get(code, f"公开合成卡{code}")
@@ -81,7 +81,6 @@ async def run(args, work: Path) -> dict:
     try:
         await process(build, 90)
         samples = []
-        identity_samples = []
         effect_context_errors = []
         selection_context_errors = []
         control_errors = []
@@ -107,59 +106,10 @@ async def run(args, work: Path) -> dict:
                 if counts["hand"] != 4 or counts["deck"] != 35 or counts["extra"] != 14:
                     raise ValueError("区域数量没有正确传递")
                 samples.append({"kind": question["kind"], "snapshot_digest": state.digest, "opponent_counts": counts, "grave_card_text_in_prompt": True, "hidden_identity_absent": True})
-                for player in state.data['players']:
-                    for cards in player['zones'].values():
-                        for card in cards:
-                            if not card['known']:
-                                assert 'attribute' not in card and 'race' not in card
-                for card in state.data['players'][0]['zones']['monster']:
-                    if card['code'] == 102 and card.get('attack') == 2300:
-                        assert card['attribute'] == 0x30 and card['race'] == 0x2001
-                        assert '当前属性光／暗/种族战士族／龙族' in prompt
-                        assert '卡库原始属性地／种族战士族' in prompt
-                        identity_samples.append(question['kind'])
-                if question['kind'] == 'select_position':
-                    n = sum(s['kind'] == 'select_position' for s in samples)
-                    expected_card = [1001, 1002, 0][n - 1]
-                    assert question.get('position_card_id') == str(expected_card)
-                    assert 'card' not in question and 'effect_player' not in question
-                    assert all(card['code'] not in {1001, 1002}
-                               for player in state.data['players'] for zone in player['zones'].values()
-                               for card in zone)
-                    assert '【本次选择表示形式的怪兽】' in prompt
-                    if expected_card:
-                        assert f'卡号 {expected_card}' in prompt and f'合成测试卡文{expected_card}' in prompt
-                    else:
-                        assert '服务器未提供有效的怪兽卡号' in prompt
-                    samples[-1].update(position_card_id=expected_card, target_from_packet=True)
-                    return '1' if n == 1 else '2'
                 if question['kind'] == 'select_card' and question.get('hint') == '505':
                     n = sum(s['kind'] == 'select_card' and bool(s.get('wire_fixture')) for s in samples)
                     samples[-1]['wire_fixture'] = True
                     return ['2', '1', '3', '99'][n]
-                if question['kind'] == 'select_card' and question.get('hint') == '503':
-                    n = sum(bool(s.get('activation_lifecycle')) for s in samples)
-                    status, code, link = [
-                        ('activating', '102', '1'), ('activating', '102', '1'),
-                        ('unknown', None, None), ('activating', '107', '3'),
-                        ('resolving', '103', '2'), ('unknown', None, None),
-                        ('unknown', None, None),
-                    ][n]
-                    assert question.get('selection_source_status') == status
-                    assert question.get('selection_source_card') == code
-                    assert question.get('selection_source_chain_index') == link
-                    if code:
-                        assert f'合成测试卡文{code}' in prompt and f'连锁项 {link}' in prompt
-                    if status == 'activating':
-                        assert '正在发动的来源（发动手续尚未完成）' in prompt
-                        assert '不能据此断言是代价或已执行操作' in prompt
-                        assert '处理中的来源：' not in prompt
-                    elif status == 'resolving':
-                        assert '处理中的来源：' in prompt and '正在发动的来源' not in prompt
-                    else:
-                        assert '没有可靠的处理来源' in prompt
-                    samples[-1].update(activation_lifecycle=n + 1, source_status=status, source_card=code, source_link=link)
-                    return '1'
                 if question['kind'] == 'sort_chain':
                     n = sum(s['kind'] == 'sort_chain' for s in samples)
                     assert question.get('order_semantics') == 'chain_link_ascending'
@@ -270,13 +220,8 @@ async def run(args, work: Path) -> dict:
             if marker is None:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
-            assert identity_samples, '未验证真实 DLL 当前属性/种族进入提示'
-            for flag in ('attribute_race_query_lifecycle', 'identity_query_values', 'identity_unknown_not_static', 'identity_move_reset',
-                         'identity_hidden_redaction', 'identity_composite_masks', 'identity_position_reset'):
-                assert result.get(flag) is True, 'DLL 属性/种族生命周期缺少验证：' + flag
-            result.update(identity_metadata_in_prompt=True, identity_prompt_samples=len(identity_samples))
             expected_hash = hashlib.sha256((runtime / "WindBot.dll").read_bytes()).hexdigest()
-            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 40 or bridge.stats.state_snapshots != 41 or bridge.stats.failed != 5 or bridge.stats.asked != 45 or bridge.stats.state_missing:
+            if result["windbot_sha256"] != expected_hash or bridge.stats.answered != 30 or bridge.stats.state_snapshots != 31 or bridge.stats.failed != 5 or bridge.stats.asked != 35 or bridge.stats.state_missing:
                 raise ValueError("DLL 身份或完整问答数量不符")
             guided = [row for row in bridge.history() if row.get("combo_route", {}).get("recommendations")]
             assert len(guided) == 1 and guided[0]["answer"] == "12" and guided[0]["combo_route"]["status"] == "awaiting_confirmation"

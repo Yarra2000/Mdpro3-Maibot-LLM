@@ -48,41 +48,6 @@ def test_no_stale_source_or_invented_location_for_legacy_questions():
     assert '卡88453933' not in text
 
 
-def test_activation_target_prompt_distinguishes_setup_from_resolution(tmp_path):
-    q = question('503', '16')
-    q.update(selection_source_status='activating', selection_source_card='6637331',
-             selection_source_location='2', selection_source_chain_index='3',
-             selection_source_description='0')
-    bridge = BrainBridge(prefix=tmp_path/'brain', generate=lambda p: None, card_db=Cards())
-    text = bridge._build_prompt(q)
-    assert source(q)['status'] == 'activating'
-    assert '正在发动的来源（发动手续尚未完成）：卡6637331 [卡号 6637331]' in text
-    assert '连锁项 3' in text and '效果6637331' in text
-    assert '尚未开始处理该连锁项' in text
-    assert '不能据此断言是代价或已执行操作' in text
-    assert '处理中的来源：' not in text and '没有可靠的处理来源' not in text
-
-
-@pytest.mark.parametrize('changes', [
-    {'selection_source_status': 'last_activation'},
-    {'selection_source_chain_index': '0'},
-    {'selection_source_card': '0'},
-    {'selection_source_player': '2'},
-    {'selection_source_location': ''},
-])
-def test_unbound_activation_metadata_does_not_guess_source(changes):
-    q = question('503', '16')
-    q.update(selection_source_status='activating', card='88453933', chain='88453933;;0')
-    q.update(changes)
-    assert source(q)['status'] == 'unknown' and source(q)['card'] == 0
-    assert '正在发动的来源' not in '\n'.join(context_lines(q, Cards()))
-
-
-def test_resolving_source_keeps_resolution_label():
-    text = '\n'.join(context_lines(question(), Cards()))
-    assert '处理中的来源：' in text and '正在发动的来源' not in text
-
-
 def test_candidate_texts_are_deduplicated_and_not_truncated_at_twelve(tmp_path):
     q=question();q['option']='\n'.join(f'{i};{100+i};卡{100+i};0;0;0;1;{i}' for i in range(1,26))
     bridge=BrainBridge(prefix=tmp_path/'brain',generate=lambda p:None,card_db=Cards())

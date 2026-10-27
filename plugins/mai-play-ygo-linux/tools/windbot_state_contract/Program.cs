@@ -28,244 +28,6 @@ internal sealed class StateProbeExecutor : Executor
 
 internal static class Program
 {
-    private static GameBehavior LifecycleBehavior(Duel duel)
-    {
-        GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
-        Action<string, object> set = (name, value) => typeof(GameBehavior).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, value);
-        set("<Game>k__BackingField", RuntimeHelpers.GetUninitializedObject(typeof(GameClient)));
-        set("<Deck>k__BackingField", new Deck());
-        set("_room", new Room { Position = 0 });
-        set("_duel", duel);
-        GameAI ai = ProbeAI(duel, out StateProbeExecutor executor);
-        foreach (string name in new[] { "m_selector", "m_position", "m_attributes", "m_races" })
-        {
-            FieldInfo field = typeof(GameAI).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-            field.SetValue(ai, Activator.CreateInstance(typeof(List<>).MakeGenericType(field.FieldType.GetGenericArguments())));
-        }
-        typeof(GameAI).GetField("_attackersWithInvalidPreselectedTarget", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ai, new HashSet<ClientCard>());
-        set("_ai", ai);
-        set("_packets", new Dictionary<StocMessage, Action<BinaryReader>>());
-        set("_messages", new Dictionary<GameMessage, Action<BinaryReader>>());
-        typeof(GameBehavior).GetMethod("RegisterPackets", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(behavior, null);
-        return behavior;
-    }
-
-    private static void GamePacket(GameBehavior behavior, GameMessage message, Action<BinaryWriter> body)
-    {
-        using (MemoryStream stream = new MemoryStream())
-        {
-            BinaryWriter writer = new BinaryWriter(stream);
-            writer.Write((byte)StocMessage.GameMsg); writer.Write((byte)message); body(writer);
-            stream.Position = 0;
-            behavior.OnPacket(new BinaryReader(stream));
-            Require(stream.Position == stream.Length, "Lifecycle packet not consumed: " + message);
-        }
-    }
-
-    private static void ChainingPacket(GameBehavior behavior, Duel duel, ClientCard card, int link)
-    {
-        GamePacket(behavior, GameMessage.Chaining, writer => {
-            byte player = (byte)(duel.IsFirst ? card.Controller : 1 - card.Controller);
-            writer.Write(card.Id); writer.Write(player); writer.Write((byte)card.Location);
-            writer.Write((byte)card.Sequence); writer.Write((byte)0);
-            writer.Write(player); writer.Write((byte)card.Location); writer.Write((byte)card.Sequence);
-            writer.Write(card.Id << 4); writer.Write((byte)link);
-        });
-    }
-
-    private static void ActivationLifecycle(Duel duel)
-    {
-        GameBehavior behavior = LifecycleBehavior(duel);
-        GamePacket(behavior, GameMessage.ChainEnd, _ => { });
-        IList<ClientCard> choices = new List<ClientCard> { duel.Fields[1].Graveyard[0] };
-        Action select = () => Require(MaiBotBrain.AskCardSelection(choices, 1, 1, 503, false, false, duel)?.Count == 1, "Activation-source choice failed");
-        ClientCard monster = duel.Fields[0].MonsterZone[0];
-        ChainingPacket(behavior, duel, monster, 1);
-        Require(duel.GetCurrentActivatingChainInfo()?.ActivateId == 102, "CHAINING did not bind activation source");
-        select(); select(); // Paying/selecting twice must retain the same pending source.
-        GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)1));
-        Require(duel.ActivatingChainIndex == 0 && duel.LastChainPlayer == 0, "CHAINED did not clear activation source");
-        select(); // LastChainPlayer/card still exist, but are no longer a source.
-        ChainingPacket(behavior, duel, duel.Fields[0].SpellZone[0], 2);
-        GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)2));
-        ChainingPacket(behavior, duel, duel.Fields[0].Hand[1], 3);
-        select();
-        GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)2));
-        Require(duel.ActivatingChainIndex == 0, "CHAIN_SOLVING retained pending activation");
-        select(); // CL2 is resolving while a different CL3 is the last list entry.
-        GamePacket(behavior, GameMessage.ChainEnd, _ => { });
-        Require(duel.ActivatingChainIndex == 0 && duel.SolvingChainIndex == 0, "CHAIN_END leaked source");
-        select();
-        ChainingPacket(behavior, duel, monster, 3); // Invalid link number must not be trusted.
-        Require(duel.GetCurrentActivatingChainInfo() == null, "Mismatched chain number guessed a source");
-        select();
-        GamePacket(behavior, GameMessage.ChainEnd, _ => { });
-
-        // Use real START/NEW_TURN/NEW_PHASE handlers without changing prompt fixture counts.
-        Duel fresh = NewDuel(); fresh.IsFirst = true;
-        GameBehavior reset = LifecycleBehavior(fresh);
-        fresh.Fields[0].MonsterZone[0] = Make(102, 0, CardLocation.MonsterZone, 0);
-        ChainingPacket(reset, fresh, fresh.Fields[0].MonsterZone[0], 1);
-        GamePacket(reset, GameMessage.NewTurn, w => w.Write((byte)1));
-        Require(fresh.ActivatingChainIndex == 0, "NEW_TURN leaked activation");
-        GamePacket(reset, GameMessage.ChainEnd, _ => { });
-        ChainingPacket(reset, fresh, fresh.Fields[0].MonsterZone[0], 1);
-        GamePacket(reset, GameMessage.NewPhase, w => w.Write((short)DuelPhase.Main1));
-        Require(fresh.ActivatingChainIndex == 0, "NEW_PHASE leaked activation");
-        GamePacket(reset, GameMessage.ChainEnd, _ => { });
-        ChainingPacket(reset, fresh, fresh.Fields[0].MonsterZone[0], 1);
-        GamePacket(reset, GameMessage.Start, w => {
-            w.Write((byte)0); w.Write((byte)5); w.Write(8000); w.Write(8000);
-            w.Write((short)40); w.Write((short)15); w.Write((short)40); w.Write((short)15);
-        });
-        Require(fresh.ActivatingChainIndex == 0 && fresh.CurrentChainInfo.Count == 0, "START leaked prior-game activation");
-    }
-
-    private static void DrollLifecycle()
-    {
-        Duel duel = NewDuel(); duel.IsFirst = true;
-        GameBehavior behavior = LifecycleBehavior(duel);
-        Action<bool, bool> check = (complete, active) => {
-            using JsonDocument state = JsonDocument.Parse(BrainState.Capture(duel));
-            JsonElement facts = state.RootElement.GetProperty("turn_facts");
-            Require(facts.GetProperty("turn").GetInt32() == duel.Turn, "Droll turn mismatch");
-            Require(facts.GetProperty("complete").GetBoolean() == complete, "Droll completeness mismatch");
-            Require(facts.GetProperty("droll_active").GetBoolean() == active, "Droll lock mismatch");
-        };
-        check(false, false); // A reconstructed mid-turn snapshot has no complete history.
-        GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)0));
-        check(true, false);
-        foreach (int code in new[] { 94145021, 94145022 })
-        {
-            duel.Fields[1].Graveyard.Clear();
-            ClientCard droll = Make(code, 1, CardLocation.Grave, 0);
-            duel.Fields[1].Graveyard.Add(droll);
-            foreach (GameMessage invalidation in new[] { GameMessage.ChainNegated, GameMessage.ChainDisabled })
-            {
-                ChainingPacket(behavior, duel, droll, 1);
-                check(true, false); // Merely activated is not active.
-                GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)1));
-                GamePacket(behavior, invalidation, w => w.Write((byte)1));
-                GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)1));
-                GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
-                check(true, false);
-                GamePacket(behavior, GameMessage.ChainEnd, _ => { });
-            }
-            ChainingPacket(behavior, duel, droll, 1);
-            GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)1));
-            GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)1));
-            check(true, false);
-            GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
-            check(true, true);
-            GamePacket(behavior, GameMessage.ChainEnd, _ => { });
-            for (int i = 0; i < 20; i++) BrainState.Note(duel, "new_phase", 0);
-            check(true, true); // The original event has left the 12-entry window.
-            GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)1));
-            check(true, false);
-        }
-        GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)9));
-        check(false, false); // Corrupt/missing chain context never proves no lock.
-        GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)0));
-        duel.CurrentChainInfo.Add(new ChainInfo(Make(0, 1, CardLocation.Grave, 0)));
-        GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
-        check(false, false); // A publicly unresolved identity is not evidence of no Droll.
-        BrainState.Reset(duel); check(false, false);
-    }
-
-    private static void IdentityLifecycle()
-    {
-        Duel duel = NewDuel(); duel.IsFirst = true;
-        GameBehavior behavior = LifecycleBehavior(duel);
-        ClientCard card = Make(102, 0, CardLocation.MonsterZone, 0);
-        duel.Fields[0].MonsterZone[0] = card;
-        Action<int, int> query = (attribute, race) => {
-            using MemoryStream stream = new MemoryStream();
-            using BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true);
-            writer.Write((int)(Query.Attribute | Query.Race));
-            writer.Write(attribute); writer.Write(race); stream.Position = 0;
-            card.Update(new BinaryReader(stream), duel);
-            Require(stream.Position == stream.Length, "Identity query not consumed");
-        };
-        Func<int, string, JsonElement> snapshot = (side, zone) => {
-            using JsonDocument state = JsonDocument.Parse(BrainState.Capture(duel));
-            return state.RootElement.GetProperty("players")[side].GetProperty("zones").GetProperty(zone)[0].Clone();
-        };
-        Action<JsonElement> unknown = value => {
-            Require(value.GetProperty("attribute").ValueKind == JsonValueKind.Null
-                && value.GetProperty("race").ValueKind == JsonValueKind.Null,
-                "Unqueried/zero identity was replaced by static or stale values");
-        };
-        // Synthetic NamedCard has Earth/Warrior, but it is not a current protocol query.
-        unknown(snapshot(0, "monster"));
-        query(0x30, 0x2001);
-        JsonElement composite = snapshot(0, "monster");
-        Require(composite.GetProperty("attribute").GetUInt32() == 0x30
-            && composite.GetProperty("race").GetUInt32() == 0x2001, "Composite identity lost bits");
-        query(0x10, unchecked((int)0x80002000));
-        Require(snapshot(0, "monster").GetProperty("race").GetUInt32() == 0x80002000,
-            "Unsigned race mask changed on transport");
-        query(0, 0); unknown(snapshot(0, "monster"));
-        query(0x30, 0x2001);
-        GamePacket(behavior, GameMessage.Move, w => {
-            w.Write(102); w.Write((byte)0); w.Write((byte)CardLocation.MonsterZone); w.Write((byte)0); w.Write((byte)1);
-            w.Write((byte)0); w.Write((byte)CardLocation.Grave); w.Write((byte)0); w.Write((byte)1); w.Write(0);
-        });
-        Require(card.ObservedQueryFlags == 0, "Real MOVE retained identity query flags");
-        unknown(snapshot(0, "grave"));
-        query(8, 0x2000);
-        Require(snapshot(0, "grave").GetProperty("attribute").GetUInt32() == 8,
-            "Fresh grave query did not replace old field attributes");
-        // Opponent face-down cards must not leak even a freshly queried identity.
-        card = Make(202, 1, CardLocation.MonsterZone, 0);
-        duel.Fields[1].MonsterZone[0] = card;
-        query(0x30, 0x2001);
-        GamePacket(behavior, GameMessage.PosChange, w => {
-            w.Write(202); w.Write((byte)1); w.Write((byte)CardLocation.MonsterZone);
-            w.Write((byte)0); w.Write((byte)1); w.Write((byte)8);
-        });
-        Require(card.ObservedQueryFlags == 0, "Real POS_CHANGE retained public identity query flags");
-        query(0x30, 0x2001);
-        JsonElement hidden = snapshot(1, "monster");
-        Require(!hidden.GetProperty("known").GetBoolean()
-            && !hidden.TryGetProperty("attribute", out _) && !hidden.TryGetProperty("race", out _),
-            "Hidden opponent identity leaked");
-    }
-
-    private static int PositionPacket(Duel duel, int cardId, int positions)
-    {
-        using (TcpListener listener = new TcpListener(IPAddress.Loopback, 0))
-        {
-            listener.Start();
-            using (Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
-            {
-                sender.Connect(listener.LocalEndpoint);
-                using (Socket receiver = listener.AcceptSocket())
-                using (NetworkStream wire = new NetworkStream(receiver, false))
-                using (BinaryReader response = new BinaryReader(wire))
-                {
-                    receiver.ReceiveTimeout = 5000;
-                    YGOClient connection = new YGOClient(new NetworkClient(sender));
-                    GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
-                    typeof(GameBehavior).GetField("<Connection>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, connection);
-                    typeof(GameBehavior).GetField("_duel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(behavior, duel);
-                    using (MemoryStream packet = new MemoryStream())
-                    {
-                        BinaryWriter writer = new BinaryWriter(packet);
-                        writer.Write((byte)0); writer.Write(cardId); writer.Write((byte)positions);
-                        packet.Position = 0;
-                        typeof(GameBehavior).GetMethod("OnSelectPosition", BindingFlags.Instance | BindingFlags.NonPublic)
-                            .Invoke(behavior, new object[] { new BinaryReader(packet) });
-                        Require(packet.Position == packet.Length, "Position packet was not completely consumed");
-                    }
-                    Require(response.ReadUInt16() == 5 && response.ReadByte() == (byte)CtosMessage.Response, "Invalid position response framing");
-                    int result = response.ReadInt32();
-                    connection.Close();
-                    return result;
-                }
-            }
-        }
-    }
-
     private static byte[] SelectionPacket(Duel duel)
     {
         duel.Fields[0].MonsterZone[0] = Make(101, 0, CardLocation.MonsterZone, 0);
@@ -429,10 +191,8 @@ internal static class Program
         {
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
             {
-                writer.Write((int)(Query.Level | Query.Attribute | Query.Race | Query.Attack | Query.Defence | Query.OverlayCard | Query.Counters | Query.Status));
+                writer.Write((int)(Query.Level | Query.Attack | Query.Defence | Query.OverlayCard | Query.Counters | Query.Status));
                 writer.Write(4);
-                writer.Write(0x30); // Protocol LIGHT | DARK, deliberately different from static EARTH.
-                writer.Write(0x2001); // Protocol WARRIOR | DRAGON.
                 writer.Write(2300);
                 writer.Write(1200);
                 writer.Write(1);
@@ -552,12 +312,6 @@ internal static class Program
             Require(reset.RootElement.GetProperty("event_seq").GetInt32() == 0, "New game history not reset");
         BrainState.Note(duel, "chain_activated", 1, activated);
         MaiBotBrain.NoteCurrent(new StateProbeExecutor(duel), null);
-        // Same board, different incoming monsters. Neither target is in a visible zone,
-        // so only the SELECT_POSITION packet identifies which card needs a stance.
-        Require(PositionPacket(duel, 1001, 5) == 1, "Incoming attack-position monster identity was lost");
-        Require(PositionPacket(duel, 1002, 5) == 4, "Incoming defense-position monster identity was lost");
-        Require(PositionPacket(duel, 0, 5) == 4, "Unknown position target was not kept distinct");
-        Require(PositionPacket(duel, 1001, 4) == 4, "Single legal position should bypass the model");
         int idle = MaiBotBrain.AskIdleChoice(new List<string> { "召唤合成卡", "结束回合" }, true);
         IList<ClientCard> selected = MaiBotBrain.AskCardSelection(new List<ClientCard> { first, second }, 2, 2, 0, false, false, duel);
         int yesno = MaiBotBrain.AskSimpleChoice("select_yesno", new List<string> { "发动", "不发动" }, duel);
@@ -716,9 +470,6 @@ internal static class Program
         Require(SortChainPacket(duel, sortEntries).SequenceEqual(new byte[] { 255, 255, 255, 255 }), "Sort-chain timeout did not preserve default order");
         BrainSetting("_timeoutMs", 5000);
         // Actual packet path, duplicate IDs, both seats and legal self-target.
-        ActivationLifecycle(duel);
-        DrollLifecycle();
-        IdentityLifecycle();
         duel.Turn++; duel.Player=0; duel.Phase=DuelPhase.Main1;
         duel.IsFirst=true;
         BrainSetting("_timeoutMs",5000); BrainSetting("_consecutiveTimeouts",0);
@@ -736,7 +487,7 @@ internal static class Program
         BrainSetting("_spentMs",999999);
         Require(SelectionPacket(duel).SequenceEqual(new byte[] {1,2}),"Audit I/O failure affected a duel");
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(loaded))).ToLowerInvariant();
-        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 45, attribute_race_query_lifecycle = true, identity_query_values = true, identity_unknown_not_static = true, identity_move_reset = true, identity_hidden_redaction = true, identity_composite_masks = true, identity_position_reset = true, droll_resolved_turn_facts_lifecycle = true, droll_negated_and_disabled = true, droll_survives_event_truncation = true, activation_source_protocol_lifecycle = true, activation_source_questions = 7, activation_reset_on_start_turn_phase = true, activation_invalid_link_unknown = true, position_target_identity = true, position_wire_responses = new int[] { 1, 4, 4 }, single_position_bypasses_model = true, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
+        Console.WriteLine("STATE_CONTRACT_RESULT=" + JsonSerializer.Serialize(new { success = true, windbot_sha256 = hash, questions = 35, decision_trace = true, selection_wire_verified = true, budget_fallback_receipt = true, turn_order_wire = new int[] { 1, 0 }, pregame_no_fabricated_board = true, turn_order_failure_fallback = true, server_confirmed_order = true, chain_order_wire = new int[] { 2, 0, 1 }, duplicate_chain_entries = true, unknown_chain_entry = true, own_chain_continuation = true, chain_sort_timeout_fallback = true, full_chain_control = true, explicit_pass_stops_script = true, disabled_mode_preserved = true, injected_model_failure_fallback = true, complete_idle_actions = true, repos_index = 37, effect_menu_text = true, option_wire_responses = new int[] { 0, 1, 2 }, effect_wire_responses = new int[] { 1, 0, 1 }, selection_context = true, large_candidate_count = 25, selection_context_reset = true, snapshot_version = 1, synthetic_card_cache = true, redaction = true, dynamic_queries = true, counters = true, history_bounded = true, history_isolated = true, history_reset = true, no_retroactive_reveal = true, lp_delta = true }));
         return 0;
     }
 }

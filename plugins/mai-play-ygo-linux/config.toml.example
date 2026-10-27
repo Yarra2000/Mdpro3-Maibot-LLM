@@ -130,6 +130,8 @@ api_key = ""  # 面板密钥。留空＝按「环境变量 YGO_WEBUI_KEY → 自
 # 命令和 ygo_ocg 工具共用原版 QQ 样式与交互。
 enabled = true
 legacy_qq = true
+banlist_auto_update = true  # 后台更新查卡显示的禁限标记，不替换对局 lflist.conf。
+banlist_interval_hours = 12
 static_path = ""  # 留空使用原版默认资源；外部字体和卡运系列图缓存于数据目录。
 use_web_pic = false  # 与上游默认一致；需要在线补全整卡图时设 true。
 random_cd = 10
