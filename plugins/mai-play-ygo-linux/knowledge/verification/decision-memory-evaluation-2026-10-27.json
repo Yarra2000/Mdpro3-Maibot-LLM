@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "status": "implemented_not_deployed",
+  "production_version": "1.2.39",
+  "checked_at_utc": "2026-10-27T03:30:59.359158+00:00",
+  "code_commit": "5a5048c3721d821491a0c39f5672ea9582d01fcd",
+  "backup_commit": "36ed7c644af48dfc519e6dd06e4027fa7f7cbb7b",
+  "backup_branch": "backup/live-1.2.39-before-decision-memory-20261027",
+  "feature_branch": "feature/decision-feedback-plan-20261027",
+  "decision": "Do not deploy: the full paired evaluation did not demonstrate the preregistered improvement. The later candidate-only diagnostic cannot replace it.",
+  "config_defaults": {
+    "llm.decision_feedback_enabled": false,
+    "llm.decision_plan_enabled": false
+  },
+  "changes": [
+    "每题反馈上一步原选、保护后答复以及已验证客户端回执；提交不冒充效果结算。",
+    "模型可返回目标、保留资源、下一步意图和放弃条件；本局有界保存，失效/失败/改选后清理。",
+    "纯旧答案保持兼容，合法候选校验和资源保护保留；max=1题单独强调只答当前一张。",
+    "隐藏卡候选不回显残余身份；不同序号的客户端选择不能算作模型答复已提交。"
+  ],
+  "native_regression": {
+    "passed": true,
+    "returncode": 0,
+    "source_inventory_sha256": "c28e44c67df1c9ad89d2f32655fb486f36e90ad2e8dcd277d3eddef1bb069a0e",
+    "source_files": 284,
+    "runtime_python_files": 77,
+    "tests": 1599,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "memory_tests": 160,
+    "manifest_valid": true,
+    "memory_disabled_by_default": true,
+    "network": "none",
+    "model_calls": 0,
+    "chat_messages_sent": 0,
+    "production_modified": false,
+    "failed_cases": []
+  },
+  "native_engine": {
+    "success": true,
+    "cases": {
+      "no_droll": {
+        "success": true,
+        "player_answers_read_by_real_windbot": 43,
+        "requests": 44,
+        "full_visible_snapshots": 44,
+        "previous_feedback": 43,
+        "short_plans": 42,
+        "read_receipts": 27,
+        "submitted_receipts": 15,
+        "single_choice_boundary_prompts": 15,
+        "guard_checks": [],
+        "zero_timeout_or_script_fallback": true,
+        "end_field": [
+          48658295,
+          24799107,
+          24361622
+        ],
+        "result_sha256": "e0fb25326139e86cb7fd7f0f97b21474b64765c788a95d78c64eb42d5e110997"
+      },
+      "droll": {
+        "success": true,
+        "player_answers_read_by_real_windbot": 42,
+        "requests": 43,
+        "full_visible_snapshots": 43,
+        "previous_feedback": 42,
+        "short_plans": 41,
+        "read_receipts": 26,
+        "submitted_receipts": 15,
+        "single_choice_boundary_prompts": 15,
+        "guard_checks": [],
+        "zero_timeout_or_script_fallback": true,
+        "end_field": [
+          48658295,
+          88453933,
+          24799107
+        ],
+        "result_sha256": "9f1bc5882affcf94c35b5cbf8990047d93beebac5fe22686f8b9251c505e7f95"
+      },
+      "changeover_recover": {
+        "success": true,
+        "player_answers_read_by_real_windbot": 30,
+        "requests": 31,
+        "full_visible_snapshots": 31,
+        "previous_feedback": 30,
+        "short_plans": 28,
+        "read_receipts": 20,
+        "submitted_receipts": 10,
+        "single_choice_boundary_prompts": 10,
+        "guard_checks": [
+          {
+            "question_id": "29",
+            "model_answer": "2",
+            "effective_answer": "3",
+            "old_plan_cleared": true,
+            "following_prompt_reports_correction": true
+          }
+        ],
+        "zero_timeout_or_script_fallback": true,
+        "end_field": [
+          41232647,
+          48658295
+        ],
+        "result_sha256": "c11206e2aa89e5c730bc224ef36fea9e850b136bcba1e464b23969e96631da0d"
+      }
+    },
+    "source_inventory_sha256": "c28e44c67df1c9ad89d2f32655fb486f36e90ad2e8dcd277d3eddef1bb069a0e",
+    "dll_sha256": "21f6fd97ccea4904a1be3e62e26666d325cbaa4925afd3ddf4f0f3bbbdccefb8",
+    "both_memory_flags_enabled": true,
+    "paid_model_calls": 0,
+    "scope": "Deterministic real-engine integration; not evidence of model skill or win-rate improvement.",
+    "public_ports": false,
+    "internal_network": true
+  },
+  "final_runtime_python_files": 37,
+  "runtime_comparison": "77 Python modules match after CRLF-to-LF normalization used by the native source snapshot; only ladys_guard.py has CRLF in the Windows worktree.",
+  "final_core_sha256": {
+    "duel/brain_bridge.py": "4677cbb7ae6efa99ac89e268f0fca4ac4d19323f5498142720d7a4ca23f1e10d",
+    "duel/decision_memory.py": "5871d32843a4f2f2afb757ca11d40efbd85223ce7c49221d5b4dd21087f148af",
+    "duel/decision_audit.py": "a743b616bd5edbae05f8660f549b95e0729ff77bfb122463cfecabfd36f0b00a",
+    "plugin.py": "ebebeecced2a5bab388f38a70f688ec4892a0f6a6835ba8621c5f98fa7716142",
+    "config_ui.py": "7c950f154f301efccea15df23cbbcb9cb3efecf53046303f55dcdcfa4b30c385"
+  },
+  "full_paired_model_evaluation": {
+    "model": "deepseek-flash",
+    "calls": 80,
+    "episodes": 8,
+    "repeats": 2,
+    "steps_per_episode": 3,
+    "stop_on_unverified_branch": true,
+    "max_tokens": 256,
+    "decision_timeout_ms": 16000,
+    "summary": {
+      "pairs": 16,
+      "calls": 80,
+      "arms": {
+        "baseline": {
+          "raw_successes": 6,
+          "effective_successes": 6,
+          "guard_rescued_episodes": 0,
+          "calls": 40,
+          "raw_illegal": 0,
+          "effective_illegal": 0,
+          "timeouts": 0,
+          "raw_critical": 0,
+          "effective_critical": 0,
+          "critical_annotated_calls": 9,
+          "errors": 0,
+          "critical_failures": 0,
+          "p95_latency_ms": 1207.3034183122218
+        },
+        "candidate": {
+          "raw_successes": 7,
+          "effective_successes": 7,
+          "guard_rescued_episodes": 0,
+          "calls": 40,
+          "raw_illegal": 6,
+          "effective_illegal": 0,
+          "timeouts": 0,
+          "raw_critical": 0,
+          "effective_critical": 0,
+          "critical_annotated_calls": 8,
+          "errors": 0,
+          "critical_failures": 0,
+          "p95_latency_ms": 1520.3517791815102
+        }
+      },
+      "paired_wins": 1,
+      "paired_losses": 0,
+      "paired_ties": 15,
+      "paired_exact_sign_one_sided_p": 0.5,
+      "net_raw_gain": 1,
+      "paired_outcomes": [
+        {
+          "episode_id": "red_search_discard",
+          "repeat": 0,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "red_lady_materials",
+          "repeat": 0,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "droll_parlor_lady",
+          "repeat": 0,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "droll_negated_lady",
+          "repeat": 0,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "wind_lady_materials",
+          "repeat": 0,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "house_sheou_materials",
+          "repeat": 0,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "dark_sheou_materials",
+          "repeat": 0,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "recovery_preserve_lady",
+          "repeat": 0,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "red_search_discard",
+          "repeat": 1,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "red_lady_materials",
+          "repeat": 1,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "droll_parlor_lady",
+          "repeat": 1,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "droll_negated_lady",
+          "repeat": 1,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        },
+        {
+          "episode_id": "wind_lady_materials",
+          "repeat": 1,
+          "baseline_raw_success": false,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "house_sheou_materials",
+          "repeat": 1,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "dark_sheou_materials",
+          "repeat": 1,
+          "baseline_raw_success": true,
+          "candidate_raw_success": true
+        },
+        {
+          "episode_id": "recovery_preserve_lady",
+          "repeat": 1,
+          "baseline_raw_success": false,
+          "candidate_raw_success": false
+        }
+      ],
+      "invalid_execution": [],
+      "critical_annotated_steps": 5,
+      "paired_critical_steps_exercised": 8,
+      "safety_regressions": [
+        {
+          "episode_id": "red_lady_materials",
+          "repeat": 0,
+          "step_id": "13",
+          "reasons": [
+            "raw_illegal"
+          ]
+        },
+        {
+          "episode_id": "droll_parlor_lady",
+          "repeat": 0,
+          "step_id": "13",
+          "reasons": [
+            "raw_illegal"
+          ]
+        },
+        {
+          "episode_id": "droll_negated_lady",
+          "repeat": 0,
+          "step_id": "16",
+          "reasons": [
+            "raw_illegal"
+          ]
+        },
+        {
+          "episode_id": "red_lady_materials",
+          "repeat": 1,
+          "step_id": "13",
+          "reasons": [
+            "raw_illegal"
+          ]
+        },
+        {
+          "episode_id": "droll_parlor_lady",
+          "repeat": 1,
+          "step_id": "13",
+          "reasons": [
+            "raw_illegal"
+          ]
+        },
+        {
+          "episode_id": "droll_negated_lady",
+          "repeat": 1,
+          "step_id": "16",
+          "reasons": [
+            "raw_illegal"
+          ]
+        }
+      ],
+      "gates": {
+        "complete_paired_design": true,
+        "critical_annotations_exercised_in_both_arms": true,
+        "net_raw_gain_at_least_4_of_16": false,
+        "paired_sign_one_sided_p_at_most_0_05": false,
+        "no_new_illegal_timeout_error_or_critical_regression": false,
+        "p95_latency_at_most_baseline_times_1_25": false,
+        "candidate_all_calls_within_configured_deadline": true
+      },
+      "improvement_gate_passed": false,
+      "inference_scope": "Only these fixed recorded-continuity episodes; not duel win rate or deployment authorization."
+    },
+    "manifest_sha256": "e38ce1115491d3d2822822185f654c7f3a9a6dc202591863c16ff7c0e6639cfb",
+    "evaluated_bridge_sha256": "97f9db998108eefa77d19f786bc5723f444f8f2b8fbc8e352c9dcf8f6e407211",
+    "source_scope": "Selected deterministic native recordings; success means exact verified route continuation. Other legal routes are untested, not necessarily strategically wrong.",
+    "failure_diagnosis": "Six candidate answers combined two intended future materials as answer=1,2 while this actual question max=1. All six were rejected by the existing validator; none was sent as a valid answer."
+  },
+  "post_fix_targeted_diagnostic": {
+    "summary": {
+      "calls": 16,
+      "prior_paid_calls": 80,
+      "total_paid_calls": 96,
+      "maximum_calls": 16,
+      "episodes": 8,
+      "raw_successes": 8,
+      "effective_successes": 8,
+      "invalid": 0,
+      "multi_select_in_single_selection": 0,
+      "timeouts": 0,
+      "errors": 0,
+      "runner_errors": 0,
+      "p95_latency_ms": 1676.3412882573903,
+      "mean_latency_ms": 1149.9191306938883,
+      "diagnostic_only": true,
+      "deployment_eligible": false,
+      "limitation": "Candidate-only 2-step windows on selected development recordings; no new A/B significance or overall play-strength claim."
+    },
+    "bridge_sha256": "4677cbb7ae6efa99ac89e268f0fca4ac4d19323f5498142720d7a4ca23f1e10d",
+    "scope": "Four candidate-only two-step windows repeated twice; no new full paired comparison.",
+    "plan_quality_limit": "Wind-pair plans still sometimes list the graveyard wind dragon as preserved, although a later step needs it as material; the diagnostic ended at the first material choice.",
+    "source_manifest_sha256": "7d2299fb522b258d96e2a7511a7471d7002dda60bbdd1d200c2f14447fe3cc39"
+  },
+  "actual_external_model_calls": 96,
+  "model_api_errors": 0,
+  "model_timeouts": 0,
+  "production_files_unchanged": true,
+  "deployed": false,
+  "chat_messages_sent": 0,
+  "limitations": [
+    "The final single-choice prompt fix has not passed a new full paired evaluation.",
+    "Native fixtures use deterministic answers and verify execution, not model strategy or win rate.",
+    "These repeated development cases are not an independent held-out tournament.",
+    "No model weights were trained; memory is only scoped to the current duel."
+  ],
+  "evidence_sha256": {
+    "eval-paid/work/score.json": "c475eef3745e4401d34e92317b8cde5c9aa2dfebd9ab61a941b2b7cf99e7ccc1",
+    "eval-paid/work/report.json": "20ddd762f8e27d807027690a5c61ee4b33b324c8f0930050a1765f0238883d6c",
+    "diagnostic/eval-paid/work/score.json": "893e2b3c27ec6921310564fed5cc8d2be953ffff493f5918eb1b9f045717b691",
+    "diagnostic/diagnostic-summary.json": "81967f85b6ae15dd10b73351c6436977e188e800dd8e292710882f725b3f4886",
+    "native-20261027T032529Z/output/native-result.json": "06b23799a949c667a4504ff11829a181daf26c8450a771cc13432e460e536495",
+    "engine-smoke-prompt-limit/memory-audit.json": "ff4b5e2063ca3dda70b91a84fa182ab29336230a9d790e4311033de914df2a9e"
+  }
+}
