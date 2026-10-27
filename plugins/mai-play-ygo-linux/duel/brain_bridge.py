@@ -37,6 +37,7 @@ from .decision_audit import DecisionJournal, execution_report
 from .combo_routes import ComboRouteEngine, legal_actions
 from .ladys_planner import LadysPlanner
 from .ladys_guard import guard_ladys_answer
+from .spheres_guard import guard_spheres_answer, render_spheres_advice
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -539,6 +540,10 @@ class BrainBridge:
                     self._logger.warning("读取场景教训失败，本步使用当前资料继续")
         if ladys_context:
             prompt = ladys_context + "\n\n" + prompt
+        if self._ladys_planner is not None and state is not None:
+            spheres_context = render_spheres_advice(question, state)
+            if spheres_context:
+                prompt = spheres_context + "\n\n" + prompt
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
@@ -659,6 +664,14 @@ class BrainBridge:
         original_answer = answer
         guard = guard_ladys_answer(question, board, self._ladys_evidence, answer,
                                   enabled=self._protect_core_monsters and self._ladys_planner is not None)
+        if not guard["changed"]:
+            spheres_guard = guard_spheres_answer(
+                question, board, answer,
+                enabled=self._protect_core_monsters and self._ladys_planner is not None)
+            if spheres_guard["changed"]:
+                guard = spheres_guard
+            elif spheres_guard["skipped_reason"] not in {"disabled", "not_guarded_idle_action", "not_spheres_summon"}:
+                guard = {**guard, "spheres_guard": spheres_guard}
         # A guard may select only a current legal candidate. Keep cached model
         # output unchanged and apply protection anew against this exact question.
         guarded = self._normalize_answer(kind, guard["answer"], question)
@@ -716,7 +729,7 @@ class BrainBridge:
         )
         if self._logger is not None:
             if guard["changed"]:
-                self._logger.info("贴身资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
+                self._logger.info("核心怪兽资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
 
@@ -1112,27 +1125,16 @@ class BrainBridge:
                 "3. 拿不准时，**看这局我还能交几张**：只剩这一张就省着用，还有别的就交；",
                 "4. 第一行只写 yes 或 no；写 no 时同一行用分号接理由（不超过 20 字）。",
             ]
-        # disable_target（"该去针对谁"）：档位在这里的含义是"优先拦现在这一下，还是拦场上最大的威胁"
-        if self._style == "conservative":
-            return [
-                "1. **优先选刚刚发效果的那一只**——拦下正在发生的这一步最稳；",
-                "2. 只有当它已经失效 / 不能被指定 / 卡文说明无效不了它时，才改选别的；",
-                "3. 卡文里写着「不受效果影响 / 不能成为效果对象」的那一只不要选，选了也是白扔一张牌；",
-                "4. 只输出序号（行首那个整数），不要输出任何其它字。",
-            ]
-        if self._style == "aggressive":
-            return [
-                "1. **优先废掉威胁最大的那一只**（永续/场地类压制、打点最高、明显的展开核心），"
-                "哪怕它这一步并没有在发效果；",
-                "2. 只有在没有明显更大的威胁时，才退而选刚刚发效果的那一只；",
-                "3. 卡文里写着「不受效果影响 / 不能成为效果对象」的那一只不要选，选了也是白扔一张牌；",
-                "4. 只输出序号（行首那个整数），不要输出任何其它字。",
-            ]
+        # Once a negate has been committed, every style must relate its target
+        # to the effect it is intended to stop. Threat preferences are secondary.
         return [
-            "1. 选「接下来最可能靠自身效果带来优势 / 压制」的那一只——断掉它收益最大；",
-            "2. 卡文里写着「不受效果影响 / 不能成为效果对象」的那一只不要选，选了也是白扔一张牌；",
-            "3. 都差不多时，选攻击力更高、或是永续压制类（贴纸）的那一只；",
-            "4. 只输出序号（行首那个整数），不要输出任何其它字。",
+            "1. 先确定这张无效卡要阻止哪条尚未结算的效果，并对应到发动怪兽在本题的候选序号；"
+            "应对当前发动时，优先选择仍在合法区域、效果尚有效且能够被本次效果无效的发动怪兽。",
+            "2. 无效另一只怪兽通常不会阻止当前发动怪兽的效果；不能仅因另一只攻击力高、名气大或有压制效果就改选。",
+            "3. 发动怪已经失效、离场、具有适用中的抗性或无法准确对应时，按当前卡文和局面重新判断；"
+            "不把无效场上怪兽等同于无效它在墓地或其他区域发动的效果。",
+            "4. 没有需要拦截的当前效果，或有明确理由进行预防性无效时，再比较持续压制与后续展开威胁；不要机械照抄上次序号。",
+            "5. 只输出序号（行首那个整数），不要输出任何其它字。",
         ]
 
     def _build_chain_prompt(self, question: Mapping[str, str]) -> Optional[str]:
@@ -1223,7 +1225,7 @@ class BrainBridge:
                 parts = line.split(";")
                 who = "对手" if _field(parts, 2) == "1" else "我方"
                 lines.append(f"- {_field(parts, 1)}（{who}，卡号 {_field(parts, 0)}）")
-            lines.extend(self._card_lines(self._ids_from(chain, 1)))
+            lines.extend(self._card_lines(self._ids_from(chain, 0)))
             lines.append("")
         lines.append("【候选（只能从这些里选）】")
         for line in options:
@@ -1657,7 +1659,7 @@ class BrainBridge:
                 parts = line.split(";")
                 who = "对手" if _field(parts, 2) == "1" else "我方"
                 lines.append(f"- {_field(parts, 1)}（{who}，卡号 {_field(parts, 0)}）")
-            lines.extend(self._card_lines(self._ids_from(chain, 1)))
+            lines.extend(self._card_lines(self._ids_from(chain, 0)))
         lines.append("")
         lines.append("只回复 yes，或 no;理由。")
         return "\n".join(lines)

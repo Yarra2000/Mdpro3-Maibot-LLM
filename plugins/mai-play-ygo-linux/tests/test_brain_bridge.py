@@ -157,6 +157,29 @@ def _make_bridge(tmp: str, generate, **kwargs) -> tuple[BrainBridge, Path, Path]
 
 # --------------------------------------------------------------------------- 解析
 
+def test_negate_prompts_include_chain_card_text_when_source_is_not_a_candidate():
+    """A chain card's identity is field 0, even when no candidate repeats it."""
+    marker = "仅在链上卡文存在的效果条件"
+    db = FakeCardDatabase({99999991: ("链上发动怪", "怪兽 效果", marker)})
+    with tempfile.TemporaryDirectory() as tmp:
+        bridge = BrainBridge(prefix=Path(tmp) / "chain-text", generate=None, card_db=db)
+        for kind in ("disable_target", "negate_gate"):
+            question = {"id": "1", "kind": kind, "chain": "99999991;链上发动怪;1",
+                        "source": "97268402;效果遮蒙者",
+                        "option": "1;78010363;候选甲;1000;0;1\n2;86066372;候选乙;3000;0;2"}
+            assert marker in bridge._build_prompt(question)
+
+
+def test_disable_target_all_styles_relate_target_to_the_pending_effect():
+    with tempfile.TemporaryDirectory() as tmp:
+        for style in ("conservative", "normal", "aggressive"):
+            bridge = BrainBridge(prefix=Path(tmp) / style, generate=None, style=style)
+            prompt = bridge._build_prompt(parse_question(DISABLE_QUESTION.format(qid=1)))
+            assert "对应到发动怪兽在本题的候选序号" in prompt
+            assert "无效另一只怪兽通常不会阻止当前发动怪兽的效果" in prompt
+            assert "预防性无效" in prompt
+            assert "优先废掉威胁最大的" not in prompt
+
 
 def test_parse_question_requires_id_and_kind() -> None:
     """缺 id 或缺 kind 一律视为"还没写完"，不能当成一个问题受理。"""

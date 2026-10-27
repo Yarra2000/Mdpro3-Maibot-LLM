@@ -506,7 +506,7 @@ class ComboKnowledgeConfig(PluginConfigBase):
 
     enabled: bool = Field(default=False, description="启用 knowledge/ 中的 JSON 路线参考；需要卡库及卡文指纹完全匹配")
     track_routes: bool = Field(default=True, description="跟踪路线资源检查点、当前候选和受阻分支，提供贴身场墓资源规划；关闭后只提供原有文字参考，并停用核心怪兽资源保护")
-    protect_core_monsters: bool = Field(default=True, description="保护耀光和贴身：仅在已核验的己方主要阶段纠正拿其作贴身素材或为更衣回收弹走它们两类资源浪费；未知局面、对方连锁或无安全替代不强改。记录模型原答与实际动作，可关闭以完全交回模型选择")
+    protect_core_monsters: bool = Field(default=True, description="保护耀光、贴身与天球：在已核验的己方主要阶段保护原有耀光/贴身资源，并阻止刚出且仍有效的额外区天球与仅有的寝室重做同名天球；未知局面、失效或换区、有连锁或无安全替代不强改。连接素材只作成本提示；记录模型原答与实际动作，可关闭")
     max_recipes: int = Field(default=2, description="每次最多加入几条匹配路线（运行期限制为 1～3）")
     max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 

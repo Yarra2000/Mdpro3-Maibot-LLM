@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Mapping
 from .cards import CardDatabaseError
 from .board_state import parse_board_state
+from .negation_context import negation_lines, source_matches_current_chain
 
 HINTS = {
     500: '解放', 501: '丢弃手牌', 502: '破坏', 503: '除外', 504: '送去墓地',
@@ -122,9 +123,13 @@ def context_lines(question: Mapping[str, str], database=None) -> list[str]:
             name = database.name(src['card']) if database is not None else None
         except (CardDatabaseError, AttributeError):
             name = None
-        label = '正在发动的来源（发动手续尚未完成）' if src['status'] == 'activating' else '处理中的来源'
+        unverified = source_matches_current_chain(question, src) is False
+        label = ('协议提供的来源字段（未与实时连锁核实）' if unverified else
+                 '正在发动的来源（发动手续尚未完成）' if src['status'] == 'activating' else '处理中的来源')
         lines.append(f'{label}：{name or "卡名未知"} [卡号 {src["card"]}]；连锁项 {src["chain_index"]}；发动方 {src["player"]}；效果描述 {src["description"]}。')
-        if src['status'] == 'activating':
+        if unverified:
+            lines.append('这些来源字段未通过当前快照校验，不能按它们认定哪张卡正在发动或处理效果；不要将其作为确定的当前来源。')
+        elif src['status'] == 'activating':
             lines.append('当前处于发动手续阶段，尚未开始处理该连锁项。这里可能是在支付代价或选择对象；提示编号只说明选卡用途，不能据此断言是代价或已执行操作。是否取对象、何时除外/送墓等须按来源卡文判断。')
     else:
         lines.append('本题没有可靠的处理来源；不能把上次询问或最后一次召唤当成本次发动卡。')
@@ -139,6 +144,8 @@ def context_lines(question: Mapping[str, str], database=None) -> list[str]:
         lines.append('比较丢弃代价：优先保留当前展开点，同时考虑被丢卡的墓地收益。')
     elif operation in {'选择融合素材', '选择同调素材', '选择超量素材', '选择连接素材', '解放'}:
         lines.append('比较素材/解放后仍能保留的终场和资源，不能仅按低攻或第一项选择。')
+        if operation == '选择连接素材':
+            lines.append('连接素材送墓不等于解放，不能据此触发天球之圣刻印的“被解放”效果。比较能否保留仍有效的贴身龙女、耀光龙女和天球；有明确升级或其他实际收益时仍可使用它们，不猜测尚未提供的召唤目标。')
     elif operation == '回到手卡':
         lines.append('这是回手选目标，先区分移除对方场上威胁与回收我方资源；不能当成检索或苏生。')
         lines.append('逐项比较动作后的双方场面：移走对方卡能解除什么威胁，移走我方卡会失去什么战力、保护或持续压制，回收后本回合还能否使用。')
@@ -150,4 +157,5 @@ def context_lines(question: Mapping[str, str], database=None) -> list[str]:
         lines.append('这是特殊召唤，比较登场后可用的效果、素材、攻防和限制；召唤位置与后续行动必须合法，不按卡片名气机械选择。')
     else:
         lines.append('根据来源效果比较目标收益；用途未明确时不要擅自当成丢弃、检索或堆墓。')
+    lines.extend(negation_lines(question, src, values))
     return lines
