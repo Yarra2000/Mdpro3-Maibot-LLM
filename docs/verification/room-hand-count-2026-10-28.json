@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "version": "1.2.45",
+  "baseline_version": "1.2.44",
+  "status": "validated_pending_idle_deployment",
+  "claim_scope": "hand_count_recorded_protocol_and_rendering_not_new_duel",
+  "problem": "Room query rendered LP and field occupancy but did not track or display current hand counts.",
+  "changes": [
+    "Track public hand counts from START, DRAW and MOVE; do not decrement again on SET or summon confirmation.",
+    "Synchronize absolute counts from complete HAND UPDATE_DATA or SHUFFLE_HAND without retaining hand identities.",
+    "Display counts in room-query images, text fallback and WebUI. Unknown remains distinct from actual zero."
+  ],
+  "full_regression": {
+    "passed": 2277,
+    "skipped": 2,
+    "subtests_passed": 6,
+    "failures": 0,
+    "errors": 0,
+    "source_inventory_sha256": "ee2648f482c4ba19fe8dd63863b4d715b912e34fa7a265aba3c635e246540fbf",
+    "source_files": 322,
+    "model_calls": 0,
+    "chat_messages_sent": 0,
+    "network": "none",
+    "production_files_unchanged": 1751,
+    "container_removed": true,
+    "report_sha256": "3822d141d1b2aa0f8ed3cf06b95bbe18d5707c3ab343efb34f290ea9ad2e91bf",
+    "junit_sha256": "b17d8c708af96be6520f3abb43f96cfcdbd0b61aef86df09f8d232d0466e8b16",
+    "log_sha256": "760205c5ffce13681330195567dc5f399b82b79c45c1a51c113b26ab8c84bc85",
+    "isolation_sha256": "ba7db71799ddf3b156c516c983a7f373fa846a93b758e295942f13fb60f25f0c"
+  },
+  "recorded_protocol": {
+    "report_sha256": "410864417b3c39c57cac2c162c2f88bbc6f22cbfd1bccd17197de7faa92af0a6",
+    "real_recorded_games": 2,
+    "answered_checkpoints": 40,
+    "matching_hand_count_checkpoints": 40,
+    "actual_responses_checked": 70,
+    "duel_player_reordering_checked": true,
+    "new_duel_executed": false,
+    "network_calls": 0,
+    "model_calls": 0,
+    "notes": "Pre-existing native gate frames replayed through the real recorder. Answered questions are tied to actual responses; unanswered final questions are excluded. Uncommon events have separate synthetic tests."
+  },
+  "ui": {
+    "report_sha256": "de51749766b0dd491ca4eeee835c97be83087f57bfbee5c12e16351de7368719",
+    "actual_authenticated_loopback_http": true,
+    "field_image_dimensions": [
+      1280,
+      720
+    ],
+    "desktop_mobile_checked": true,
+    "source_hash_count": 10,
+    "page_errors": [],
+    "external_model_calls": 0,
+    "checks": [
+      "known_zero_vs_five",
+      "zero_vs_unknown",
+      "large_count_no_clipping",
+      "self_duel_player_one",
+      "hidden_hand_identity_not_displayed"
+    ]
+  },
+  "independent_review_sha256": "9c76c5b23279d3d6cdbe29d42a711b570b1a398f834d7726e046700768244c1f",
+  "limits": [
+    "Unsupported RELOAD_FIELD and TAG_SWAP invalidate counts until a complete hand update or shuffle restores them.",
+    "Deck remaining counts are not added.",
+    "No live chat message or new duel was started for acceptance."
+  ],
+  "backup_branch": "backup/live-1.2.44-before-hand-count-20261028",
+  "deployment": {
+    "done": false,
+    "reason": "Do not interrupt the ongoing human duel."
+  }
+}

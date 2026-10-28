@@ -1,4 +1,4 @@
-"""从报文流里维护一份轻量局面：双方生命值与场地占用。
+"""从报文流里维护一份轻量局面：双方生命值、公开手牌数量与场地占用。
 
 `/查房` 要能报出「双方 LP、怪兽数量、魔陷数量」，而这三样都必须自己从报文里算——
 内核没有查询接口，客户端也不会把场面告诉我们。做法是吃下 :class:`DuelEvent`：
@@ -7,6 +7,8 @@
   覆盖值。这一点是实测出来的：这套内核不为每次掉血发 ``MSG_LPUPDATE``（整局一条都没有），
   只看 ``lp_update`` 的话生命值会一直显示满血；
 * 场地占用：``move`` 给出一张卡的原位置与新位置（控制者/区域/序号），据此维护场地格位占用。
+* 手牌数量：从开局的零张开始，按 ``draw`` 与进出手牌的 ``move`` 更新；洗手牌或完整手区更新可重新校准。
+  未观测开局或遇到不支持的整场重同步时显示未知，不按抽过多少张猜测，也不记录手牌身份。
 
 格位用 ``(控制者, 区域, 序号)`` 当键，这样同一张卡移动、控制权转移、灵摆摆到魔陷区
 都能自然对上。只关心怪兽区与魔陷区，别的区域（卡组、墓地、除外、额外）不进统计。
@@ -26,6 +28,7 @@ SPELL_ZONES = (int(CardLocation.SPELL_ZONE), int(CardLocation.PENDULUM_ZONE))
 GRAVE_ZONE = int(CardLocation.GRAVE)
 REMOVED_ZONE = int(CardLocation.REMOVED)
 EXTRA_ZONE = int(CardLocation.EXTRA)
+HAND_ZONE = int(CardLocation.HAND)
 
 # 场地格位键：控制者、区域、序号
 ZoneKey = Tuple[int, int, int]
@@ -78,6 +81,8 @@ class PlayerField:
     lp: int = 0
     monsters: int = 0
     spells: int = 0
+    #: 当前公开手牌数量；None 表示无法确认，0 才是确定没有手牌。
+    hand: Optional[int] = None
     #: 堆叠计数（查房出图上的"牌堆"数字）：**当前**在这一区域里的卡数。
     #: 由 `FieldState._move` 逐次移动维护（进、出都算），所以是"现在几张"而不是"进过几张"；
     #: ⚠ 额外卡组的**初始**张数不在里面（那是构筑信息，报文里没有），只统计"这一局里被送去额外/从额外出来"的卡。
@@ -119,6 +124,28 @@ class FieldState:
 
     def apply(self, event: DuelEvent) -> None:
         """吃下一条事件，更新局面。"""
+
+        if event.kind == "duel_start":
+            for player in self.players.values():
+                player.hand = 0 if event.player in (0, 1) else None
+            return
+
+        if event.kind == "hand_counts_unknown":
+            # Reload/tag protocols may replace the entire hand. Until a later
+            # absolute count arrives, do not keep displaying a stale total.
+            for player in self.players.values():
+                player.hand = None
+            return
+
+        if event.kind == "hand_count":
+            player = self.players.get(event.player)
+            if player is not None:
+                player.hand = event.value if type(event.value) is int and 0 <= event.value <= 10000 else None
+            return
+
+        if event.kind == "draw":
+            self._hand_delta(event.player, event.value)
+            return
 
         # 见过的卡（每个座位一份）：查房图靠它"看牌猜卡组"（对面卡组名内核不给）
         if event.card_id and event.player in (0, 1):
@@ -163,8 +190,8 @@ class FieldState:
     def _set(self, event: DuelEvent) -> None:
         """盖放：把这张卡放进它占的那一格。
 
-        ⚠ 盖放**只发 MSG_SET**（不是 MSG_MOVE），所以别指望 `_move` 顺手把它收进来：
-        少了这一步，面板与出图上盖着的怪兽/魔陷整片看不见（真机上就是这么表现的）。
+        SET 确认格位与里侧表示，不修改手牌数量。真实协议中盖放前已经有离手 MOVE，
+        在这里再减手牌会重复扣数。
         """
 
         if len(event.data) < 3:
@@ -203,6 +230,13 @@ class FieldState:
             event.data[:6]
         )
         new_position = int(event.data[6]) if len(event.data) > 6 else 0
+        # A hand-to-hand reorder changes no count. Transfers between players
+        # decrement the old hand and increment the new one, even when card_id=0.
+        if (old_controller, old_location) != (new_controller, new_location):
+            if old_location == HAND_ZONE:
+                self._hand_delta(old_controller, -1)
+            if new_location == HAND_ZONE:
+                self._hand_delta(new_controller, 1)
         self.zones.pop((old_controller, old_location, old_sequence), None)
         if new_controller in self.players and (
             new_location == MONSTER_ZONE or new_location in SPELL_ZONES
@@ -215,6 +249,17 @@ class FieldState:
         self._stack_delta(int(old_controller), int(old_location), -1)
         self._stack_delta(int(new_controller), int(new_location), +1)
         self._recount()
+
+    def _hand_delta(self, seat: int, delta: int) -> None:
+        """Only update an established count; never turn missing evidence into zero."""
+
+        player = self.players.get(seat)
+        if player is None or player.hand is None:
+            return
+        if type(delta) is not int or not 0 <= player.hand + delta <= 10000:
+            player.hand = None
+        else:
+            player.hand += delta
 
     def _stack_delta(self, seat: int, location: int, delta: int) -> None:
         """堆叠计数的一次增减；数量归零就把这个键删掉（不会留下 0 或负数的残留）。"""

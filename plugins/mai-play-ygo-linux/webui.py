@@ -40,7 +40,7 @@ import time
 
 from .duel.card_images import cache_dir_for
 from .duel.deckpool import list_numbering_key
-from .duel.field_image import _archetype_guess
+from .duel.field_image import _archetype_guess, public_hand_count
 from .duel.fieldstate import MONSTER_ZONE, SPELL_ZONES
 from .train.analysis import tail_lines
 from .train.lab_ui import LAB_STYLE, LAB_SCRIPT, render_lab_html
@@ -1040,7 +1040,7 @@ class _PanelHandler(BaseHTTPRequestHandler):
             else "只列本插件开的房间；里侧的卡不公开卡号（与出图同一口径）"
         )
         unknown = [
-            "卡组剩余张数、手牌张数：内核不下发这两个数（它只在「抽牌」时报动作），所以这里给不了",
+            "卡组剩余张数：当前面板暂未提供。手牌数量未同步时会显示「未知」。",
         ]
         if mode.get("remote"):
             unknown.append("群友名单：公共服模式群友不经过本地闸门，只能以「对局是否开始」为准")
@@ -1325,6 +1325,7 @@ def _board_sides(
     * 怪兽区 7 格：0~4 主怪兽区、5~6 **额外怪兽区**
     * 魔陷区 5 格 + **场地魔法区**（SPELL_ZONE 第 5 号位）+ **灵摆区 2 格**
     * 墓地 / 除外 / 额外卡组 三堆的当前张数
+    * 双方公开手牌数量；未同步为 None，不展示手牌身份
     * 每张卡：表侧的给卡号（前端自己去取卡图与卡名）、里侧的**只报"有卡"**
 
     **还没有局面时也要给两边**（房刚开好、人还没进来时）：以前这种情况直接返回空列表，
@@ -1403,6 +1404,7 @@ def _board_sides(
                 "name": names.get(seat, "") or ("我方" if seat == self_seat else "对手"),
                 "deck": _side_deck_label(state, seat, names, self_seat, our_deck, card_db),
                 "lp": int(lp or 0),
+                "hand_count": public_hand_count(getattr(player, "hand", None)),
                 "is_turn": current_seat == seat,
                 # 主怪兽区 5 + 额外怪兽区 2
                 "monsters": [slot(MONSTER_ZONE, seq) for seq in range(5)],
@@ -2584,7 +2586,7 @@ async function loadDuel(){
   const notes = (d.unknown || []).map(item => `<li>${esc(item)}</li>`).join("");
   $("duel-body").innerHTML = rooms.map(roomBoard).join("")
     + (notes ? `<div class="faint" style="font-size:11.5px;line-height:1.8">
-        <b>内核不给、这里也没有的：</b><ul style="margin:4px 0 0;padding-left:20px">${notes}</ul></div>` : "");
+        <b>信息说明：</b><ul style="margin:4px 0 0;padding-left:20px">${notes}</ul></div>` : "");
 }
 function cardSlot(card, label){
   /* 一格：表侧给卡图 + 卡名 + 攻守角标；里侧只画卡背（不公开卡号），但**要看得见**。
@@ -2621,6 +2623,7 @@ function sideBoard(side){
       ${side.deck ? `<span class="chip dim">${esc(side.deck)}</span>` : ""}
       ${side.is_turn ? '<span class="chip ok">该它动</span>' : ""}
       <span style="flex:1"></span>
+      <span class="chip hand-count">手牌 ${esc(side.hand_count ?? "未知")}</span>
       <span class="lp"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>${esc(side.lp)}</span>
     </div>
     <div class="boardrow ex">${(side.extra_monsters || []).map((c, i) => cardSlot(c, "额外怪兽区" + (i + 1))).join("")}</div>

@@ -295,9 +295,9 @@ def test_snapshot_lines_follow_self_seat() -> None:
     lines = recorder.field_snapshot()
     # 自己在前、对手在后；有怪的一方多一行"站位"（格号也报出来，见下面的专项测试）
     assert len(lines) == 3, lines
-    assert lines[0].startswith("憨憨（我方）：LP 6200｜怪兽 1｜魔陷 0"), lines[0]
+    assert lines[0].startswith("憨憨（我方）：LP 6200｜手牌 未知｜怪兽 1｜魔陷 0"), lines[0]
     assert lines[1] == "　站位：主怪兽区1 #89631139", lines[1]
-    assert lines[2].startswith("打憨憨（对方）：LP 8000｜怪兽 0｜魔陷 1"), lines[2]
+    assert lines[2].startswith("打憨憨（对方）：LP 8000｜手牌 未知｜怪兽 0｜魔陷 1"), lines[2]
 
 
 def test_slots_name_the_extra_monster_zone() -> None:

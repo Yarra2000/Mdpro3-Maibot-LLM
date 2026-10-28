@@ -149,10 +149,12 @@ class SideView:
     spells: List[Optional[CardView]] = field(default_factory=lambda: [None] * MAIN_ZONES)
     extra: Optional[CardView] = None          # 额外怪兽区
     field_zone: Optional[CardView] = None     # 场地区
-    #: 牌堆计数（魔法陷阱区外侧那几个小堆；卡组张数内核不给，只有这三样能数）
+    #: 牌堆计数（魔法陷阱区外侧那几个小堆；这里暂未提供卡组剩余张数）
     grave: int = 0
     banished: int = 0
     extra_count: int = 0
+    #: 公开的手牌数量；尚未同步时为 None，不能当作空手。
+    hand_count: Optional[int] = None
 
 
 @dataclass
@@ -431,20 +433,29 @@ def _piles_html(side: SideView) -> str:
 
 
 def _lp_html(side: SideView, *, side_tag: str) -> str:
-    """LP 条：头像位（画个圆，用名字首字）＋ 名字 ＋ LP 数字 ＋ 血条（相对 8000）。"""
+    """LP 条、公开手牌数；未知数量保留为未知，不展示手牌身份。"""
 
     ratio = max(0.0, min(1.0, side.lp / 8000.0))
     deck = f'<div class="deck">{_escape(side.deck)}</div>' if side.deck else ""
     turn = '<div class="turnchip">行动中</div>' if side.is_turn else ""
+    hand_count = public_hand_count(side.hand_count)
+    hand_text = str(hand_count) if hand_count is not None else "未知"
     return (
         f'<div class="lpbar {side_tag}">'
         f'<div class="avatar">{_escape(side.label[:1])}</div>'
         f'<div class="lpinfo">'
         f'<div class="who"><span class="name">{_escape(side.label)}</span>{deck}{turn}</div>'
         f'<div class="lpnum">LP {side.lp}</div>'
+        f'<div class="hand-count">手牌 <b>{hand_text}</b></div>'
         f'<div class="lptrack"><div class="lpfill" style="width:{ratio * 100:.1f}%"></div></div>'
         f"</div></div>"
     )
+
+
+def public_hand_count(value: object) -> Optional[int]:
+    """只接受已同步的非负整数数量，不从隐藏卡牌或累计抽牌次数推断。"""
+
+    return value if type(value) is int and value >= 0 else None
 
 
 def _row_html(cards: List[Optional[CardView]], *, flat: bool = False) -> str:
@@ -661,6 +672,8 @@ _CSS = """
   .deck {{ font-size: 9px; opacity: .62; white-space: nowrap; }}
   .lpnum {{ font-size: 19px; font-weight: 800; color: #ffe89a; line-height: 1.05;
     text-shadow: 0 0 10px rgba(255,205,90,.4); }}
+  .hand-count {{ font-size: 11px; line-height: 1.6; color: #c9ddff; white-space: nowrap; }}
+  .hand-count b {{ color: #fff; font-variant-numeric: tabular-nums; }}
   .lptrack {{ height: 5px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }}
   .lpfill {{ height: 100%; border-radius: 999px;
     background: linear-gradient(90deg, #7ce0b0, #ffe08a); }}
@@ -786,6 +799,7 @@ def view_from_state(
             grave=int(getattr(player, "grave", 0) or 0),
             banished=int(getattr(player, "banished", 0) or 0),
             extra_count=int(getattr(player, "extra", 0) or 0),
+            hand_count=public_hand_count(getattr(player, "hand", None)),
         )
         for index in range(MAIN_ZONES):
             # 怪兽区：给攻守（内核当前值优先，见 `to_card_view`）

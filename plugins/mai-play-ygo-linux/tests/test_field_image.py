@@ -216,6 +216,41 @@ def test_stack_counts_are_rendered() -> None:
         assert f'<div class="pnum">{count}</div>' in html, count
 
 
+def test_hand_counts_follow_player_seats_and_preserve_zero() -> None:
+    """座位交换后仍显示双方当前手牌数；真正的空手不能显示为未知。"""
+
+    state = FieldState()
+    state.players[0].hand = 5
+    state.players[1].hand = 0
+    view = view_from_state(state, seat=1, opponent_seat=0, our_label="小蓝", their_label="对手")
+    assert view.bottom is not None and view.top is not None
+    assert view.bottom.hand_count == 0
+    assert view.top.hand_count == 5
+    html = build_html(view)
+    assert '<div class="hand-count">手牌 <b>0</b></div>' in html
+    assert '<div class="hand-count">手牌 <b>5</b></div>' in html
+
+
+def test_unknown_hand_counts_are_not_empty_hands_or_hidden_cards() -> None:
+    """没有观测值和无效值均显示未知，也不读取手牌身份或把卡牌数组当数量。"""
+
+    import types
+
+    for value in (None, -1, True, "5", [24799107]):
+        state = FieldState()
+        state.players[0] = types.SimpleNamespace(
+            lp=8000, hand=value, hand_cards=[{"id": 24799107, "name": "隐藏手牌哨兵"}]
+        )
+        # 兼容尚未含 hand 字段的状态对象，缺失值也不能默认成 0。
+        state.players[1] = types.SimpleNamespace(lp=8000)
+        view = view_from_state(state, seat=0, opponent_seat=1, our_label="小蓝", their_label="对手")
+        assert view.bottom is not None and view.top is not None
+        assert view.bottom.hand_count is None and view.top.hand_count is None
+        html = build_html(view)
+        assert html.count('<div class="hand-count">手牌 <b>未知</b></div>') == 2
+        assert "24799107" not in html and "隐藏手牌哨兵" not in html
+
+
 def test_monster_stats_come_from_the_kernel_and_never_on_spell_rows() -> None:
     """查房图上的攻守：**内核当前值优先**，魔陷行/场地区不给攻守，场地魔法要画出来。
 
@@ -446,6 +481,8 @@ def _run_all() -> int:
         test_opponent_cards_face_the_other_way,
         test_view_defaults_to_warmed_cache_and_guesses_opponent_deck,
         test_stack_counts_are_rendered,
+        test_hand_counts_follow_player_seats_and_preserve_zero,
+        test_unknown_hand_counts_are_not_empty_hands_or_hidden_cards,
         test_full_card_image_wins_over_drawn_frame,
         test_long_card_name_shrinks_instead_of_being_cut,
         test_html_contains_lp_turn_and_phase,

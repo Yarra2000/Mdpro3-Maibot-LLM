@@ -1156,6 +1156,59 @@ def test_duel_page_slots_hide_stats_outside_monster_zones_and_show_face_down() -
 
 
 
+def test_board_sides_hand_counts_preserve_seats_zero_and_privacy() -> None:
+    webui = _load("webui")
+    state = _load("duel.fieldstate").FieldState()
+    state.players[0].hand = 5
+    state.players[1].hand = 0
+    state.players[0].hand_cards = [{"id": 24799107, "name": "隐藏手牌哨兵"}]
+    sides = webui._board_sides(state, names={}, stats_of={}, self_seat=1)
+    assert [(side["seat"], side["hand_count"]) for side in sides] == [(1, 0), (0, 5)]
+    payload = json.dumps(sides, ensure_ascii=False)
+    assert "24799107" not in payload and "隐藏手牌哨兵" not in payload
+    assert all("hand_cards" not in side for side in sides)
+
+
+def test_board_sides_unknown_hand_count_is_null_not_zero_or_draw_total() -> None:
+    webui = _load("webui")
+    for value in (None, -1, True, "5", [24799107]):
+        state = types.SimpleNamespace(players={0: types.SimpleNamespace(hand=value), 1: object()})
+        sides = webui._board_sides(
+            state, names={}, stats_of={0: types.SimpleNamespace(draws=9)}, self_seat=0
+        )
+        assert [side["hand_count"] for side in sides] == [None, None]
+        assert '"hand_count": null' in json.dumps(sides)
+    sides = webui._board_sides(None, names={}, stats_of={}, self_seat=0)
+    assert [side["hand_count"] for side in sides] == [None, None]
+
+
+def test_rooms_api_exposes_hand_counts_and_updates_missing_data_note() -> None:
+    webui = _load("webui")
+    state = _load("duel.fieldstate").FieldState()
+    state.players[0].hand = None
+    state.players[1].hand = 0
+    recorder = types.SimpleNamespace(field_state=state, self_seat=1, players={})
+    room = types.SimpleNamespace(session=types.SimpleNamespace(recorder=lambda: recorder))
+    plugin = types.SimpleNamespace(
+        _rooms={"local-fixture": room},
+        config=types.SimpleNamespace(
+            duel=types.SimpleNamespace(start_lp=8000), paths=types.SimpleNamespace(),
+            remote=types.SimpleNamespace(enabled=True),
+        ),
+    )
+    handler = object.__new__(webui._PanelHandler)
+    handler.server = types.SimpleNamespace(panel=types.SimpleNamespace(plugin=plugin))
+    result = handler._api_rooms()
+    assert not result["rooms"][0]["error"]
+    assert [side["hand_count"] for side in result["rooms"][0]["sides"]] == [0, None]
+    note = " ".join(result["unknown"])
+    assert "卡组剩余张数" in note and "手牌数量未同步" in note
+    assert "内核不下发" not in note
+    page = webui._app_page()
+    assert 'side.hand_count ?? "未知"' in page
+    assert 'class="chip hand-count"' in page
+
+
 def test_smoke_note_reads_load_and_progress() -> None:
     """写完脚本的自检判读：**脚本真的上场了**（执行器核对）**且对局在推进**（回合数）。
 
@@ -2301,6 +2354,9 @@ def main() -> int:
         test_training_composer_keeps_the_kind_fields_on_screen,
         test_kill_tree_uses_taskkill_with_tree_flag,
         test_duel_page_slots_hide_stats_outside_monster_zones_and_show_face_down,
+        test_board_sides_hand_counts_preserve_seats_zero_and_privacy,
+        test_board_sides_unknown_hand_count_is_null_not_zero_or_draw_total,
+        test_rooms_api_exposes_hand_counts_and_updates_missing_data_note,
         test_page_js_has_no_bare_newline_inside_strings,
         test_smoke_note_reads_load_and_progress,
         test_training_tasks_end_with_a_plain_text_result,

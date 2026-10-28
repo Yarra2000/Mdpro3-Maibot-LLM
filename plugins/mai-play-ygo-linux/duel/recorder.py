@@ -309,6 +309,7 @@ class DuelRecorder:
         if event.kind == "duel_start":
             if event.player in (0, 1):
                 self.duel_index = event.player
+            self.field_state.apply(event)
             self._refresh_names()
             return
 
@@ -603,6 +604,7 @@ class DuelRecorder:
                 continue
             lines.append(
                 f"{self._seat_label(seat)}：{field_player.label_lp()}"
+                f"｜手牌 {field_player.hand if field_player.hand is not None else '未知'}"
                 f"｜怪兽 {field_player.monsters}｜魔陷 {field_player.spells}"
             )
             slots = self.field_state.describe_slots(seat)

@@ -418,6 +418,20 @@ def _parse_update_data(payload: bytes, message_id: int) -> Optional[DuelEvent]:
     if len(payload) < 2:
         return None
     player, location = payload[0], payload[1]
+    if location == int(CardLocation.HAND):
+        # An entire hand update has one length-prefixed block per card, including
+        # four-byte empty/hidden entries. Count only a completely valid packet;
+        # the filtered card_data blocks below would miss those hidden entries.
+        offset, count = 2, 0
+        while offset < len(payload):
+            _require(payload, offset + 4, message_id)
+            (length,) = struct.unpack_from("<I", payload, offset)
+            if length < 4:
+                raise ProtocolError("手牌区域更新的数据块长度小于 4")
+            _require(payload, offset + length, message_id)
+            offset += length
+            count += 1
+        return DuelEvent("hand_count", player=player, value=count, message_id=message_id)
     blocks: List[Tuple[int, ...]] = []
     offset = 2
     while offset + 4 <= len(payload):
@@ -631,6 +645,19 @@ def parse_game_message(message_id: int, payload: bytes) -> Optional[DuelEvent]:
             codes = struct.unpack_from(f"<{count}I", payload, 2)
         return DuelEvent("draw", player=payload[0], value=count, message_id=message_id, data=codes)
 
+    if message_id == Msg.SHUFFLE_HAND:
+        # The full hand count is public even when all card codes are concealed.
+        # Retain only that count; the room display never needs hand identities.
+        _require(payload, 2, message_id)
+        count = payload[1]
+        _require(payload, 2 + 4 * count, message_id)
+        return DuelEvent("hand_count", player=payload[0], value=count, message_id=message_id)
+
+    if message_id in (Msg.RELOAD_FIELD, Msg.TAG_SWAP):
+        # These replace whole-player state and are not decoded by this observer.
+        # Make counts explicitly unknown instead of continuing stale arithmetic.
+        return DuelEvent("hand_counts_unknown", message_id=message_id)
+
     if message_id == Msg.ATTACK:
         # u8 攻击方控制者/位置/序号/表示形式、u8 被攻击方控制者/位置/序号/表示形式
         _require(payload, 8, message_id)
@@ -649,8 +676,8 @@ def parse_game_message(message_id: int, payload: bytes) -> Optional[DuelEvent]:
         # u32 卡 ID、u8 控制者、u8 位置、i8 序号、i8 表示形式
         _require(payload, 8, message_id)
         code, controller = struct.unpack_from("<IB", payload, 0)
-        # 位置与序号一起带出来：盖放的怪兽/魔陷**只发这一条 MSG_SET**（不是 MSG_MOVE），
-        # 少了这两个数就不知道该把这张卡放进哪一格——真机上表现为「场上看不到盖卡」。
+        # 位置与序号一起带出来，确认盖放的怪兽/魔陷在哪一格。
+        # SET 不再扣手牌数量：真实协议中此前已有 hand→field 的 MOVE。
         # 第 8 个字节是表示形式（盖放一律是里侧）：查房出图要靠它画卡背。
         return DuelEvent(
             "set",
