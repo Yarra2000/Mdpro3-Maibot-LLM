@@ -21,6 +21,28 @@ _PHASES = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}
 _PHASE_TEXT = {str(value) for value in _PHASES}
 
 
+def _selecting_available_sheou(question: Mapping[str, str]) -> bool:
+    """A real extra-deck choice supersedes the 'cannot fuse' opening fallback.
+
+    This only removes an inapplicable reference; it does not choose a target,
+    infer a fusion effect, or assume the later material selection succeeded.
+    """
+    if question.get("kind") != "select_card" or question.get("hint") != "509":
+        return False
+    lines = str(question.get("option", "")).splitlines()
+    if not 1 <= len(lines) <= 255:
+        return False
+    seen, available = set(), False
+    for line in lines:
+        fields = line.split(";")
+        if (len(fields) < 8 or len(fields[0]) > 3 or not fields[0].isascii() or not fields[0].isdecimal()
+                or not 0 < int(fields[0]) <= 255 or fields[0] in seen):
+            return False
+        seen.add(fields[0])
+        available |= fields[1] == "24799107" and fields[5:7] == ["0", "64"]
+    return available
+
+
 def card_fingerprint(detail: CardDetail) -> str:
     """卡名、清洗后的卡文、类型与等级共同绑定，避免只凭卡名匹配。"""
     value = {"code": detail.card_id, "name": detail.name, "effect": detail.effect, "type": detail.type_text, "level": detail.level}
@@ -212,6 +234,8 @@ class ComboKnowledge:
         )
         result, selected = header, []
         for recipe in self.recipes:
+            if recipe.identifier == "dragonmaid-basic/chamber-tidying" and _selecting_available_sheou(question):
+                continue
             if question.get("kind") not in recipe.kinds or int(phase) not in recipe.phases:
                 continue
             if recipe.turn_player != "either" and (recipe.turn_player == "self") != (player == "1"):

@@ -94,6 +94,22 @@ class ComboKnowledgeTests(unittest.TestCase):
         _, selected = book.render(self.question(hand=self.question()["hand"] + f"\n{CHAMBER};第二张寝室"))
         self.assertTrue(selected)
 
+    def test_available_extra_sheou_drops_cannot_fuse_opening_reference(self):
+        book = load_knowledge(self.directory, self.database)
+        q = self.question(hand="（空）", mine=f"{CHAMBER};寝室;500;1800;1\n62002838;暗龙;2600;2100;1",
+                          kind="select_card", hint="509",
+                          option="1;24799107;耀光;3500;2000;0;64;13\n2;41232648;管家;3000;2000;0;64;8")
+        context, selected = book.render(q)
+        self.assertNotIn("dragonmaid-basic/chamber-tidying", selected)
+        self.assertNotIn("无法融合时", context)
+        # Hand and field alone do not prove this extra-deck opportunity exists.
+        for change in ({"hint": "511"}, {"kind": "idle_action"}, {"option": "1;41232648;管家;3000;2000;0;64;8"},
+                       {"option": "1;24799107;耀光;3500;2000;1;64;13"},
+                       {"option": "1;24799107;耀光;3500;2000;0;4;0"},
+                       {"option": "bad;24799107;耀光;3500;2000;0;64;13"}):
+            with self.subTest(change=change):
+                self.assertIn("dragonmaid-basic/chamber-tidying", book.render({**q, **change})[1])
+
     def test_file_edit_only_changes_next_snapshot(self):
         old = load_knowledge(self.directory, self.database)
         self.profile["recipes"][0]["title"] = "已修改标题"

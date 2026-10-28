@@ -46,6 +46,9 @@ def test_all_sections_counts_and_card_texts(tmp_path):
         assert f"卡{code}的合成测试卡文" in preview.review_prompt()
     assert "牌序未知" in preview.review_prompt()
     assert "副卡组当前局不可直接使用" in preview.decision_context()
+    assert "模型草稿" in preview.decision_context()
+    assert "可能误读效果" in preview.decision_context()
+    assert "不能概括成被破坏或离场就自动发生" in preview.review_prompt()
 
 
 def test_roster_is_order_independent_but_engine_copy_preserves_order(tmp_path):

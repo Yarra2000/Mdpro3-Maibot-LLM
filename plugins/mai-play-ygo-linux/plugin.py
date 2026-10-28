@@ -506,7 +506,7 @@ class ComboKnowledgeConfig(PluginConfigBase):
 
     enabled: bool = Field(default=False, description="启用 knowledge/ 中的 JSON 路线参考；需要卡库及卡文指纹完全匹配")
     track_routes: bool = Field(default=True, description="跟踪路线资源检查点、当前候选和受阻分支，提供贴身场墓资源规划；关闭后只提供原有文字参考，并停用核心怪兽与重复陷阱资源保护")
-    protect_core_monsters: bool = Field(default=True, description="保护核心怪兽与陷阱：需开启Combo知识与路线跟踪；按已核验局面和实际召唤回执保护耀光、贴身、天球，并避免防护罩无收益重复盖放和同次攻击自连锁。对手响应、首张无效、信息不完整或无合法替代不强改；记录模型原答、保护原因与实际动作，可关闭")
+    protect_core_monsters: bool = Field(default=True, description="核心资源保护与融合偏好：需开启Combo知识与路线跟踪；保护已核验的耀光、贴身、天球和重复陷阱资源，并按当前合法候选与可见资源提供暗龙融合偏好。融合偏好不是最优性证明，效果次数和持续限制未知时如实记录；记录原答、改选原因与实际动作，可关闭")
     max_recipes: int = Field(default=2, description="每次最多加入几条匹配路线（运行期限制为 1～3）")
     max_context_chars: int = Field(default=1800, description="每次参考资料的字符预算（运行期限制为 512～4000）")
 

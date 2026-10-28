@@ -40,6 +40,7 @@ from .ladys_guard import guard_ladys_answer
 from .spheres_guard import guard_spheres_answer, render_spheres_advice
 from .link_material_guard import guard_link_material_answer, render_link_material_advice
 from .trap_guard import guard_trap_answer, render_trap_advice
+from .fusion_choice import FusionChoiceMemory, guard_fusion_choice_answer, render_fusion_choice_advice
 from .selection_context import candidates, candidate_location, context_lines, resource_lines, purpose as selection_purpose, source as selection_source
 from .activation_context import activation_options, chain_lines, menu_descriptions, description_text
 
@@ -321,6 +322,7 @@ class BrainBridge:
         self._ladys_planner = LadysPlanner(card_db) if route_engine_enabled and combo_knowledge is not None and card_db is not None else None
         self._ladys_evidence = {}
         self._protect_core_monsters = bool(protect_core_monsters)
+        self._fusion_memory = FusionChoiceMemory()
         #: 本局问答记录，赛后复盘用。上限只防内存失控（一局通常 20 条左右）。
         self._history: List[Dict[str, Any]] = []
 
@@ -458,9 +460,13 @@ class BrainBridge:
                 self._state_warned = True
 
         # 保留各问题类型原有的回答格式；其中的旧区域行也已从遮挡后的快照重建。
+        if state is not None:
+            self._fusion_memory.observe(state)
         prompt = self._build_prompt(question)
         if prompt is None:
             return
+        if pregame:
+            self._fusion_memory = FusionChoiceMemory()
 
         if state is not None:
             prompt = state.render(self._card_db) + "\n\n" + prompt
@@ -552,6 +558,11 @@ class BrainBridge:
             trap_context = render_trap_advice(question, state)
             if trap_context:
                 prompt = trap_context + "\n\n" + prompt
+        if state is not None:
+            fusion_context = render_fusion_choice_advice(question, state, database=self._card_db,
+                                                         memory=self._fusion_memory)
+            if fusion_context:
+                prompt = fusion_context + "\n\n" + prompt
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         self._journal.append('model_question', question_id=question['id'], kind=kind,
                              question=dict(question), prompt=prompt, prompt_sha256=digest,
@@ -690,6 +701,12 @@ class BrainBridge:
                 question, board, answer,
                 enabled=self._protect_core_monsters and self._ladys_planner is not None)
             guard = trap_guard if trap_guard["changed"] else {**guard, "trap_guard": trap_guard}
+        if not guard["changed"] and kind == "select_card" and question.get("hint") == "509":
+            fusion_choice = guard_fusion_choice_answer(
+                question, board, answer,
+                enabled=self._protect_core_monsters and self._ladys_planner is not None,
+                database=self._card_db, memory=self._fusion_memory)
+            guard = fusion_choice if fusion_choice["changed"] else {**guard, "fusion_choice": fusion_choice}
         # A guard may select only a current legal candidate. Keep cached model
         # output unchanged and apply protection anew against this exact question.
         guarded = self._normalize_answer(kind, guard["answer"], question)
@@ -747,7 +764,8 @@ class BrainBridge:
         )
         if self._logger is not None:
             if guard["changed"]:
-                self._logger.info("资源保护（%s）：模型原答 %s → 实际答复 %s", guard["reason"], original_answer, answer)
+                label = "融合策略偏好" if kind == "select_card" and question.get("hint") == "509" else "资源保护"
+                self._logger.info("%s（%s）：模型原答 %s → 实际答复 %s", label, guard["reason"], original_answer, answer)
             self._logger.info("决策层答复（%s）：%s", kind, answer)
             self._log_evidence(kind, question, answer, prompt, recipe_ids=recipe_ids)
 
