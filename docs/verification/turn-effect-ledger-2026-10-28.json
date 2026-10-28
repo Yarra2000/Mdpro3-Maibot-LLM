@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "1.2.46",
   "baseline_version": "1.2.45",
-  "status": "verified_ready_for_deployment",
+  "status": "deployed_verified",
   "claim_scope": "turn_effect_ledger_state_and_prompt_not_model_strength",
   "problem": "The 12-event mixed history evicted earlier activations and lacked persistent per-turn effect resolution and negation identities.",
   "changes": [
@@ -105,5 +105,55 @@
     "No win-rate or model-strength improvement is claimed.",
     "Non-chain procedures and continuous effects are not a general effect-use ledger.",
     "Missing continuity, overflow beyond 512 entries and absent old-client data are explicitly incomplete/unknown."
-  ]
+  ],
+  "source_commit": "86b622d5ba8f40d18ed347a2954b70bcb4f9da07",
+  "deployment": {
+    "backup": "/MaiMBot/data/deployment-backups/xiaolan-turn-effect-ledger-20261028T132341831474Z",
+    "version": "1.2.46",
+    "baseline_version": "1.2.45",
+    "status": "deployed",
+    "observed_version": "1.2.46",
+    "loaded": true,
+    "config_bytes_unchanged": true,
+    "effective_config_unchanged": true,
+    "protected_dependencies_unchanged": true,
+    "core_restarted": false,
+    "rooms_empty": true,
+    "model_calls": 0,
+    "chat_messages_sent": 0,
+    "test_rooms_opened": 0,
+    "transport_archive_removed": true,
+    "replaced_files": [
+      "duel/board_state.py",
+      "duel/turn_effects.py",
+      "clients/windbot-0x1362/WindBot.dll",
+      "clients/windbot-0x1362/WindBot.pdb",
+      "_manifest.json",
+      "CHANGELOG.md",
+      "README.md",
+      "RUNTIME_SETUP.md",
+      "dependency-notes/README.md",
+      "executors/README.md",
+      "executors/turn-effect-ledger.patch",
+      "executors/turn-effect-ledger-manifest.json",
+      "tools/prepare_state_windbot.py",
+      "tools/check_public_windbot_source.py",
+      "tools/board_state_contract.py",
+      "tools/windbot_state_contract/Program.cs"
+    ],
+    "receipt_sha256": "56e39b08ae8fd02401575b8b43f437c373dd929dd588a2c8c55bf06d015f00b4"
+  },
+  "postdeploy": {
+    "plugin": {
+      "version": "1.2.46",
+      "enabled": true,
+      "loaded": true,
+      "load_error": false
+    },
+    "rooms_empty": true,
+    "lab_version": "1.2.46",
+    "lab_idle": true,
+    "room_hand_count_ui_present": true,
+    "receipt_sha256": "f30d107c64d58d001445dd81ed51c9f5ca04ce232f21dee53dccc2d481a75d3d"
+  }
 }
