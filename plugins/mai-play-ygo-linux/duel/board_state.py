@@ -11,6 +11,7 @@ import sqlite3
 import unicodedata
 
 from .cards import CardDatabase, CardDatabaseError, decode_attribute, decode_race, format_static_identity
+from .turn_effects import parse_turn_effects, public_turn_effect_codes, render_turn_effects
 
 
 ZONE_NAMES = {"hand": "手牌", "monster": "怪兽区", "spell": "魔陷区", "grave": "墓地", "banished": "除外区", "extra_faceup": "表侧额外"}
@@ -141,10 +142,13 @@ class BoardState:
                         codes.update(code for code in card.get("overlays") or [] if code > 0)
         codes.update(card["code"] for card in self.data["chain"] if card["code"] > 0)
         codes.update(event["card"]["code"] for event in self.data["events"] if event.get("card", {}).get("known"))
+        # Older activations need trusted names, not another copy of every full
+        # historical card text. Current/recent visible card text remains below.
+        lookup_codes = codes | public_turn_effect_codes(self.data.get("turn_effects"), self.data["turn"])
         details = {}
-        if database is not None and database.available and codes:
+        if database is not None and database.available and lookup_codes:
             try:
-                details = database.card_details(sorted(codes))
+                details = database.card_details(sorted(lookup_codes))
             except (CardDatabaseError, sqlite3.Error):
                 pass
 
@@ -201,6 +205,7 @@ class BoardState:
         lines.extend(f"- CL{i}：{'我方' if card['player'] == 0 else '对手'} {label(card['code']) if card['code'] else '未知发动卡'}，发动区域{card['location']}，效果描述{card['description']}" for i, card in enumerate(self.data["chain"], 1))
         if not self.data["chain"]:
             lines.append("未收到连锁项" if self.data["chain_depth"] else "空")
+        lines.append(render_turn_effects(self.data.get("turn_effects"), self.data["turn"], label=label, database=database))
         lines.append("【最近变化（最多12条，记录当时所知，不是尚待执行的动作）】")
         for event in self.data["events"]:
             line = f"- #{event['seq']} 回合{event['turn']} 阶段{event['phase']} {'我方' if event['player'] == 0 else '对手' if event['player'] == 1 else '未知方'}：{EVENT_NAMES[event['kind']]}"
@@ -238,11 +243,13 @@ def parse_board_state(text: str) -> BoardState:
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("局面JSON无效") from exc
     top = {"version", "turn", "turn_player", "phase", "chain_depth", "solving_chain_index", "players", "event_seq", "events", "chain"}
-    if not isinstance(raw, dict) or not top <= raw.keys() or raw.keys() - top - {"first_player", "turn_facts"} or type(raw["version"]) is not int or raw["version"] != 1:
+    if not isinstance(raw, dict) or not top <= raw.keys() or raw.keys() - top - {"first_player", "turn_facts", "turn_effects"} or type(raw["version"]) is not int or raw["version"] != 1:
         raise ValueError("不支持的局面格式")
     data = {key: integer(raw[key]) for key in ("version", "turn", "phase", "chain_depth", "solving_chain_index", "event_seq")}
     data["turn_player"] = integer(raw["turn_player"], 0, 1)
     data["first_player"] = integer(raw["first_player"], 0, 1) if raw.get("first_player") is not None else None
+    if "turn_effects" in raw:
+        data["turn_effects"] = parse_turn_effects(raw["turn_effects"])
     if "turn_facts" in raw:
         facts = raw["turn_facts"]
         if (not isinstance(facts, dict) or set(facts) != {"version", "turn", "complete", "droll_active"}

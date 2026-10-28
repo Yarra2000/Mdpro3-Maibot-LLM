@@ -270,6 +270,24 @@ async def run(args, work: Path) -> dict:
             if marker is None:
                 raise ValueError("没有收到探针结果")
             result = json.loads(marker)
+            ledger_path = Path(f"{prefix}.turn-effects.json")
+            ledger_evidence = json.loads(ledger_path.read_text(encoding="utf-8"))
+            assert ledger_evidence["passed"] and len(ledger_evidence["packets"]) > 2500
+            rendered_ledgers = {}
+            for name, snapshot in ledger_evidence["snapshots"].items():
+                parsed = parse_board_state(json.dumps(snapshot, ensure_ascii=False))
+                assert parsed is not None and "turn_effects" in parsed.data, name
+                rendered_ledgers[name] = parsed.render(database)
+            retained = ledger_evidence["snapshots"]["resolved_after_30_events"]
+            assert len(retained["events"]) == 12 and len(retained["turn_effects"]["entries"]) == 2
+            assert "公开合成卡103" in rendered_ledgers["resolved_after_30_events"]
+            assert "发动被无效" in rendered_ledgers["both_negation_types"] and "效果被无效" in rendered_ledgers["both_negation_types"]
+            assert "溢出" in rendered_ledgers["overflow_explicit"]
+            assert rendered_ledgers["overflow_explicit"].count("｜发动位置") == 512
+            result.update(turn_effect_ledger_protocol_lifecycle=True, turn_effect_ledger_survives_event_truncation=True,
+                          turn_effect_ledger_negation_distinct=True, turn_effect_ledger_unknown_and_overflow=True,
+                          turn_effect_ledger_render_verified=True, turn_effect_ledger_evidence=ledger_evidence,
+                          turn_effect_ledger_evidence_sha256=hashlib.sha256(ledger_path.read_bytes()).hexdigest())
             assert identity_samples, '未验证真实 DLL 当前属性/种族进入提示'
             for flag in ('attribute_race_query_lifecycle', 'identity_query_values', 'identity_unknown_not_static', 'identity_move_reset',
                          'identity_hidden_redaction', 'identity_composite_masks', 'identity_position_reset'):

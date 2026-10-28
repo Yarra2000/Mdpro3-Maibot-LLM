@@ -66,6 +66,24 @@ class PublicSourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checker.with_board_snapshot(self.manifest, overlay)
 
+    def test_turn_effect_overlay_preserves_historical_layers_and_binds_parent(self):
+        self.manifest["patch_sha256"] = "a" * 64
+        board = {"format_version": 1, "base_patch_sha256": "a" * 64, "patch_sha256": "b" * 64, "files": [
+            {"path": "Test.cs", "before_sha256_lf": self.manifest["files"][0]["sha256_lf"], "sha256_lf": "c" * 64},
+        ]}
+        ledger = {"format_version": 1, "base_patch_sha256": "b" * 64, "patch_sha256": "d" * 64, "files": [
+            {"path": "Test.cs", "before_sha256_lf": "c" * 64, "sha256_lf": "e" * 64},
+            {"path": "TurnEffectLedger.cs", "before_sha256_lf": None, "sha256_lf": "f" * 64},
+        ]}
+        merged = checker.with_turn_effects(self.manifest, board, ledger)
+        self.assertEqual(merged["patch_sha256"], "d" * 64)
+        self.assertEqual(len(merged["files"]), 2)
+        self.assertEqual(merged["files"][0]["sha256_lf"], "e" * 64)
+        self.assertEqual(board["files"][0]["sha256_lf"], "c" * 64)
+        ledger["base_patch_sha256"] = "a" * 64
+        with self.assertRaises(ValueError):
+            checker.with_turn_effects(self.manifest, board, ledger)
+
 
 if __name__ == "__main__":
     unittest.main()

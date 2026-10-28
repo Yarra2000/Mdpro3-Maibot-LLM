@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "turn_effects_version": 1,
+  "max_turn_effects": 512,
+  "base_patch_sha256": "e855265775e27be21377e040f08ed3c9eb96dcac54bd057ee252baf85ae99e72",
+  "patch_sha256": "984465ee9e11deba410aa36effd76103a362684e82e9b8f6c4361deb002ddafa",
+  "files": [
+    {
+      "path": "Game/AI/BrainState.cs",
+      "before_sha256_lf": "d8d421adc242dcd8f658723e88ced7fed5a3d06266ef9385868c7d2bfb32b4d3",
+      "sha256_lf": "d108fceea3700ac0281ea27a4741b90328077c58424a7460fe15a7d3c1116cf0"
+    },
+    {
+      "path": "Game/GameBehavior.cs",
+      "before_sha256_lf": "a2328ee0ee91d17bbf79c4aef31803cfa03b2682a0b57ac3919c7cdfa3dcee79",
+      "sha256_lf": "2090643facfdef16a0689789bfaedbc2df6a24964759e23f561d3989af45a6bc"
+    },
+    {
+      "path": "Game/AI/TurnEffectLedger.cs",
+      "before_sha256_lf": null,
+      "sha256_lf": "fe94be3c068915a4efec285f5970cb064e73f2738c417802c87400e0841e096d"
+    }
+  ],
+  "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+  "target_framework": "net8.0",
+  "notes": "Third overlay after the unchanged public board snapshot. Public CHAINING identity copied at activation; distinct protocol confirmation/resolution/activation-negation/effect-negation; turn ledger independent of the 12-event window. Overflow and missing continuity are explicit. No success or generic once-per-turn inference."
+}

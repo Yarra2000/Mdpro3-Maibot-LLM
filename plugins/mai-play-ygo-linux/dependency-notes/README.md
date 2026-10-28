@@ -102,10 +102,10 @@ docker run --rm -v "$PWD/rebuilt:/src" -w /src \
 git clone --no-checkout https://github.com/IceYGO/windbot.git state-windbot
 git -C state-windbot checkout dec0535f8669dca01457a898890a968139711b19
 python3 "$PLUGIN/tools/prepare_state_windbot.py" state-windbot
-python3 "$PLUGIN/tools/check_public_windbot_source.py" state-windbot --board-snapshot
+python3 "$PLUGIN/tools/check_public_windbot_source.py" state-windbot --turn-effects
 ```
 
-`prepare_state_windbot.py` 要求HEAD为固定提交且工作区干净，先规范化行尾，再依次应用原完整补丁和新增量，并验证两次输入清单；不可对生产运行目录使用。随后用前述固定.NET SDK镜像构建Debug并发布Release/Linux x64。不要混入旧版 `executors/MaiBotBrain.cs`，也不要重复叠加旧的四个执行器补丁。Windows/Mono旧项目不在本增量验证范围内。
+`prepare_state_windbot.py` 要求HEAD为固定提交且工作区干净，先规范化行尾，再依次应用完整补丁、实时局面补丁和本回合效果台账补丁，逐层验证三次输入清单，最终为186个构建输入；不可对生产运行目录使用。只重建历史两层时使用 `prepare_state_windbot.py --board-only`，并配合检查器的 `--board-snapshot`。随后用前述固定.NET SDK镜像构建Debug并发布Release/Linux x64。不要混入旧版 `executors/MaiBotBrain.cs`，也不要重复叠加旧的四个执行器补丁。Windows/Mono旧项目不在本增量验证范围内。
 
 新客户端仍需要运行包原有的Decks、Dialogs、实际卡库、原生SQLite库、许可证等，`dotnet publish` 输出本身不代表这些依赖已经全部具备。请在隔离实例中组装运行包，并把 Python 插件与新客户端一起测试；旧 DLL 不会自动产生新局面信息。
 
@@ -119,7 +119,7 @@ python3 "$PLUGIN/tools/board_state_contract.py" \
 
 Docker探针使用同一固定SDK镜像，禁用网络，客户端目录只读挂载。为独立于原生SQLite运行包，它通过反射把合成卡缓存交给实际DLL的卡片构造器；Python侧仍从合成SQLite库读取卡文。它验证实际DLL的动态Query数据、遮挡、历史窗口/重置/隔离，以及 `.q/.a` 问答、Python提示和选卡等处理函数的响应报文，不替代真实卡片规则结算或胜率评估。
 
-初版结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：当时固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。该初版检查没有替换线上客户端、运行配置或重启服务。当前探针另覆盖先后攻、选卡、姿态及回退等报文，最新45题结果见[发动来源构建记录](activation-context-build-2026-10-24.json)。CI从固定上游提交应用两份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
+初版结果见 [`board-state-build-2026-10-22.json`](board-state-build-2026-10-22.json) 和 [`board-state-contract-2026-10-22.json`](../knowledge/verification/board-state-contract-2026-10-22.json)：当时固定源码的独立Debug构建与Release发布成功，五类问答均携带有效快照且回答成功，无超时/失败；隐藏身份哨兵未进入问答文件或模型提示。该初版检查没有替换线上客户端、运行配置或重启服务。探针另覆盖先后攻、选卡、姿态及回退等报文，历史45题结果见[发动来源构建记录](activation-context-build-2026-10-24.json)。1.2.46另增加本回合效果台账的真实客户端报文检查，CI从固定上游提交应用三份补丁、构建DLL并执行同一探针，结果以对应提交的检查为准。
 
 ### EffectYn 来源修复（1.2.6）
 

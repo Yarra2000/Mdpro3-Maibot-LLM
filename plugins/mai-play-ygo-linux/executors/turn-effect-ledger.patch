@@ -1,0 +1,335 @@
+diff --git a/Game/AI/BrainState.cs b/Game/AI/BrainState.cs
+--- a/Game/AI/BrainState.cs
++++ b/Game/AI/BrainState.cs
+@@ -32,6 +32,7 @@
+ 
+         public static void Reset(Duel duel)
+         {
++            TurnEffectLedger.Reset(duel);
+             if (duel != null)
+                 Observations.Remove(duel);
+         }
+@@ -55,6 +56,7 @@
+             Observation log = Get(duel);
+             if (kind == "new_turn")
+             {
++                TurnEffectLedger.NewTurn(duel);
+                 log.FactsTurn = duel.Turn;
+                 log.FactsComplete = true;
+                 log.DrollActive = false;
+@@ -253,6 +255,7 @@
+                 { "version", 1 }, { "turn", duel.Turn }, { "turn_player", duel.Player }, { "first_player", log.FirstPlayer }, { "phase", (int)duel.Phase },
+                 { "chain_depth", duel.CurrentChain == null ? 0 : duel.CurrentChain.Count },
+                 { "solving_chain_index", duel.SolvingChainIndex }, { "chain", chain },
++                { "turn_effects", TurnEffectLedger.Capture(duel) },
+                 { "turn_facts", new Dictionary<string, object> {
+                     { "version", 1 }, { "turn", duel.Turn },
+                     { "complete", log.FactsComplete && log.FactsTurn == duel.Turn },
+diff --git a/Game/GameBehavior.cs b/Game/GameBehavior.cs
+--- a/Game/GameBehavior.cs
++++ b/Game/GameBehavior.cs
+@@ -91,8 +91,18 @@
+             {
+                 GameMessage msg = (GameMessage)packet.ReadByte();
+                 Game.SetCurrentSTOCMessage(msg.ToString());
+-                if (_messages.ContainsKey(msg))
+-                    _messages[msg](packet);
++                if (msg == GameMessage.ReloadField || msg == GameMessage.TagSwap)
++                    TurnEffectLedger.Invalidate(_duel);
++                try
++                {
++                    if (_messages.ContainsKey(msg))
++                        _messages[msg](packet);
++                }
++                catch
++                {
++                    TurnEffectLedger.Invalidate(_duel);
++                    throw;
++                }
+                 _lastMessage = msg;
+                 return;
+             }
+@@ -979,13 +989,20 @@
+             int pcl = packet.ReadByte();
+             int pcs = packet.ReadSByte();
+             int subs = packet.ReadSByte();
++            int cc = GetLocalPlayer(packet.ReadByte());
++            int triggerLocation = packet.ReadByte();
++            int triggerSequence = packet.ReadByte();
++            int desc = packet.ReadInt32();
++            int chainIndex = packet.ReadByte();
++            TurnEffectLedger.Chaining(_duel, chainIndex, cc, cardId, desc, triggerLocation, triggerSequence);
+             ClientCard card = _duel.GetCard(pcc, pcl, pcs, subs);
++            if (card == null)
++            {
++                TurnEffectLedger.MarkIncomplete(_duel);
++                return; // Retain the public packet fact without inventing a mutable card/source.
++            }
+             if (card.Id == 0)
+                 card.SetId(cardId);
+-            int cc = GetLocalPlayer(packet.ReadByte());
+-            packet.ReadInt16(); // trigger location + trigger sequence
+-            int desc = packet.ReadInt32();
+-            int chainIndex = packet.ReadByte();
+             if (_debug)
+                 if (card != null) Logger.WriteLine("(" + cc.ToString() + " 's " + (card.Name ?? "UnKnowCard") + " activate effect from " + (CardLocation)pcl + ")");
+             _duel.LastChainLocation = (CardLocation)pcl;
+@@ -1004,7 +1021,8 @@
+ 
+         private void OnChained(BinaryReader packet)
+         {
+-            packet.ReadByte(); // completed chain link
++            int chainIndex = packet.ReadByte();
++            TurnEffectLedger.Chained(_duel, chainIndex);
+             _duel.ActivatingChainIndex = 0;
+         }
+ 
+@@ -1013,28 +1031,33 @@
+             _duel.ActivatingChainIndex = 0;
+             int chainIndex = packet.ReadByte();
+             _duel.SolvingChainIndex = chainIndex;
++            TurnEffectLedger.Solving(_duel, chainIndex);
+         }
+ 
+         private void OnChainNegated(BinaryReader packet)
+         {
+             int chainIndex = packet.ReadByte();
++            TurnEffectLedger.Negated(_duel, chainIndex, true);
+             _duel.NegatedChainIndexList.Add(chainIndex);
+         }
+ 
+         private void OnChainDisabled(BinaryReader packet)
+         {
+             int chainIndex = packet.ReadByte();
++            TurnEffectLedger.Negated(_duel, chainIndex, false);
+             _duel.NegatedChainIndexList.Add(chainIndex);
+         }
+ 
+         private void OnChainSolved(BinaryReader packet)
+         {
+             int chainIndex = packet.ReadByte();
++            TurnEffectLedger.Solved(_duel, chainIndex);
+             _ai.OnChainSolved(chainIndex);
+         }
+ 
+         private void OnChainEnd(BinaryReader packet)
+         {
++            TurnEffectLedger.EndChain(_duel);
+             _duel.ActivatingChainIndex = 0;
+             _ai.OnChainEnd();
+             _duel.LastChainPlayer = -1;
+diff --git a/Game/AI/TurnEffectLedger.cs b/Game/AI/TurnEffectLedger.cs
+new file mode 100644
+--- /dev/null
++++ b/Game/AI/TurnEffectLedger.cs
+@@ -0,0 +1,210 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Runtime.CompilerServices;
++using WindBot.Game;
++
++namespace WindBot.Game.AI
++{
++    /// <summary>Public protocol observations for this turn, separate from the 12-event display window.
++    /// A processed chain link is not proof that its effect succeeded or that a once-per-turn limit is available.</summary>
++    public static class TurnEffectLedger
++    {
++        public const int MaxEntries = 512;
++
++        private sealed class Entry
++        {
++            internal long Id, ChainId;
++            internal int Index, Player, Code, Description, Location, Sequence, Phase;
++            internal bool Chained, Resolving, Resolved, ActivationNegated, EffectNegated, Unknown;
++
++            internal string Status => ActivationNegated ? "activation_negated"
++                : EffectNegated ? "effect_negated" : Resolved ? "resolved"
++                : Unknown ? "unknown" : Resolving ? "resolving" : "activated";
++
++            internal Dictionary<string, object> Snapshot()
++            {
++                return new Dictionary<string, object> {
++                    { "id", Id }, { "chain_id", ChainId }, { "chain_index", Index },
++                    { "player", Player }, { "code", Code }, { "description", Description },
++                    { "location", Location }, { "sequence", Sequence }, { "phase", Phase },
++                    { "status", Status }, { "chained", Chained }, { "resolved", Resolved },
++                    { "activation_negated", ActivationNegated }, { "effect_negated", EffectNegated }
++                };
++            }
++        }
++
++        private sealed class Observation
++        {
++            internal int Turn = -1, LastLink;
++            internal long NextId, NextChainId, ActiveChainId;
++            internal bool Complete, Overflow, ChainActive, ResolutionStarted;
++            internal readonly List<Entry> Entries = new List<Entry>();
++            internal readonly Dictionary<int, Entry> Active = new Dictionary<int, Entry>();
++        }
++
++        private static readonly ConditionalWeakTable<Duel, Observation> Logs = new ConditionalWeakTable<Duel, Observation>();
++
++        private static Observation Get(Duel duel)
++        {
++            Observation log = Logs.GetValue(duel, _ => new Observation());
++            if (log.Turn != duel.Turn)
++                ClearTurn(log, duel.Turn, false); // Mid-turn reconstruction has no complete prefix.
++            return log;
++        }
++
++        private static void ClearTurn(Observation log, int turn, bool complete)
++        {
++            log.Turn = turn;
++            log.Complete = complete;
++            log.Overflow = false;
++            log.Entries.Clear();
++            CloseChain(log);
++        }
++
++        private static void CloseChain(Observation log)
++        {
++            log.Active.Clear();
++            log.ChainActive = false;
++            log.ResolutionStarted = false;
++            log.ActiveChainId = 0;
++            log.LastLink = 0;
++        }
++
++        public static void Reset(Duel duel)
++        {
++            if (duel != null) Logs.Remove(duel);
++        }
++
++        public static void NewTurn(Duel duel)
++        {
++            if (duel != null) ClearTurn(Get(duel), duel.Turn, true);
++        }
++
++        /// <summary>A reload, malformed packet or lost source cannot be repaired by guessing from a card/menu.</summary>
++        public static void Invalidate(Duel duel)
++        {
++            if (duel == null) return;
++            Observation log = Get(duel);
++            log.Complete = false;
++            foreach (Entry entry in log.Active.Values) entry.Unknown = true;
++            CloseChain(log); // Never attach a later same-index link to the lost chain.
++        }
++
++        public static void MarkIncomplete(Duel duel)
++        {
++            if (duel != null) Get(duel).Complete = false;
++        }
++
++        /// <summary>Identity is copied only from the public CHAINING packet, never from mutable ClientCard data.</summary>
++        public static void Chaining(Duel duel, int index, int player, int code, int description, int location, int sequence)
++        {
++            if (duel == null) return;
++            Observation log = Get(duel);
++            if (index < 1 || index > 255 || player < 0 || player > 1 || location < 0 || location > 255 || sequence < 0 || sequence > 255)
++            {
++                log.Complete = false;
++                return;
++            }
++            if (!log.ChainActive)
++            {
++                log.ChainActive = true;
++                log.ActiveChainId = ++log.NextChainId;
++            }
++            if (log.Active.ContainsKey(index))
++            {
++                log.Complete = false;
++                log.Active[index].Unknown = true;
++                return; // Do not duplicate an activation or overwrite its original source.
++            }
++            if (index != log.LastLink + 1 || log.ResolutionStarted) log.Complete = false;
++            log.LastLink = index;
++            if (code <= 0 || location == 0) log.Complete = false;
++            if (log.Entries.Count >= MaxEntries)
++            {
++                log.Overflow = true;
++                log.Complete = false;
++                return;
++            }
++            Entry item = new Entry {
++                Id = ++log.NextId, ChainId = log.ActiveChainId, Index = index, Player = player,
++                Code = Math.Max(0, code), Description = description, Location = location,
++                Sequence = sequence, Phase = (int)duel.Phase
++            };
++            log.Entries.Add(item);
++            log.Active[index] = item;
++        }
++
++        private static Entry Find(Duel duel, int index)
++        {
++            if (duel == null) return null;
++            Observation log = Get(duel);
++            if (!log.ChainActive || index < 1 || !log.Active.TryGetValue(index, out Entry entry))
++            {
++                log.Complete = false;
++                return null;
++            }
++            return entry;
++        }
++
++        public static void Chained(Duel duel, int index)
++        {
++            Entry entry = Find(duel, index);
++            if (entry == null) return;
++            if (entry.Chained || entry.Resolving || entry.Resolved) MarkIncomplete(duel);
++            entry.Chained = true;
++        }
++
++        public static void Solving(Duel duel, int index)
++        {
++            Entry entry = Find(duel, index);
++            if (entry == null) return;
++            Get(duel).ResolutionStarted = true;
++            if (!entry.Chained || entry.Resolving || entry.Resolved) MarkIncomplete(duel);
++            entry.Resolving = true;
++        }
++
++        public static void Solved(Duel duel, int index)
++        {
++            Entry entry = Find(duel, index);
++            if (entry == null) return;
++            if (!entry.Chained || (!entry.Resolving && !entry.ActivationNegated) || entry.Resolved) MarkIncomplete(duel);
++            entry.Resolved = true; // Only says CHAIN_SOLVED was observed, never success.
++        }
++
++        public static void Negated(Duel duel, int index, bool activation)
++        {
++            Entry entry = Find(duel, index);
++            if (entry == null) return;
++            if (!entry.Chained || entry.Resolved) MarkIncomplete(duel);
++            if (activation) entry.ActivationNegated = true;
++            else entry.EffectNegated = true;
++        }
++
++        public static void EndChain(Duel duel)
++        {
++            if (duel == null) return;
++            Observation log = Get(duel);
++            if (!log.ChainActive) log.Complete = false;
++            foreach (Entry entry in log.Active.Values)
++            {
++                // An activation-negated link need not enter resolution; a disabled effect still does.
++                if (!entry.Resolved && !entry.ActivationNegated)
++                {
++                    entry.Unknown = true;
++                    log.Complete = false;
++                }
++            }
++            CloseChain(log);
++        }
++
++        public static Dictionary<string, object> Capture(Duel duel)
++        {
++            Observation log = Get(duel);
++            return new Dictionary<string, object> {
++                { "version", 1 }, { "turn", duel.Turn }, { "complete", log.Complete && !log.Overflow },
++                { "overflow", log.Overflow }, { "entries", log.Entries.Select(entry => entry.Snapshot()).ToArray() }
++            };
++        }
++    }
++}

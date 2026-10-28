@@ -28,6 +28,7 @@ internal sealed class StateProbeExecutor : Executor
 
 internal static class Program
 {
+    private static List<Dictionary<string, object>> LedgerPackets;
     private static GameBehavior LifecycleBehavior(Duel duel)
     {
         GameBehavior behavior = (GameBehavior)RuntimeHelpers.GetUninitializedObject(typeof(GameBehavior));
@@ -56,21 +57,148 @@ internal static class Program
         {
             BinaryWriter writer = new BinaryWriter(stream);
             writer.Write((byte)StocMessage.GameMsg); writer.Write((byte)message); body(writer);
+            if (LedgerPackets != null)
+                LedgerPackets.Add(new Dictionary<string, object> { { "message", message.ToString() }, { "hex", Convert.ToHexString(stream.ToArray()).ToLowerInvariant() } });
             stream.Position = 0;
             behavior.OnPacket(new BinaryReader(stream));
             Require(stream.Position == stream.Length, "Lifecycle packet not consumed: " + message);
         }
     }
 
-    private static void ChainingPacket(GameBehavior behavior, Duel duel, ClientCard card, int link)
+    private static void ChainingPacket(GameBehavior behavior, Duel duel, ClientCard card, int link,
+        int? description = null, int? triggerLocation = null, int? triggerSequence = null, int? rawCode = null)
     {
         GamePacket(behavior, GameMessage.Chaining, writer => {
             byte player = (byte)(duel.IsFirst ? card.Controller : 1 - card.Controller);
-            writer.Write(card.Id); writer.Write(player); writer.Write((byte)card.Location);
+            writer.Write(rawCode ?? card.Id); writer.Write(player); writer.Write((byte)card.Location);
             writer.Write((byte)card.Sequence); writer.Write((byte)0);
-            writer.Write(player); writer.Write((byte)card.Location); writer.Write((byte)card.Sequence);
-            writer.Write(card.Id << 4); writer.Write((byte)link);
+            writer.Write(player); writer.Write((byte)(triggerLocation ?? (int)card.Location)); writer.Write((byte)(triggerSequence ?? card.Sequence));
+            writer.Write(description ?? (card.Id << 4)); writer.Write((byte)link);
         });
+    }
+
+    private static JsonElement LedgerState(Duel duel)
+    {
+        using JsonDocument document = JsonDocument.Parse(BrainState.Capture(duel));
+        return document.RootElement.Clone();
+    }
+
+    private static void EffectLedgerLifecycle(string output)
+    {
+        LedgerPackets = new List<Dictionary<string, object>>();
+        Dictionary<string, JsonElement> snapshots = new Dictionary<string, JsonElement>();
+        Duel duel = NewDuel(); duel.IsFirst = false;
+        GameBehavior behavior = LifecycleBehavior(duel);
+        ClientCard own = Make(102, 0, CardLocation.MonsterZone, 0);
+        ClientCard opponent = Make(202, 1, CardLocation.Hand, 0, 8);
+        duel.Fields[0].MonsterZone[0] = own;
+        duel.Fields[1].Hand.Clear(); duel.Fields[1].Hand.Add(opponent);
+        duel.Fields[1].Hand.Add(Make(888, 1, CardLocation.Hand, 1, 8));
+        Func<JsonElement> ledger = () => LedgerState(duel).GetProperty("turn_effects");
+        Action freshTurn = () => GamePacket(behavior, GameMessage.NewTurn, w => w.Write((byte)1));
+        Action end = () => GamePacket(behavior, GameMessage.ChainEnd, _ => { });
+        Action<int> confirm = i => GamePacket(behavior, GameMessage.Chained, w => w.Write((byte)i));
+        Action<int> solve = i => {
+            GamePacket(behavior, GameMessage.ChainSolving, w => w.Write((byte)i));
+            GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)i));
+        };
+        Require(!ledger().GetProperty("complete").GetBoolean(), "Mid-turn ledger guessed complete history");
+        snapshots["mid_turn_unknown"] = LedgerState(duel);
+        freshTurn();
+        Require(ledger().GetProperty("complete").GetBoolean(), "NEW_TURN did not start an observed ledger");
+        end();
+        Require(!ledger().GetProperty("complete").GetBoolean(), "Unobserved entire chain was treated as complete");
+        snapshots["empty_chain_end_unknown"] = LedgerState(duel);
+        freshTurn();
+        ChainingPacket(behavior, duel, own, 1, (102 << 4) + 1, (int)CardLocation.Grave, 3, 103);
+        JsonElement first = ledger().GetProperty("entries")[0];
+        Require(first.GetProperty("code").GetInt32() == 103 && first.GetProperty("description").GetInt32() == (102 << 4) + 1,
+            "Ledger identity came from cached card instead of public CHAINING");
+        Require(first.GetProperty("location").GetInt32() == 16 && first.GetProperty("sequence").GetInt32() == 3,
+            "Ledger used current position instead of activation trigger position");
+        Require(first.GetProperty("player").GetInt32() == 0 && first.GetProperty("status").GetString() == "activated"
+            && !first.GetProperty("chained").GetBoolean(), "Public activation lifecycle/seat mapping incorrect");
+        confirm(1);
+        ChainingPacket(behavior, duel, opponent, 2); confirm(2);
+        Require(ledger().GetProperty("entries")[1].GetProperty("player").GetInt32() == 1, "Opponent public effect missing");
+        own.SetId(777); own.Sequence = 4;
+        solve(2); solve(1); end();
+        own.SetId(102); own.Sequence = 0;
+        long firstId = first.GetProperty("id").GetInt64(), firstChain = first.GetProperty("chain_id").GetInt64();
+        Require(ledger().GetProperty("complete").GetBoolean(), "Valid chain ledger incomplete");
+        Require(ledger().GetProperty("entries")[0].GetProperty("code").GetInt32() == 103, "Mutable card rewrote historical identity");
+        for (int i = 0; i < 30; ++i)
+            GamePacket(behavior, GameMessage.NewPhase, w => w.Write((short)DuelPhase.Main1));
+        snapshots["resolved_after_30_events"] = LedgerState(duel);
+        Require(snapshots["resolved_after_30_events"].GetProperty("events").GetArrayLength() == 12
+            && ledger().GetProperty("entries").GetArrayLength() == 2, "Ledger was truncated with mixed events");
+        string publicLedger = ledger().GetRawText();
+        Require(!publicLedger.Contains("888") && !publicLedger.Contains("SECRET_HAND") && !publicLedger.Contains("777"), "Ledger leaked an unannounced hidden or later card");
+
+        ChainingPacket(behavior, duel, own, 1); confirm(1);
+        GamePacket(behavior, GameMessage.ChainNegated, w => w.Write((byte)1)); end();
+        JsonElement negated = ledger().GetProperty("entries")[2];
+        Require(negated.GetProperty("chain_id").GetInt64() > firstChain && negated.GetProperty("chain_index").GetInt32() == 1,
+            "Different chains reused the same chain identity");
+        Require(negated.GetProperty("activation_negated").GetBoolean() && !negated.GetProperty("effect_negated").GetBoolean()
+            && !negated.GetProperty("resolved").GetBoolean() && ledger().GetProperty("complete").GetBoolean(), "Activation negation was confused with effect negation or success");
+        ChainingPacket(behavior, duel, opponent, 1); confirm(1);
+        GamePacket(behavior, GameMessage.ChainDisabled, w => w.Write((byte)1)); solve(1); end();
+        JsonElement disabled = ledger().GetProperty("entries")[3];
+        Require(disabled.GetProperty("effect_negated").GetBoolean() && !disabled.GetProperty("activation_negated").GetBoolean()
+            && disabled.GetProperty("resolved").GetBoolean() && disabled.GetProperty("status").GetString() == "effect_negated", "Resolved status erased effect negation");
+        snapshots["both_negation_types"] = LedgerState(duel);
+
+        ChainingPacket(behavior, duel, own, 1); confirm(1); end();
+        Require(!ledger().GetProperty("complete").GetBoolean()
+            && ledger().GetProperty("entries")[4].GetProperty("status").GetString() == "unknown", "CHAIN_END invented a result for an unfinished link");
+        snapshots["unfinished_unknown"] = LedgerState(duel);
+        freshTurn();
+        Require(ledger().GetProperty("complete").GetBoolean() && ledger().GetProperty("entries").GetArrayLength() == 0, "NEW_TURN retained old entries");
+        ChainingPacket(behavior, duel, own, 1); confirm(1); solve(1); end();
+        Require(ledger().GetProperty("entries")[0].GetProperty("id").GetInt64() > firstId, "Entry id was reused across turns");
+        ChainingPacket(behavior, duel, own, 1);
+        ChainingPacket(behavior, duel, own, 1);
+        Require(!ledger().GetProperty("complete").GetBoolean() && ledger().GetProperty("entries").GetArrayLength() == 2, "Duplicate CHAINING silently counted twice");
+        end(); freshTurn();
+        GamePacket(behavior, GameMessage.ChainSolved, w => w.Write((byte)1));
+        Require(!ledger().GetProperty("complete").GetBoolean() && ledger().GetProperty("entries").GetArrayLength() == 0, "Unknown link was attached to a previous chain");
+        freshTurn(); ChainingPacket(behavior, duel, own, 0);
+        Require(!ledger().GetProperty("complete").GetBoolean(), "Zero chain index accepted");
+        end(); freshTurn();
+        TurnEffectLedger.Chaining(duel, -1, 0, 102, 0, 4, 0);
+        Require(!ledger().GetProperty("complete").GetBoolean(), "Negative chain index accepted");
+        freshTurn(); ChainingPacket(behavior, duel, own, 1); confirm(1);
+        GamePacket(behavior, GameMessage.ReloadField, _ => { });
+        Require(!ledger().GetProperty("complete").GetBoolean()
+            && ledger().GetProperty("entries")[0].GetProperty("status").GetString() == "unknown", "Reload guessed continuity");
+        snapshots["reload_unknown"] = LedgerState(duel);
+        end(); freshTurn();
+        // The source was publicly announced, but its local card object is missing.
+        ClientCard absent = Make(104, 0, CardLocation.Grave, 55);
+        ChainingPacket(behavior, duel, absent, 1);
+        Require(!ledger().GetProperty("complete").GetBoolean()
+            && ledger().GetProperty("entries")[0].GetProperty("code").GetInt32() == 104, "Missing client card lost its public source or crashed");
+        snapshots["missing_local_source"] = LedgerState(duel);
+        end(); freshTurn();
+        for (int i = 0; i < TurnEffectLedger.MaxEntries + 1; ++i)
+        {
+            ChainingPacket(behavior, duel, own, 1); confirm(1); solve(1); end();
+        }
+        Require(ledger().GetProperty("entries").GetArrayLength() == 512 && ledger().GetProperty("overflow").GetBoolean()
+            && !ledger().GetProperty("complete").GetBoolean(), "Ledger silently truncated or exceeded cap");
+        snapshots["overflow_explicit"] = LedgerState(duel);
+        freshTurn();
+        Require(ledger().GetProperty("complete").GetBoolean() && !ledger().GetProperty("overflow").GetBoolean(), "New turn failed to reset overflow");
+        ChainingPacket(behavior, duel, own, 1); confirm(1); solve(1); end();
+        GamePacket(behavior, GameMessage.Start, w => {
+            w.Write((byte)0); w.Write((byte)5); w.Write(8000); w.Write(8000);
+            w.Write((short)40); w.Write((short)15); w.Write((short)40); w.Write((short)15);
+        });
+        Require(!ledger().GetProperty("complete").GetBoolean() && ledger().GetProperty("entries").GetArrayLength() == 0, "START retained a previous game's ledger");
+        snapshots["start_reset"] = LedgerState(duel);
+        File.WriteAllText(output, JsonSerializer.Serialize(new { passed = true, packets = LedgerPackets, snapshots }));
+        LedgerPackets = null;
     }
 
     private static void ActivationLifecycle(Duel duel)
@@ -718,6 +846,7 @@ internal static class Program
         // Actual packet path, duplicate IDs, both seats and legal self-target.
         ActivationLifecycle(duel);
         DrollLifecycle();
+        EffectLedgerLifecycle(args[0] + ".turn-effects.json");
         IdentityLifecycle();
         duel.Turn++; duel.Player=0; duel.Phase=DuelPhase.Main1;
         duel.IsFirst=true;

@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "version": "1.2.46",
+  "baseline_version": "1.2.45",
+  "status": "verified_ready_for_deployment",
+  "claim_scope": "turn_effect_ledger_state_and_prompt_not_model_strength",
+  "problem": "The 12-event mixed history evicted earlier activations and lacked persistent per-turn effect resolution and negation identities.",
+  "changes": [
+    "Public per-turn ledger for both players carried in every production decision prompt, independent of the mixed recent-event window.",
+    "Copy activation identity and effect description directly from public CHAINING packets; distinguish chained, resolving, resolved, activation-negated and effect-negated observations.",
+    "Read trustworthy short effect hints from the card database, reset by turn/game, preserve missing/overflow/old-client uncertainty.",
+    "Do not infer successful application or general once-per-turn availability from a resolution event."
+  ],
+  "backup_branch": "backup/live-1.2.45-before-turn-effects-20261028",
+  "source_branch": "fix/turn-effect-ledger-20261028",
+  "build": {
+    "input_count": 186,
+    "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:738f72aff955d5c5690e06b6fc8ecd1b90ead564099a257ac528ff720b8da85f",
+    "release_and_debug_passed": true,
+    "network": "none",
+    "runtime_dependency_differences": [],
+    "dll_sha256": "49901ce9aadd6d02fd066239540be7a6e442b1ecdf0f1f4701b21833b182510d",
+    "pdb_sha256": "e4672fab9122c735c1b0bc51e79ed73e757472d4066cb2aa1900288d8ce8dca6",
+    "turn_effect_patch_sha256": "984465ee9e11deba410aa36effd76103a362684e82e9b8f6c4361deb002ddafa",
+    "build_result_sha256": "468f22a9bffe9fd3f1ba41b1d4def43919728f5446b7b42831f8543dbe60d948"
+  },
+  "actual_dll_contract": {
+    "passed": true,
+    "question_count": 45,
+    "answered": 40,
+    "deliberate_failure_cases": 5,
+    "protocol_packets": 2651,
+    "snapshot_cases": [
+      "mid_turn_unknown",
+      "empty_chain_end_unknown",
+      "resolved_after_30_events",
+      "both_negation_types",
+      "unfinished_unknown",
+      "reload_unknown",
+      "missing_local_source",
+      "overflow_explicit",
+      "start_reset"
+    ],
+    "result_sha256": "d86a97478e05f8c85f081678e2e7b77e771fd4625c7e8dfa3d5e2ba1ccf6d82a",
+    "independent_review_sha256": "67a6e60ffdcb085b52ef8d3006551f224282c9ade12115ee82b7c6423a1c7a4b"
+  },
+  "full_regression": {
+    "passed": true,
+    "run": "full-regression-20261028T130954Z",
+    "source_inventory_sha256": "13e02ac2691c3b3d671bc9c30a1c1934425c1abdad6d0eef9fc078d4a0a2dec1",
+    "source_files": 328,
+    "passed_cases": 2357,
+    "skipped_cases": 2,
+    "passed_subtests": 6,
+    "physical_testcase_count": 2359,
+    "junit_aggregate_tests": 2365,
+    "failures": 0,
+    "errors": 0,
+    "candidate_binary_sha256": {
+      "clients/windbot-0x1362/WindBot.dll": "49901ce9aadd6d02fd066239540be7a6e442b1ecdf0f1f4701b21833b182510d",
+      "clients/windbot-0x1362/WindBot.pdb": "e4672fab9122c735c1b0bc51e79ed73e757472d4066cb2aa1900288d8ce8dca6"
+    },
+    "source_matches_after_tests": true,
+    "production_files_hashed": 1751,
+    "production_drift": [],
+    "container_removed": true,
+    "actual_dll_snapshots_reparsed": 9,
+    "actual_dll_protocol_packets": 2651,
+    "model_calls": 0,
+    "qq_messages": 0,
+    "claim_scope": "turn_effect_ledger_state_and_prompt_not_model_strength",
+    "sha256": {
+      "source-manifest.json": "57b8d3c2044078eb5fe7655d908ad5b319a22d8ba02912ed310f10e851fe439c",
+      "output/native-result.json": "86407669a1717e29a727f92b1501d409286a7d483cfd53c6e809f5245447b902",
+      "output/native-tests.xml": "7229bfcd103a0f177067f5d93106237a74f21f789207d6b32a3607028d5a4f93",
+      "output/isolation.json": "d8bf77b01f0c71ef6f895226480ca1d471ca0b8cfc6540b16b3501372a3abfad",
+      "output/container.log": "d43265ceb8dc2ccd1545980961014c964cc7c0123b2471c338c6edb79005c5ef"
+    }
+  },
+  "isolated_native_duel": {
+    "success": true,
+    "runs": 1,
+    "actual_prompt_count": 21,
+    "answered_prompts": 20,
+    "actual_forwarded_responses": 35,
+    "early_activation_evicted_from_recent_events_but_retained_in_prompt": true,
+    "separate_chains_retained": true,
+    "turn_reset_observed": true,
+    "ledger_section_char_range": [
+      179,
+      332
+    ],
+    "terminal_question_deliberately_unanswered": true,
+    "model": "deterministic local scripted answers, no external model",
+    "model_calls": 0,
+    "qq_messages": 0,
+    "public_ports": false,
+    "containers_network_cleaned": true,
+    "production_unchanged": true,
+    "summary_sha256": "598317cff9a89a7f2439d0c820ba245d107bc31c5000ae1e12636cb525b2b002"
+  },
+  "release_review_sha256": "b34a22d521d5159f252c59b11957d5a6460aea4b09ce6bc8b37eb35aa500fe80",
+  "release_gate_sha256": "6c6777853ab128bc5591a0431f16cba7b1fbc5dbe8ea062a7e577c264e10ef26",
+  "limits": [
+    "No win-rate or model-strength improvement is claimed.",
+    "Non-chain procedures and continuous effects are not a general effect-use ledger.",
+    "Missing continuity, overflow beyond 512 entries and absent old-client data are explicitly incomplete/unknown."
+  ]
+}

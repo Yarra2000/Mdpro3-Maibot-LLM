@@ -2,6 +2,8 @@
 
 公共服 Linux 全动作构建现已整理为 [`public-linux-full-control.patch`](public-linux-full-control.patch)，固定重建基线、源码校验与构建结果见 [公共服源码恢复记录](../dependency-notes/README.md#公共服源码恢复与重建)。该完整补丁包含三个 Brain 文件和 Linux 工程转换，单独应用于指定上游版本；不要再叠加下文旧四个补丁或复制旧版 `MaiBotBrain.cs`。下面的十副自定义执行器没有因此编入公共服构建。
 
+1.2.46 的公共服客户端按顺序使用完整补丁、`public-board-snapshot.patch` 和 `turn-effect-ledger.patch` 三层。最后一层保留双方本回合公开发动及连锁处理记录；原两层文件和哈希不变。使用 `tools/prepare_state_windbot.py` 在固定上游的干净副本中应用，再以 `tools/check_public_windbot_source.py <源码目录> --turn-effects` 核对最终构建输入。详细语义见[本回合效果记录](../RUNTIME_SETUP.md#本回合效果记录1246)。仓库不分发运行二进制。
+
 本目录收的是**十副牌各自的本家执行器**：它们编译进 `WindBot.exe`，WindBot 用反射扫
 `[Deck(...)]` 属性注册，对局时用命令行参数 `Deck=<注册名>` 选中（插件侧见 `paths.windbot_executable`
 与 `duel/windbot_decks.py`）。

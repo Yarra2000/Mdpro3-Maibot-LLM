@@ -60,21 +60,38 @@ def check_source(root: Path, manifest: Dict[str, Any]) -> Dict[str, Any]:
     return {"expected_files": len(expected), "missing": sorted(missing), "changed": sorted(changed), "unexpected_build_inputs": sorted(unexpected)}
 
 
+def with_turn_effects(base: Dict[str, Any], board: Dict[str, Any], ledger: Dict[str, Any]) -> Dict[str, Any]:
+    """第三层绑定原有局面补丁，保留两层历史文件及其哈希不变。"""
+
+    board_source = with_board_snapshot(base, board)
+    parent = {**board_source, "patch_sha256": board["patch_sha256"]}
+    result = with_board_snapshot(parent, ledger)
+    return {**result, "patch_sha256": ledger["patch_sha256"]}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source_root", type=Path)
     parser.add_argument("--board-snapshot", action="store_true", help="检查额外应用实时局面补丁后的源码")
+    parser.add_argument("--turn-effects", action="store_true", help="检查三层补丁后的源码（包括完整本回合效果台账）")
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     patch = MANIFEST.with_name("public-linux-full-control.patch")
     if hashlib.sha256(patch.read_bytes()).hexdigest() != manifest["patch_sha256"]:
         parser.error("完整补丁与清单哈希不一致")
-    if args.board_snapshot:
+    if args.board_snapshot or args.turn_effects:
         overlay = json.loads(MANIFEST.with_name("public-board-snapshot-manifest.json").read_text(encoding="utf-8"))
         overlay_patch = MANIFEST.with_name("public-board-snapshot.patch")
         if hashlib.sha256(overlay_patch.read_bytes()).hexdigest() != overlay["patch_sha256"]:
             parser.error("局面补丁与清单哈希不一致")
-        manifest = with_board_snapshot(manifest, overlay)
+        if args.turn_effects:
+            ledger = json.loads(MANIFEST.with_name("turn-effect-ledger-manifest.json").read_text(encoding="utf-8"))
+            ledger_patch = MANIFEST.with_name("turn-effect-ledger.patch")
+            if hashlib.sha256(ledger_patch.read_bytes()).hexdigest() != ledger["patch_sha256"]:
+                parser.error("本回合效果台账补丁与清单哈希不一致")
+            manifest = with_turn_effects(manifest, overlay, ledger)
+        else:
+            manifest = with_board_snapshot(manifest, overlay)
     result = check_source(args.source_root, manifest)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return int(bool(result["missing"] or result["changed"] or result["unexpected_build_inputs"]))
