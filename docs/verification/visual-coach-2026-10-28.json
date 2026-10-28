@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "1.2.44",
   "baseline_version": "1.2.43",
-  "status": "validated_awaiting_idle_deployment",
+  "status": "deployed_verified",
   "claim_scope": "visual_coach_functionality_not_model_improvement",
   "features": [
     "visible_board_and_step_navigation",
@@ -74,7 +74,36 @@
     "Existing ordinary import handling of malformed opponent candidate sequences is a separate follow-up; new board projection masks them and teaching eligibility rejects them."
   ],
   "deployment": {
-    "done": false,
-    "reason": "Production has a live human duel; do not interrupt it."
-  }
+    "done": true,
+    "waited_for_existing_human_duel_to_finish": true,
+    "receipt_sha256": "0cc511a8dc000c4c084d3b40aafa803713591bd09c53bc5c1ec2d7044dab342b",
+    "backup": "/MaiMBot/data/deployment-backups/xiaolan-visual-coach-20261028T043016884353Z",
+    "replaced_files": [
+      "plugin.py",
+      "duel_coaching.py",
+      "duel/brain_bridge.py",
+      "duel/visual_coaching.py",
+      "train/lab.py",
+      "train/lab_store.py",
+      "train/lab_runner.py",
+      "train/lab_ui.py",
+      "train/lab_view.py",
+      "_manifest.json",
+      "CHANGELOG.md"
+    ],
+    "version": "1.2.44",
+    "loaded": true,
+    "load_error": false,
+    "config_bytes_unchanged": true,
+    "protected_dependencies_unchanged": true,
+    "core_restarted": false,
+    "postdeploy_teaching_endpoint_ok": true,
+    "production_teaching_count": 0,
+    "production_active_teaching_count": 0,
+    "postdeploy_health_sha256": "e86a8ff0fc8602d6aa550e67248367b41df1393d17380fdce03532fb625272b5"
+  },
+  "source_commit": "aa65bcf22e3c7362529c7dccccaac274f7ee009d",
+  "source_branch": "feat/visual-coach-20261028",
+  "backup_branch": "backup/live-1.2.43-before-visual-coach-20261028",
+  "independent_review_sha256": "ef55f8295bf5e2a792fa77725dfa206782b4b63120b61a6644e54aea1e286a40"
 }
