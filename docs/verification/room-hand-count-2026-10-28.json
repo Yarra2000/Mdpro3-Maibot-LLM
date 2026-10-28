@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "1.2.45",
   "baseline_version": "1.2.44",
-  "status": "validated_pending_idle_deployment",
+  "status": "deployed_verified",
   "claim_scope": "hand_count_recorded_protocol_and_rendering_not_new_duel",
   "problem": "Room query rendered LP and field occupancy but did not track or display current hand counts.",
   "changes": [
@@ -67,7 +67,29 @@
   ],
   "backup_branch": "backup/live-1.2.44-before-hand-count-20261028",
   "deployment": {
-    "done": false,
-    "reason": "Do not interrupt the ongoing human duel."
-  }
+    "done": true,
+    "waited_for_existing_duel_to_finish": true,
+    "backup": "/MaiMBot/data/deployment-backups/xiaolan-hand-counts-20261028T045110165674Z",
+    "version": "1.2.45",
+    "replaced_files": [
+      "duel/protocol.py",
+      "duel/fieldstate.py",
+      "duel/recorder.py",
+      "duel/field_image.py",
+      "webui.py",
+      "_manifest.json",
+      "CHANGELOG.md"
+    ],
+    "config_bytes_unchanged": true,
+    "protected_dependencies_unchanged": true,
+    "core_restarted": false,
+    "loaded": true,
+    "load_error": false,
+    "room_api_ok": true,
+    "hand_count_ui_present": true,
+    "receipt_sha256": "bd8585f293eb4f2a123e81bccdbfc71a18abefc1fa4cabcbe67223d0c9dd6eb5",
+    "health_sha256": "0b8285cc6dbdb9ffb4ed46cbf56f47d2845b9c37b6fd0422e434a470935a5bd7"
+  },
+  "source_commit": "15d3e8d014040245843037d8611df560cb5306c9",
+  "source_branch": "fix/room-hand-count-20261028"
 }
