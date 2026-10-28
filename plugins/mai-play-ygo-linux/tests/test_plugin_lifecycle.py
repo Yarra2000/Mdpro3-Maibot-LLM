@@ -693,6 +693,7 @@ async def test_on_unload_releases_data_dir() -> None:
         (data_dir / "lessons.db").unlink()
         (data_dir / "coaching.db").unlink()
         (data_dir / "lab" / "samples.sqlite3").unlink()
+        (data_dir / "lab" / "teaching.sqlite3").unlink()
         (data_dir / "lab" / "runs").rmdir()
         (data_dir / "lab").rmdir()
         data_dir.rmdir()

@@ -99,14 +99,23 @@ class DuelCoachingTools:
             return None
 
     def _coaching_context_for_question(self, stream_id, question, fingerprint=""):
-        if not self._coaching_ready():
+        if not getattr(getattr(self.config, "coaching", None), "enabled", True):
             return [], []
         try:
-            return self._coaching_store.context_for_question(str(stream_id), question, fingerprint=fingerprint)
+            if self._coaching_ready():
+                lines, identifiers = self._coaching_store.context_for_question(str(stream_id), question, fingerprint=fingerprint)
+                if lines:
+                    # Preserve the existing group-bound teaching; never overlay
+                    # an independently authored panel preference on top of it.
+                    return lines, identifiers
+            lab = getattr(self, "_decision_lab", None)
+            if lab is not None:
+                return lab.coaching_context(question, fingerprint)
+            return [], []
         except Exception:
             logger = getattr(self, "_logger", None)
             if logger is not None:
-                logger.warning("口述纠错检索暂不可用；本步继续正常决策", exc_info=True)
+                logger.warning("人工教学检索暂不可用；本步继续正常决策", exc_info=True)
             return [], []
 
     @HookHandler("chat.receive.before_process", name="ygo_coaching_human_source",

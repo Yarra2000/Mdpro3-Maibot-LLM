@@ -46,7 +46,8 @@ def test_lab_fragment_has_unique_ids_accessible_controls_and_no_external_assets(
     assert not any(tag in {"iframe", "script", "img"} for tag, _ in parser.tags)
     assert "不会训练模型权重" in lab.render_lab_html()
     assert "不会改动线上出牌配置" in lab.render_lab_html()
-    assert "生产桥接逻辑与隔离实验逻辑" in lab.render_lab_html()
+    assert "生产桥与历史实验桥" in lab.render_lab_html()
+    assert "其他实现差异" in lab.render_lab_html()
     assert "同一版本" not in lab.render_lab_html()
 
 
@@ -103,7 +104,7 @@ const asPlain=value=>JSON.parse(JSON.stringify(value));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
   assert.equal(posts.length,0);assert.equal(getCalls.length,0);
-  ctx.window.loadLab();await tick();assert.equal(getCalls.length,1);assert.equal(posts.length,0);
+  ctx.window.loadLab();await tick();assert.equal(getCalls.length,2);assert.equal(posts.length,0);
   assert.equal(element('lab-start').disabled,true);
   assert.equal(ui.formatRunTime(1793073606.679919),'2026-10-27 12:00:06');
   assert.equal(ui.formatRunTime('2026-10-26T16:00:00Z'),'2026-10-27 00:00:00');
@@ -132,6 +133,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   const row=ui.normalizeRow({arm:'candidate',raw_answer:'1,2',effective_answer:'1',raw_label_hit:false,effective_label_hit:true,latency_ms:50,guard:{changed:true}});
   const stats=ui.summarize([row],'candidate');assert.equal(stats.raw,0);assert.equal(stats.effective,1);assert.equal(stats.elapsed,50);
   assert.equal(ui.normalizeRow({guard:{}}).guard_changed,false);
+  assert.equal(ui.lessonValid({revision:2,validation:{passed:true,revision:1}}),false);
+  assert.equal(ui.lessonValid({revision:2,validation:{passed:true,revision:2}}),true);
+  const hidden=ui.cardHTML({key:'x',known:false,name:'SECRET',code:123,effect:'SECRET'});
+  assert.ok(hidden.includes('未知卡'));assert.ok(!hidden.includes('SECRET'));assert.ok(!hidden.includes('123'));
+  assert.ok(ui.cardHTML({key:'x',known:true,name:'<svg onload=x>',attack:1}).includes('&lt;svg'));
+  assert.ok(ui.estimate(['s1'],samples,8,32,1,'single','teaching','held_out',[]).error);
+  assert.deepEqual(asPlain(ui.estimate(['s1'],samples,8,32,1,'single','feedback','held_out',['t1']).teaching_ids),[]);
+  assert.equal(ui.estimate(['s1'],[{...samples[0],split:'train'}],8,32,1,'single','teaching','rehearsal',['t1']).error,'');
+  assert.ok(ui.estimate(['s1'],samples,8,32,1,'sequence','teaching','rehearsal',['t1']).error);
   await element('lab-select').listeners.click();assert.equal(posts.length,0);assert.equal(element('lab-start').disabled,false);
   await element('lab-start').listeners.click();
   assert.deepEqual(posts.map(x=>x.path),['/api/lab/run/estimate','/api/lab/run']);

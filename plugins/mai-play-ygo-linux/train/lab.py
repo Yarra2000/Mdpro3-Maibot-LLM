@@ -14,8 +14,10 @@ from ..duel.brain_bridge import BrainBridge
 from ..duel.cards import CardDatabase
 from ..duel.combo_knowledge import load_knowledge
 from ..duel.direct_model import DirectModelClient, DirectModelSettings
+from ..duel.visual_coaching import VisualCoachingStore
 from .lab_runner import LabRunner, LIMITATION
 from .lab_store import LabStore, MAX_IMPORT_BYTES
+from .lab_view import build_board_view
 
 
 class DecisionLab:
@@ -25,7 +27,48 @@ class DecisionLab:
         self.plugin = plugin
         self.workspace = Path(plugin.ctx.paths.data_dir)
         self.store = LabStore(self.workspace)
-        self.runner = LabRunner(workspace=self.workspace, store=self.store, generate=None)
+        self.teaching = VisualCoachingStore(self.workspace)
+        self.runner = LabRunner(workspace=self.workspace, store=self.store, generate=None,
+                                teaching_store=self.teaching)
+
+    @staticmethod
+    def _version():
+        return json.loads((Path(__file__).resolve().parents[1] / "_manifest.json").read_text(encoding="utf-8"))["version"]
+
+    def _teaching_fingerprint(self, sample, db):
+        if sample.get("deck_counts") is None:
+            raise ValueError("这道题缺少完整构筑，只能标注；请导入包含开局卡组预览的对局记录")
+        with tempfile.TemporaryDirectory(prefix="teaching-preview-", dir=self.workspace / "lab") as directory:
+            preview = self.runner._preview(sample, Path(directory), db)
+        if preview is None:
+            raise ValueError("无法核验这道题的完整构筑")
+        return preview.fingerprint
+
+    @staticmethod
+    def _lesson_view(row):
+        """The panel needs the teaching, not its internal guard/input snapshot."""
+        if row is None:
+            raise ValueError("教学不存在或已被删除")
+        keys = ("id", "revision", "status", "title", "sample_id", "answer", "reason", "conditions",
+                "exceptions", "validation", "hit_count", "hits", "scope", "provenance", "eligible",
+                "eligibility_reason", "created_at", "updated_at", "target", "mode", "scope_mode")
+        result = {key: row[key] for key in keys if key in row}
+        result.setdefault("sample_id", row.get("provenance", {}).get("sample_id", ""))
+        result.setdefault("hit_count", row.get("hits", 0))
+        target = row.get("target") or {}
+        result["target_name"] = ""
+        for line in (row.get("question") or {}).get("option", "").splitlines():
+            fields = line.split(";")
+            if len(fields) == 8 and fields[1] == str(target.get("code")):
+                result["target_name"] = fields[2][:160]
+                break
+        return result
+
+    def coaching_context(self, question, fingerprint):
+        if not getattr(getattr(self.plugin.config, "coaching", None), "enabled", True):
+            return (), ()
+        # Count delivered suggestions, not model acceptance or engine execution.
+        return self.teaching.context_for_question(question, fingerprint, record_hit=True)
 
     def _settings(self):
         llm = self.plugin.config.llm
@@ -90,11 +133,22 @@ class DecisionLab:
             bridge = BrainBridge(prefix=self.workspace / "lab" / "display", generate=None, card_db=db)
             sample["choices_text"] = bridge._build_prompt(q) or "当前题型无法生成说明，请查看原始问题。"
             sample["title"] = "第 " + q["id"] + " 步 · " + q["kind"]
+            sample["board_view"] = build_board_view(q, db)
+            sample["timeline"] = self.store.timeline(sample["session_id"])
+            sample["teaching"] = self.teaching.eligibility(sample)
+            if sample.get("deck_counts") is None:
+                sample["teaching"] = {**sample["teaching"], "eligible": False,
+                                      "reason": "缺少完整构筑；可以标注，暂不能保存可启用的教学"}
             return sample
         finally:
             db.close()
 
     def get(self, path, query):
+        if path == "/api/lab/teaching":
+            return {"ok": True, "lessons": [self._lesson_view(row) for row in self.teaching.list()],
+                    "online_enabled": bool(getattr(getattr(self.plugin.config, "coaching", None), "enabled", True)),
+                    "scope": "本机器人、同构筑；按每条教学选择同局面或同效果参考。群内口述纠错命中时优先使用群内建议",
+                    "hit_note": "命中表示资料进入出牌提示，不代表模型采纳或引擎执行；实战须取得完整卡组预览才能匹配构筑"}
         if path == "/api/lab":
             mode = query.get("labeled", "all")
             if mode not in {"all", "yes", "no"}:
@@ -107,7 +161,7 @@ class DecisionLab:
             return {"ok": True, "samples": listing["items"], "total": listing["total"], "counts": listing["counts"],
                     "sources": [{k: v for k, v in row.items() if k != "path"} for row in self._sources().values()],
                     "runs": self.runner.list_runs(), "active_run": self.runner.get_run(status["run_id"]) if status["active"] else None,
-                    "model": self.model_info(), "mode_notes": LIMITATION,
+                    "model": self.model_info(), "mode_notes": LIMITATION, "plugin_version": self._version(),
                     "limits": {"max_samples": 8, "max_calls": 32, "max_upload_bytes": MAX_IMPORT_BYTES}}
         if path.startswith("/api/lab/sample/"):
             return {"ok": True, "sample": self._detail(path.removeprefix("/api/lab/sample/"))}
@@ -152,6 +206,56 @@ class DecisionLab:
             db.close()
 
     def post(self, path, body):
+        if path == "/api/lab/teaching":
+            if getattr(self.plugin, "_unloading", False):
+                raise ValueError("插件正在重载，请稍后再试")
+            sample = self.store.detail(body.get("sample_id"))
+            if sample is None:
+                raise ValueError("来源样本不存在或已被删除")
+            db = self._db()
+            try:
+                fingerprint = self._teaching_fingerprint(sample, db)
+                row = self.teaching.save_draft(sample, deck_fingerprint=fingerprint,
+                    answer=body.get("answer"), reason=body.get("reason", ""),
+                    conditions=body.get("conditions", ""), exceptions=body.get("exceptions", ""),
+                    title=body.get("title", ""), scope_mode=body.get("scope_mode", "exact_scene"))
+            finally:
+                db.close()
+            return {"ok": True, "lesson": self._lesson_view(row)}
+        teaching_action = re.fullmatch(r"/api/lab/teaching/([0-9a-f]{32})/(validate|status)", path)
+        if teaching_action:
+            if getattr(self.plugin, "_unloading", False):
+                raise ValueError("插件正在重载，请稍后再试")
+            identifier, action = teaching_action.groups()
+            row = self.teaching.get(identifier)
+            if row is None:
+                raise ValueError("教学不存在或已被删除")
+            expected = body.get("expected_revision")
+            if type(expected) is not int or row["revision"] != expected:
+                raise ValueError("教学版本已变化，请刷新后再操作")
+            validation = None
+            if action == "validate" or body.get("status") == "active":
+                sample = self.store.detail(row.get("sample_id", row.get("provenance", {}).get("sample_id")))
+                if sample is None:
+                    raise ValueError("来源样本已删除，不能核验或启用教学")
+                db = self._db()
+                try:
+                    validation = self.teaching.validate(identifier, sample,
+                        deck_fingerprint=self._teaching_fingerprint(sample, db))
+                finally:
+                    db.close()
+                if body.get("status") == "active" and not validation.get("passed"):
+                    raise ValueError("教学未通过当前构筑与合法候选核验，请重新建立草稿")
+            if action == "status":
+                row = self.teaching.set_status(identifier, body.get("status"), expected_revision=expected)
+            else:
+                row = self.teaching.get(identifier)
+            view = self._lesson_view(row)
+            if action == "validate" and validation is not None:
+                view["validation"] = {key: validation[key] for key in
+                    ("passed", "revision", "status", "reason", "validation_scope", "model_improvement_verified", "execution_verified")
+                    if key in validation}
+            return {"ok": True, "lesson": view, "validation": validation}
         if path == "/api/lab/import":
             if "source_id" in body:
                 sid = body["source_id"]
@@ -189,7 +293,18 @@ class DecisionLab:
         settings, tokens, timeout = self._settings()
         self.runner.timeout_ms = timeout
         self.runner.bridge_options = self._bridge_options()
-        estimate = self.runner.estimate(body.get("sample_ids"), repeats=body.get("rounds", 1), mode=body.get("mode", "single"))
+        # A teaching's deck fingerprint includes actual card text. Estimate and
+        # start must both rebuild against the same real database, not None or a
+        # database handle closed when a previous run finished.
+        previous_db, estimate_db = self.runner.card_db, self._db()
+        try:
+            self.runner.card_db = estimate_db
+            estimate = self.runner.estimate(body.get("sample_ids"), repeats=body.get("rounds", 1), mode=body.get("mode", "single"),
+                comparison=body.get("comparison", "feedback"), teaching_mode=body.get("teaching_mode", "held_out"),
+                teaching_ids=body.get("teaching_ids"))
+        finally:
+            self.runner.card_db = previous_db
+            estimate_db.close()
         original = estimate["snapshot_hash"]
         # Changing provider credentials or model after estimation requires a new estimate.
         cfg = self.plugin.config.combo_knowledge
@@ -226,13 +341,15 @@ class DecisionLab:
                 self.runner.card_db = db
                 self.runner.combo_knowledge = self._knowledge(db)
                 run_id = await self.runner.start(body.get("sample_ids"), repeats=body.get("rounds", 1), mode=body.get("mode", "single"),
-                                                 expected_snapshot_hash=digest, confirm_calls=body.get("confirm_calls"))
+                    expected_snapshot_hash=digest, confirm_calls=body.get("confirm_calls"),
+                    comparison=body.get("comparison", "feedback"), teaching_mode=body.get("teaching_mode", "held_out"),
+                    teaching_ids=body.get("teaching_ids"))
             except BaseException:
                 db.close()
                 raise
             self.runner._task.add_done_callback(lambda _: db.close())
             self.runner._run["model"] = {"label": settings.model, "max_tokens": tokens}
-            self.runner._run["plugin_version"] = "1.2.40"
+            self.runner._run["plugin_version"] = self._version()
             self.runner._save(self.runner._run)
             return {"ok": True, "run": self.runner.get_run(run_id)}
         match = re.fullmatch(r"/api/lab/run/([0-9a-f]{32})/cancel", path)

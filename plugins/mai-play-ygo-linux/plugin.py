@@ -3798,10 +3798,10 @@ class MaiPlayYgo(DailyStudyAPI, DuelCoachingTools, DeckFileTools, DuelRequestToo
         # 已经放弃、这边还在等，日志里什么都看不见。
         timeout = max(float(self.config.llm.decision_timeout_ms) / 1000.0 - 0.4, 0.5)
         lesson_provider = None
+        fingerprint = preview.fingerprint if preview is not None else ""
         if self._lessons is not None:
             store = self._lessons
             deck_name = deck.display_name if deck is not None else ""
-            fingerprint = preview.fingerprint if preview is not None else ""
             lesson_provider = lambda question: store.context_for_question(deck_name, question, fingerprint)
         knowledge = None
         if self.config.combo_knowledge.enabled:

@@ -337,8 +337,17 @@ class LabStore:
 
     def detail(self, sample_id):
         with self._db() as db:
-            row=db.execute("SELECT s.*,g.split FROM samples s JOIN sessions g USING(session_id) WHERE s.id=?", (sample_id,)).fetchone()
+            row=db.execute("SELECT s.*,g.split,g.group_id FROM samples s JOIN sessions g USING(session_id) WHERE s.id=?", (sample_id,)).fetchone()
             return self._row(row)
+
+    def timeline(self, session_id, *, limit=500):
+        """Bounded same-session navigation; no private questions in the list."""
+        with self._db() as db:
+            rows = db.execute("SELECT id,kind,question FROM samples WHERE session_id=? "
+                              "ORDER BY CAST(json_extract(question,'$.id') AS INTEGER),created_at,id LIMIT ?",
+                              (session_id, max(1, min(int(limit), 500)))).fetchall()
+        return [{"id": row["id"], "kind": row["kind"], "question_id": json.loads(row["question"])["id"]}
+                for row in rows]
 
     def list_samples(self, *, limit=50, offset=0, labeled=None, session_id=None, split=None):
         limit=max(1,min(int(limit),100));offset=max(0,int(offset));clauses=[];args=[]
@@ -350,7 +359,7 @@ class LabStore:
         where=" WHERE "+" AND ".join(clauses) if clauses else ""
         base=" FROM samples s JOIN sessions g USING(session_id)"
         with self._db() as db:
-            rows=db.execute("SELECT s.*,g.split"+base+where+" ORDER BY s.created_at DESC,s.id LIMIT ? OFFSET ?", (*args,limit,offset)).fetchall()
+            rows=db.execute("SELECT s.*,g.split,g.group_id"+base+where+" ORDER BY s.created_at DESC,s.id LIMIT ? OFFSET ?", (*args,limit,offset)).fetchall()
             total=db.execute("SELECT count(*)"+base+where,args).fetchone()[0]
             counts=dict(db.execute("SELECT count(*) AS total,sum(s.accepted_answers!='[]') AS labeled,sum(g.split='train') AS train,sum(g.split='test') AS test,count(DISTINCT g.group_id) AS sessions"+base).fetchone())
             counts={key:value or 0 for key,value in counts.items()};counts["unlabeled"]=counts["total"]-counts["labeled"]
@@ -381,7 +390,7 @@ class LabStore:
     def export_rows(self, split):
         if split not in {"train","test"}:raise ValueError("split必须是train或test")
         with self._db() as db:
-            rows=db.execute("SELECT s.*,g.split FROM samples s JOIN sessions g USING(session_id) WHERE s.accepted_answers!='[]' AND g.split=? ORDER BY s.session_id,s.created_at,s.id",(split,)).fetchmany(501)
+            rows=db.execute("SELECT s.*,g.split,g.group_id FROM samples s JOIN sessions g USING(session_id) WHERE s.accepted_answers!='[]' AND g.split=? ORDER BY s.session_id,s.created_at,s.id",(split,)).fetchmany(501)
         if len(rows)>500:raise ValueError("单次导出超过500条，请缩小数据集")
         result=[self._row(row) for row in rows]
         if len(_dump(result).encode())>MAX_EXPORT_BYTES:raise ValueError("导出超过32MiB")

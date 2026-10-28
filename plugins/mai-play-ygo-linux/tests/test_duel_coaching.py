@@ -76,6 +76,23 @@ async def test_plain_human_correction_is_only_saved_after_model_tool_choice(coac
     assert not ctx.send.messages and not ctx.llm.calls
 
 
+def test_panel_teaching_is_used_only_when_group_teaching_does_not_match(coach):
+    plugin, _, _, rows = coach
+    calls = []
+    plugin._decision_lab = SimpleNamespace(coaching_context=lambda q, fingerprint:
+        (calls.append((q, fingerprint)) or (["面板教学"], ["panel-lesson"])))
+    lines, ids = plugin._coaching_context_for_question("s1", rows[0]["question"], "deck-a")
+    assert lines == ["面板教学"] and ids == ["panel-lesson"] and len(calls) == 1
+    plugin._coaching_store.context_for_question = lambda *_args, **_kwargs: (["群内教学"], [1])
+    assert plugin._coaching_context_for_question("s1", rows[0]["question"], "deck-a") == (["群内教学"], [1])
+    assert len(calls) == 1  # No duplicate or contradictory source is injected.
+    # Current host schema omits this optional section. A host/config adapter
+    # supplying the disable flag must short-circuit before any store access.
+    disabled = SimpleNamespace(config=SimpleNamespace(coaching=SimpleNamespace(enabled=False)))
+    assert type(plugin)._coaching_context_for_question(disabled, "s1", rows[0]["question"], "deck-a") == ([], [])
+    assert len(calls) == 1
+
+
 async def test_model_cannot_invent_or_rewrite_human_teaching(coach):
     plugin, ctx, _, _ = coach
     assert (await save(plugin))["status"] == "rejected"

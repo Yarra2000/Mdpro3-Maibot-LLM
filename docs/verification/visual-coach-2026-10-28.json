@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "version": "1.2.44",
+  "baseline_version": "1.2.43",
+  "status": "validated_awaiting_idle_deployment",
+  "claim_scope": "visual_coach_functionality_not_model_improvement",
+  "features": [
+    "visible_board_and_step_navigation",
+    "single_card_teaching_draft_activate_revoke",
+    "exact_scene_and_explicit_same_effect_advice",
+    "frozen_teaching_on_off_saved_question_comparison",
+    "rehearsal_and_group_semantic_deduplicated_holdout",
+    "online_prompt_delivery_counts"
+  ],
+  "full_regression": {
+    "passed": 2230,
+    "skipped": 2,
+    "subtests_passed": 6,
+    "failure_count": 0,
+    "error_count": 0,
+    "source_inventory_sha256": "8b40a573ecd54722a1fac1dc274fc7c2ea1efe4550a2b0ede596cb3631f44479",
+    "source_files": 321,
+    "network": "none",
+    "production_files_unchanged": 1749,
+    "container_removed": true,
+    "report_sha256": "08f812ccde6aafae286ae5c3fd6a79ecdc87ca89c023b21ea0abc53f30bddeb8",
+    "junit_sha256": "f224dd6030a838397800fa4e6d910a10f2105af6288457bd517b4fdece39f051",
+    "log_sha256": "7c3fc43c05eeace9a7c04b60f5cbecac6ea1b6b1c89765b4ed0de6b3805d4184",
+    "isolation_sha256": "717ebb4d55a4c4e0fc6188ee7a1eee9f0367ab3f551b59ea90504aa893e8de7c",
+    "initial_run": "Two test-fixture omissions corrected: optional host coaching config flag and explicit cleanup of the new teaching SQLite file; runtime source did not change."
+  },
+  "ui": {
+    "actual_authenticated_http": true,
+    "real_card_database": true,
+    "real_store_and_runner": true,
+    "provider": "fake",
+    "desktop_mobile_passed": true,
+    "page_errors": [],
+    "fake_calls_before_explicit_start": 0,
+    "fake_calls_total": 4,
+    "source_hash_count": 17,
+    "report_sha256": "9d02285e16352af04c20f8ec303a6a40518d56f56af28e5c00a0113d523a6104"
+  },
+  "native": {
+    "two_real_engine_arms_passed": true,
+    "decision_generator": "scripted_reader_of_actual_teaching_prompt_not_LLM",
+    "disabled": {
+      "raw": "6",
+      "bridge": "6",
+      "client": "6",
+      "fusion_card": 41232648
+    },
+    "enabled": {
+      "raw": "1",
+      "bridge": "1",
+      "client": "1",
+      "fusion_card": 24799107
+    },
+    "both_resource_guards_changed": false,
+    "actual_wire_responses_checked_per_arm": 35,
+    "source_and_production_unchanged": true,
+    "owned_containers_and_network_cleaned": true,
+    "suite_sha256": "f1952421696810e93564970145167c1d4eae18bc3da73ec70210e1172d296955",
+    "bundle_sha256": "eb02ce1d82a34599c0f207aceddb31a4e74d815580a70993bcc202c76beefcdc"
+  },
+  "paid_model_calls": 0,
+  "qq_messages_sent": 0,
+  "production_teaching_activated": false,
+  "limits": [
+    "First version supports reusable single-card selection teaching, not all decisions or a graphical multi-step Combo editor.",
+    "Same-effect conditions remain human advice interpreted by the model, not proven preconditions or an automatic action override.",
+    "No claim of learned model weights, tactical optimality or improved live win rate.",
+    "Offline answer accuracy and online prompt delivery counts do not prove client execution.",
+    "Existing ordinary import handling of malformed opponent candidate sequences is a separate follow-up; new board projection masks them and teaching eligibility rejects them."
+  ],
+  "deployment": {
+    "done": false,
+    "reason": "Production has a live human duel; do not interrupt it."
+  }
+}
