@@ -30,6 +30,7 @@ from .message import Message, MessageSegment, sdk_segments
 from .query import LegacyQuery, result
 from .knowledge import CardKnowledgeTools
 from .banlist import BanlistUpdateTools
+from .pictures import fetch_picture, valid_picture
 
 
 logger=logging.getLogger("mai-play-ygo.ocg-original")
@@ -126,20 +127,12 @@ class LegacyQQTools(CardKnowledgeTools, BanlistUpdateTools):
     async def _legacy_pic(self,card_id):
         assets=self._legacy_assets()
         path=assets.path(f"pics/{int(card_id)}.jpg")
-        if path.is_file():return path
+        if await asyncio.to_thread(valid_picture,path):return path
         cache=Path(self.ctx.paths.data_dir)/"card_pics"
         found=card_images.cached_pic(int(card_id),cache)
-        if found:return found
+        if found and await asyncio.to_thread(valid_picture,found):return found
         if not self.config.ocg.use_web_pic:return None
-        def download():
-            raw=guarded_request(card_images.picture_url(card_id),timeout=self.config.wiki.timeout,max_bytes=4*1024*1024)
-            with Image.open(io.BytesIO(raw)) as pic:pic.verify()
-            destination=card_images.picture_cache_dir(card_id,cache)
-            destination.mkdir(parents=True,exist_ok=True)
-            target=destination/f"{int(card_id)}.jpg"
-            temporary=target.with_suffix(".part");temporary.write_bytes(raw);temporary.replace(target)
-            return target
-        try:return await asyncio.to_thread(download)
+        try:return await asyncio.to_thread(fetch_picture,int(card_id),cache,timeout=self.config.wiki.timeout,request=guarded_request)
         except Exception:
             logger.warning("Original card picture unavailable for %s",card_id)
             return None
@@ -157,6 +150,11 @@ class LegacyQQTools(CardKnowledgeTools, BanlistUpdateTools):
         picture=picture_path
         if picture is _PICTURE_UNSET:
             picture=await self._legacy_pic(card.cardId) if selected or js.amount==1 else None
+        # A text-card rendering is useful, but must not impersonate a real card
+        # picture. Only single/selected cards requested a picture in this path.
+        missing_notice=None
+        if not picture and (selected or js.amount==1):
+            missing_notice=f"卡图暂时获取失败：{card.name}（卡号 {card.cardId}）。以下提供卡片文字资料，稍后可用 /卡图 {card.cardId} 重试。"
         if mode==2 and group:
             nodes=[]
             if picture:
@@ -165,6 +163,7 @@ class LegacyQQTools(CardKnowledgeTools, BanlistUpdateTools):
                 one=SimpleNamespace(amount=js.amount,pageNum=js.pageNum,nowNum=js.nowNum,cards=[card])
                 send.messageListCreate(one,nodes)
             else:send.messageListCreate(js,nodes)
+            if missing_notice:nodes.insert(0,Message(missing_notice))
             nickname=random.choice(words.lanName)
             if not bot_id and hasattr(self.ctx,"config"):
                 try:bot_id=str(await self.ctx.config.get("bot.qq_account", ""))
@@ -186,7 +185,7 @@ class LegacyQQTools(CardKnowledgeTools, BanlistUpdateTools):
             asyncio.run(send.send_cards_byCard(one,Collector()))
             return messages
         collected=await self._legacy_render(render)
-        ok=True
+        ok=await self._legacy_send(missing_notice,stream) if missing_notice else True
         for message in collected:ok=await self._legacy_send(message,stream) and ok
         return ok
 

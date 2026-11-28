@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "version": "1.2.47",
+  "baseline_version": "1.2.46",
+  "status": "tested_ready_to_deploy",
+  "scope": "QQ OCG single-card and draw picture recovery",
+  "changes": [
+    "Retry transient errors twice per source; skip permanent 4xx directly to backup.",
+    "Use fixed YGOPRODeck backup for ordinary card passcodes; cache downloads locally. Backup images may be English.",
+    "Validate local and remote images; preserve original JPEG bytes; reject corrupt/truncated/oversized responses.",
+    "Atomic unique temporary cache files for concurrent same-card downloads.",
+    "Explicit missing-picture notice with card name, number and retry command alongside the existing text-card fallback.",
+    "Keep prerelease card identifiers in their separate source namespace."
+  ],
+  "full_regression": {
+    "passed": true,
+    "returncode": 0,
+    "source_inventory_sha256": "0a906c0a8d198d81ca207c07160a97e44b2395aacb9b82a23b0e48c4b7f13eea",
+    "source_files": 328,
+    "source_unchanged": true,
+    "tests": 2382,
+    "skipped": 2,
+    "errors": 0,
+    "failures": 0,
+    "picture_tests": 23,
+    "failed_cases": [],
+    "model_calls": 0,
+    "qq_messages": 0
+  },
+  "terminal_summary": "2380 passed, 2 skipped, 6 subtests passed in 106.27s (0:01:46)",
+  "junit_tests_including_subtests": 2388,
+  "isolation": {
+    "running": false,
+    "exit_code": 0,
+    "network": "none",
+    "readonly_rootfs": true,
+    "nonroot": true,
+    "production_drift": [],
+    "production_files_checked": 1754,
+    "model_calls": 0,
+    "qq_messages": 0
+  },
+  "live_source_proof": {
+    "passed": true,
+    "source_sha256": "7abafb1846a8fe11973c3b58cca947e4f141d2f873afef7c6b695dbbaa93f742",
+    "checks": [
+      {
+        "card_id": 10000,
+        "primary_failure_injected": false,
+        "network_download_source": "primary",
+        "actual_request_count": 1,
+        "valid_jpeg_cached": true,
+        "cache_bytes": 87035
+      },
+      {
+        "card_id": 89631139,
+        "primary_failure_injected": true,
+        "network_download_source": "YGOPRODeck",
+        "actual_request_count": 2,
+        "valid_jpeg_cached": true,
+        "cache_bytes": 140965
+      }
+    ],
+    "production_source_modified": false,
+    "temporary_cache_cleaned": true,
+    "qq_messages": 0,
+    "model_calls": 0
+  },
+  "source_inventory_sha256": "0a906c0a8d198d81ca207c07160a97e44b2395aacb9b82a23b0e48c4b7f13eea",
+  "evidence_sha256": {
+    "results.json": "6e39a480aff171d1f983cca2f3792b0319ff1a1161b067e8d725ec014ef08891",
+    "isolation.json": "e53d1c9184e441384de40211ac4d7bb0805ebd3e9da8e58473de6b6295a560a7",
+    "tests.xml": "2e1d4657e369c0dfe8e112826ffa384079297bf8cd23c3b2e29a62441144a65a",
+    "container.log": "810946ab4c9ed5074bccd59e752569ee4819d3fe5605261b50d57c89617d464f",
+    "source-manifest.json": "c3d9ed1f3dd3145987285a5f43e2ee08bbe6e1f17a78d4e2a3e773b70d5e7492",
+    "live-source-proof.json": "505cd13ebed45af28bb86de6f0332af8c8ac9a7c039861edeb46f7209655f6d4"
+  },
+  "backup_branch": "backup/live-1.2.46-before-card-image-retry-20261128",
+  "source_branch": "fix/card-image-retry-20261128",
+  "backup_source_documentation": "https://ygoprodeck.com/api-guide/",
+  "notes": [
+    "Live source proof uses temporary cache with the tested module; primary 404 is injected and the backup download is real.",
+    "No external model calls or QQ messages were sent by these tests.",
+    "Earlier test-launch/environment attempts and the JPEG-identity compatibility failure are superseded by this complete passing run."
+  ]
+}
