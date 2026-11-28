@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "1.2.47",
   "baseline_version": "1.2.46",
-  "status": "tested_ready_to_deploy",
+  "status": "deployed_verified",
   "scope": "QQ OCG single-card and draw picture recovery",
   "changes": [
     "Retry transient errors twice per source; skip permanent 4xx directly to backup.",
@@ -73,7 +73,8 @@
     "tests.xml": "2e1d4657e369c0dfe8e112826ffa384079297bf8cd23c3b2e29a62441144a65a",
     "container.log": "810946ab4c9ed5074bccd59e752569ee4819d3fe5605261b50d57c89617d464f",
     "source-manifest.json": "c3d9ed1f3dd3145987285a5f43e2ee08bbe6e1f17a78d4e2a3e773b70d5e7492",
-    "live-source-proof.json": "505cd13ebed45af28bb86de6f0332af8c8ac9a7c039861edeb46f7209655f6d4"
+    "live-source-proof.json": "505cd13ebed45af28bb86de6f0332af8c8ac9a7c039861edeb46f7209655f6d4",
+    "deployment.json": "9b3eb23c34c712ce8989d85fb02157945afbbcb355aa81e5dc8e237e1c7edbe2"
   },
   "backup_branch": "backup/live-1.2.46-before-card-image-retry-20261128",
   "source_branch": "fix/card-image-retry-20261128",
@@ -82,5 +83,28 @@
     "Live source proof uses temporary cache with the tested module; primary 404 is injected and the backup download is real.",
     "No external model calls or QQ messages were sent by these tests.",
     "Earlier test-launch/environment attempts and the JPEG-identity compatibility failure are superseded by this complete passing run."
-  ]
+  ],
+  "deployment": {
+    "backup": "/MaiMBot/data/deployment-backups/card-picture-20261128T104152463856Z",
+    "version": "1.2.47",
+    "model_calls": 0,
+    "qq_messages": 0,
+    "core_restarted": false,
+    "status": "deployed",
+    "loaded": true,
+    "config_bytes_unchanged": true,
+    "protected_files_unchanged": true,
+    "replaced_files": [
+      "CHANGELOG.md",
+      "_manifest.json",
+      "ocg_legacy/pictures.py",
+      "ocg_legacy/plugin.py"
+    ]
+  },
+  "postdeploy": {
+    "version": "1.2.47",
+    "enabled": true,
+    "loaded": true,
+    "load_error": false
+  }
 }
